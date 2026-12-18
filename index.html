@@ -73,8 +73,8 @@ label.chk input{min-height:auto;width:18px;height:18px}
   </div>
   <div class="row">
     <span class="small">両方を</span>
-    <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button>
-    <button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
+    <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button><button data-s="-0.1">−0.1</button>
+    <button data-s="0.1">+0.1</button><button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
   </div>
   <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字はそのラップのタイム）。一覧の基準点を押すと、AとBが同じ番号の位置へ移動します。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
@@ -107,8 +107,8 @@ for(const k of KS){
   </div>
   <div class="row">
     <button id="pp${k}">▶/❚❚</button>
-    <button data-k="${k}" data-d="-1">−1秒</button><button data-k="${k}" data-d="-0.2">−0.2</button>
-    <button data-k="${k}" data-d="0.2">+0.2</button><button data-k="${k}" data-d="1">+1秒</button>
+    <button data-k="${k}" data-d="-1">−1秒</button><button data-k="${k}" data-d="-0.2">−0.2</button><button data-k="${k}" data-d="-0.1">−0.1</button>
+    <button data-k="${k}" data-d="0.1">+0.1</button><button data-k="${k}" data-d="0.2">+0.2</button><button data-k="${k}" data-d="1">+1秒</button>
     <button id="mute${k}">音</button>
     <span class="t" id="time${k}">0:00.0</span>
   </div>`;
