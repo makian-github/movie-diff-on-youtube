@@ -17,15 +17,23 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:
 main{max-width:1900px;margin:0 auto;padding:12px}
 .grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .grid.v{grid-template-columns:minmax(0,1fr);max-width:1100px;margin:0 auto}
-@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
-.pane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;border-top:4px solid var(--acc)}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{container-type:inline-size;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;border-top:4px solid var(--acc)}
 .pane.b{border-top-color:var(--b)}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .row input[type=text]{flex:1 1 200px}
 .body{display:grid;gap:8px;grid-template-columns:170px minmax(0,1fr);align-items:start}
 .b .body{grid-template-columns:minmax(0,1fr) 170px}
 .b .marks{order:2}
-@media(max-width:700px){.body,.b .body{grid-template-columns:minmax(0,1fr)}.marks{order:2}}
+@container (max-width:680px){
+.body,.b .body{grid-template-columns:minmax(0,1fr)}
+.marks,.b .marks{order:2;max-height:none}
+.marks .add{width:auto;align-self:flex-start}
+.marks ol{flex-direction:row;flex-wrap:wrap;max-height:30vh}
+.marks li{flex:0 1 auto}
+.marks .go{flex:none}
+.pane button,.pane input{padding:6px 9px}
+}
 .vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
 .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .marks{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:6px;max-height:60vh}
@@ -45,6 +53,29 @@ main{max-width:1900px;margin:0 auto;padding:12px}
 .sync{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px}
 .sync h2{font-size:15px;margin:0 0 4px}
 .lbl{font-weight:700;width:1.4em;text-align:center}
+.tog{font-size:14px;min-height:36px;padding:4px 10px;color:var(--mute)}
+.closed .ctl{display:none}
+.lapbar{display:flex;gap:4px;overflow-x:auto;align-items:center}
+.lapbar button{flex:none;min-height:34px;padding:4px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.lapbar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.only-c{display:none}
+/* コンパクト表示（スマホ向け：動画2本＋操作パネルを1画面に） */
+body.compact header,.compact .pane>.row:first-child,.compact .marks,.compact .ctl,.compact .tog,.compact .sync h2,.compact #info,.compact .chk{display:none}
+body.compact .only-c{display:inline-flex}
+body.compact main{height:100dvh;display:flex;flex-direction:column;padding:4px;gap:4px}
+.compact .grid,.compact .grid.v{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:4px;max-width:none;margin:0;width:100%}
+@media(orientation:landscape){.compact .grid,.compact .grid.v{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.compact .pane{display:flex;flex-direction:column;min-height:0;padding:3px;border-top-width:3px;border-radius:8px}
+.compact .body{flex:1;min-height:0;display:flex}
+.compact .vid{flex:1;aspect-ratio:auto;min-height:0;border-radius:6px}
+.compact .pane>.row{margin:2px 0 0;min-height:0}
+.compact .t{font-size:13px}
+.compact .t::before{content:attr(data-l)}
+.compact .sync{margin:0;padding:6px;border-radius:8px}
+.compact .sync .row{margin:3px 0;gap:4px;flex-wrap:nowrap;overflow-x:auto}
+.compact .sync button,.compact .sync select{min-height:34px;padding:4px 7px;font-size:14px;flex:none}
+.compact .sync label{white-space:nowrap;display:flex;align-items:center;gap:4px;flex:none}
+.compact .sync .row>span.small{display:none}
 label.chk{display:flex;align-items:center;gap:6px;font-size:14px}
 label.chk input{min-height:auto;width:18px;height:18px}
 </style>
@@ -52,6 +83,7 @@ label.chk input{min-height:auto;width:18px;height:18px}
 <body>
 <header>
 <h1>走行動画 比較プレイヤー</h1>
+<button id="compactOn">スマホ用コンパクト表示</button>
 <button id="layout">縦に並べる</button>
 </header>
 <main>
@@ -76,6 +108,7 @@ label.chk input{min-height:auto;width:18px;height:18px}
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button><button data-s="-0.1">−0.1</button>
     <button data-s="0.1">+0.1</button><button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
   </div>
+  <div class="row"><div class="lapbar" id="lapbar" style="flex:1"></div><button class="only-c" id="compactOff">通常表示</button></div>
   <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字はそのラップのタイム）。一覧の基準点を押すと、AとBが同じ番号の位置へ移動します。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
 </main>
@@ -106,11 +139,14 @@ for(const k of KS){
     <div class="vid" id="pl${k}"></div>
   </div>
   <div class="row">
+    <button class="tog" id="tog${k}" aria-expanded="true">▾ 操作</button>
+    <span class="t" id="time${k}" data-l="${k}　">0:00.0</span>
+  </div>
+  <div class="row ctl" id="ctl${k}">
     <button id="pp${k}">▶/❚❚</button>
     <button data-k="${k}" data-d="-1">−1秒</button><button data-k="${k}" data-d="-0.2">−0.2</button><button data-k="${k}" data-d="-0.1">−0.1</button>
     <button data-k="${k}" data-d="0.1">+0.1</button><button data-k="${k}" data-d="0.2">+0.2</button><button data-k="${k}" data-d="1">+1秒</button>
     <button id="mute${k}">音</button>
-    <span class="t" id="time${k}">0:00.0</span>
   </div>`;
 }
 
@@ -140,7 +176,13 @@ function render(k){
     return `<li class="${i===active[k]?'on':''}"><button class="go" data-i="${i}">L${i+1}　${fmt(m.t)}${lap}</button><button class="del" data-i="${i}" aria-label="L${i+1}を削除">×</button></li>`;
   }).join('');
   $('empty'+k).style.display=marks[k].length?'none':'';
-  const on=ol.querySelector('li.on'); if(on) on.scrollIntoView({block:'nearest'});
+  const on=ol.querySelector('li.on'); if(on&&!document.body.classList.contains('compact')) on.scrollIntoView({block:'nearest'});
+  renderLaps();
+}
+function renderLaps(){
+  const n=Math.max(marks.A.length,marks.B.length),bar=$('lapbar');
+  bar.innerHTML=n?'<span class="small">基準点</span>'+Array.from({length:n},(_,i)=>`<button data-i="${i}" class="${active.A===i||(active.A<0&&active.B===i)?'on':''}">L${i+1}</button>`).join(''):'';
+  const on=bar.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 
@@ -245,6 +287,25 @@ $('resync').onclick=()=>{
   seek('B',b+(ct('A')-a));
 };
 rate.onchange=()=>both(p=>{p.cmd('setPlaybackRate',[+rate.value]);p.rate=+rate.value});
+
+// 操作ボタンの折りたたみ（A・B共通、状態を保存）
+function setCtl(open){
+  for(const k of KS){panes[k].classList.toggle('closed',!open);const t=$('tog'+k);t.textContent=(open?'▾':'▸')+' 操作';t.setAttribute('aria-expanded',open)}
+  try{localStorage.setItem('ctlOpen',open?'1':'0')}catch(e){}
+}
+for(const k of KS)$('tog'+k).onclick=()=>setCtl(panes[k].classList.contains('closed'));
+try{if(localStorage.getItem('ctlOpen')==='0')setCtl(false)}catch(e){}
+
+$('lapbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+  if(marks.A[i])selectMark('A',i,true);else if(marks.B[i])selectMark('B',i,true)};
+function setCompact(on){
+  document.body.classList.toggle('compact',on);
+  try{localStorage.setItem('compact',on?'1':'0')}catch(e){}
+}
+$('compactOn').onclick=()=>setCompact(true);
+$('compactOff').onclick=()=>setCompact(false);
+{let c=null;try{c=localStorage.getItem('compact')}catch(e){}
+ if(c==='1'||(c===null&&matchMedia('(max-width:700px)').matches))setCompact(true);}
 
 const grid=$('grid'),lb=$('layout');
 lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contains('v')?'横に並べる':'縦に並べる'};
