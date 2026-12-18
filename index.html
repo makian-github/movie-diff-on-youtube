@@ -14,21 +14,39 @@ h1{font-size:18px;margin:0 auto 0 0}
 button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
 button{cursor:pointer}button:active{transform:translateY(1px)}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
-main{max-width:1600px;margin:0 auto;padding:12px}
+main{max-width:1900px;margin:0 auto;padding:12px}
 .grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.grid.v{grid-template-columns:minmax(0,1fr);max-width:900px;margin:0 auto}
-@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
+.grid.v{grid-template-columns:minmax(0,1fr);max-width:1100px;margin:0 auto}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
 .pane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;border-top:4px solid var(--acc)}
 .pane.b{border-top-color:var(--b)}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .row input[type=text]{flex:1 1 200px}
+.body{display:grid;gap:8px;grid-template-columns:170px minmax(0,1fr);align-items:start}
+.b .body{grid-template-columns:minmax(0,1fr) 170px}
+.b .marks{order:2}
+@media(max-width:700px){.body,.b .body{grid-template-columns:minmax(0,1fr)}.marks{order:2}}
 .vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
 .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.marks{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:6px;max-height:60vh}
+.marks .add{width:100%;font-weight:700;border-color:var(--acc);color:var(--acc)}
+.b .marks .add{border-color:var(--b);color:var(--b)}
+.marks ol{list-style:none;margin:0;padding:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.marks li{display:flex;align-items:center;gap:4px;border-radius:6px;padding:2px}
+.marks li.on{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+.b .marks li.on{background:color-mix(in srgb,var(--b) 22%,transparent)}
+.marks .go{flex:1;text-align:left;padding:4px 6px;min-height:36px;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.25}
+.marks .go small{display:block;color:var(--mute);font-size:12px}
+.marks .del{min-height:36px;padding:4px 8px;font-size:14px;color:var(--mute)}
+.marks .clr{font-size:13px;min-height:32px;padding:4px 8px;color:var(--mute)}
+.empty{font-size:12px;color:var(--mute);margin:0}
 .t{font-variant-numeric:tabular-nums;font-weight:700}
 .small{font-size:13px;color:var(--mute)}
 .sync{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px}
 .sync h2{font-size:15px;margin:0 0 4px}
 .lbl{font-weight:700;width:1.4em;text-align:center}
+label.chk{display:flex;align-items:center;gap:6px;font-size:14px}
+label.chk input{min-height:auto;width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -51,43 +69,48 @@ main{max-width:1600px;margin:0 auto;padding:12px}
     <label class="small">速度
       <select id="rate"><option>0.25</option><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
     </label>
+    <label class="chk"><input type="checkbox" id="link" checked>AとBで同じ番号の基準点を連動</label>
   </div>
   <div class="row">
     <span class="small">両方を</span>
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button>
     <button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
   </div>
-  <p class="small" id="info">それぞれの動画で同じ地点（例：コントロールライン通過）に合わせて一時停止し、各動画の「ここを基準点に」を押してください。その後「同時再生」で基準点から並んでスタートします。</p>
+  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字はそのラップのタイム）。一覧の基準点を押すと、AとBが同じ番号の位置へ移動します。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
 </main>
 
 <script>
 {
 const $=i=>document.getElementById(i);
-const KS=['A','B'];
+const KS=['A','B'],other={A:'B',B:'A'};
 const panes={A:$('paneA'),B:$('paneB')};
-const P={A:null,B:null},mark={A:null,B:null};
+const P={A:null,B:null},marks={A:[],B:[]},active={A:-1,B:-1},vidOf={A:null,B:null};
 const info=m=>{$('info').textContent=m};
 
 if(!/^https?:/.test(location.protocol))
-  info('注意：ファイルを直接開いています。YouTube側の制限で再生できないことがあります。Netlify Drop などでWeb上に置いて開くと確実です。');
+  info('注意：ファイルを直接開いています。YouTube側の制限で再生できないことがあります。GitHub Pages などでWeb上に置いて開くと確実です。');
 
 for(const k of KS){
   panes[k].innerHTML=`
   <div class="row"><span class="lbl">${k}</span>
     <input type="text" id="url${k}" placeholder="YouTubeのURLを貼り付け" autocomplete="off">
     <button id="load${k}">読込</button></div>
-  <div class="vid" id="pl${k}"></div>
+  <div class="body">
+    <aside class="marks">
+      <button class="add" id="add${k}">＋ 基準点を記録</button>
+      <ol id="list${k}"></ol>
+      <p class="empty" id="empty${k}">まだ基準点がありません</p>
+      <button class="clr" id="clr${k}">すべて消去</button>
+    </aside>
+    <div class="vid" id="pl${k}"></div>
+  </div>
   <div class="row">
     <button id="pp${k}">▶/❚❚</button>
     <button data-k="${k}" data-d="-1">−1秒</button><button data-k="${k}" data-d="-0.2">−0.2</button>
     <button data-k="${k}" data-d="0.2">+0.2</button><button data-k="${k}" data-d="1">+1秒</button>
     <button id="mute${k}">音</button>
-  </div>
-  <div class="row">
     <span class="t" id="time${k}">0:00.0</span>
-    <button id="mark${k}">ここを基準点に</button>
-    <span class="small" id="mk${k}">基準点：未設定</span>
   </div>`;
 }
 
@@ -105,6 +128,31 @@ function vid(u){
   }catch(e){return null}
 }
 const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')};
+const lapFmt=s=>{const m=Math.floor(s/60);return m>0?m+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1)+'秒'};
+
+// 基準点の保存・表示
+function saveMarks(k){if(!vidOf[k])return;try{localStorage.setItem('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)))}catch(e){}}
+function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(localStorage.getItem('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
+function render(k){
+  const ol=$('list'+k);
+  ol.innerHTML=marks[k].map((m,i)=>{
+    const lap=i>0?'<small>ラップ '+lapFmt(m.t-marks[k][i-1].t)+'</small>':'<small>スタート</small>';
+    return `<li class="${i===active[k]?'on':''}"><button class="go" data-i="${i}">L${i+1}　${fmt(m.t)}${lap}</button><button class="del" data-i="${i}" aria-label="L${i+1}を削除">×</button></li>`;
+  }).join('');
+  $('empty'+k).style.display=marks[k].length?'none':'';
+  const on=ol.querySelector('li.on'); if(on) on.scrollIntoView({block:'nearest'});
+}
+const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
+
+function selectMark(k,i,follow){
+  if(!marks[k][i])return;
+  active[k]=i; seek(k,marks[k][i].t); render(k);
+  if(follow&&$('link').checked){
+    const o=other[k];
+    if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o)}
+    else info(o+'にはL'+(i+1)+'がありません');
+  }
+}
 
 // YouTube埋め込みを postMessage で直接操作（外部スクリプト不使用）
 function makePlayer(k,id,start){
@@ -119,12 +167,13 @@ function makePlayer(k,id,start){
     cmd(func,args=[]){this.send({event:'command',func,args})},
     now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},
     seek(s){s=Math.max(0,s);this.cmd('seekTo',[s,true]);this.t=s;this.ts=performance.now()}};
-  const hello=setInterval(()=>{if(p.alive){clearInterval(hello);return}p.send({event:'listening',id:k,channel:'widget'})},400);
+  const hello=setInterval(()=>{if(p.alive||P[k]!==p){clearInterval(hello);return}p.send({event:'listening',id:k,channel:'widget'})},400);
   f.addEventListener('load',()=>p.send({event:'listening',id:k,channel:'widget'}));
   return p;
 }
 addEventListener('message',e=>{
-  if(!/youtube(-nocookie)?\.com$/.test(new URL(e.origin||'http://x').hostname))return;
+  let host='';try{host=new URL(e.origin).hostname}catch(_){return}
+  if(!/(^|\.)youtube(-nocookie)?\.com$/.test(host))return;
   let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(_){return}
   const k=KS.find(k=>P[k]&&P[k].f.contentWindow===e.source); if(!k||!d)return;
   const p=P[k]; p.alive=true;
@@ -146,7 +195,7 @@ function load(k){
   const raw=$('url'+k).value, v=vid(raw);
   if(!v){info(k+'：URLを読み取れませんでした');return}
   try{localStorage.setItem('url'+k,raw)}catch(e){}
-  mark[k]=null;$('mk'+k).textContent='基準点：未設定';
+  vidOf[k]=v.id; loadMarks(k); render(k);
   P[k]=makePlayer(k,v.id,v.t);
 }
 
@@ -155,7 +204,28 @@ for(const k of KS){
   $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};
   $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
   $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.muted?p.cmd('unMute'):p.cmd('mute');p.muted=!p.muted;$('mute'+k).textContent=p.muted?'消音中':'音'};
-  $('mark'+k).onclick=()=>{if(!P[k])return;mark[k]=ct(k);$('mk'+k).textContent='基準点：'+fmt(mark[k])};
+  $('add'+k).onclick=()=>{
+    if(!P[k]){info(k+'：先に動画を読み込んでください');return}
+    const t=+ct(k).toFixed(2);
+    if(marks[k].some(m=>Math.abs(m.t-t)<0.05))return;
+    marks[k].push({t}); marks[k].sort((a,b)=>a.t-b.t);
+    active[k]=marks[k].findIndex(m=>m.t===t); saveMarks(k); render(k);
+  };
+  $('list'+k).onclick=e=>{
+    const b=e.target.closest('button'); if(!b)return; const i=+b.dataset.i;
+    if(b.classList.contains('del')){
+      marks[k].splice(i,1);
+      if(active[k]===i)active[k]=-1; else if(active[k]>i)active[k]--;
+      saveMarks(k); render(k);
+    } else selectMark(k,i,true);
+  };
+  $('clr'+k).onclick=()=>{
+    if(!marks[k].length)return;
+    const b=$('clr'+k);
+    if(b.dataset.arm){marks[k]=[];active[k]=-1;saveMarks(k);render(k);b.textContent='すべて消去';delete b.dataset.arm}
+    else{b.dataset.arm=1;b.textContent='もう一度押すと消去';setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent='すべて消去'}},3000)}
+  };
+  render(k);
   try{const s=localStorage.getItem('url'+k);if(s){$('url'+k).value=s;load(k)}}catch(e){}
 }
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
@@ -164,24 +234,23 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of K
 const both=f=>{for(const k of KS)if(P[k])f(P[k],k)};
 const rate=$('rate');
 $('bothPlay').onclick=()=>{
-  if(mark.A!=null&&mark.B!=null&&P.A&&P.B){
-    if(P.A.state===1||P.A.state===2) seek('B',mark.B+(ct('A')-mark.A));
-    else {seek('A',mark.A);seek('B',mark.B)}
-  }
+  const a=mk('A'),b=mk('B');
+  if(a!=null&&b!=null&&P.A&&P.B) seek('B',b+(ct('A')-a));
   both(p=>p.cmd('playVideo'));
 };
 $('bothPause').onclick=()=>both(p=>p.cmd('pauseVideo'));
 $('resync').onclick=()=>{
-  if(mark.A==null||mark.B==null){info('再同期には両方の基準点が必要です');return}
-  seek('B',mark.B+(ct('A')-mark.A));
+  const a=mk('A'),b=mk('B');
+  if(a==null||b==null){info('再同期するには、AとBそれぞれで基準点を選んでください');return}
+  seek('B',b+(ct('A')-a));
 };
 rate.onchange=()=>both(p=>{p.cmd('setPlaybackRate',[+rate.value]);p.rate=+rate.value});
 
 const grid=$('grid'),lb=$('layout');
 lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contains('v')?'横に並べる':'縦に並べる'};
 
-setInterval(()=>{for(const k of KS){const t=ct(k);$('time'+k).textContent=fmt(t)
-  +(mark[k]!=null?'（基準から '+(t-mark[k]>=0?'+':'')+(t-mark[k]).toFixed(1)+'秒）':'')}},100);
+setInterval(()=>{for(const k of KS){const t=ct(k),m=mk(k);$('time'+k).textContent=fmt(t)
+  +(m!=null?'（L'+(active[k]+1)+'から '+(t-m>=0?'+':'')+(t-m).toFixed(1)+'秒）':'')}},100);
 }
 </script>
 </body>
