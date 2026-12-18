@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>カート走行動画 比較プレイヤー</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#eee);--mute:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--acc:#e8452c;--b:#2f6fe0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:18px;margin:0 auto 0 0}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
+button{cursor:pointer}button:active{transform:translateY(1px)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+main{max-width:1600px;margin:0 auto;padding:12px}
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.grid.v{grid-template-columns:minmax(0,1fr);max-width:900px;margin:0 auto}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;border-top:4px solid var(--acc)}
+.pane.b{border-top-color:var(--b)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.row input[type=text]{flex:1 1 200px}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.t{font-variant-numeric:tabular-nums;font-weight:700}
+.small{font-size:13px;color:var(--mute)}
+.sync{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px}
+.sync h2{font-size:15px;margin:0 0 4px}
+.lbl{font-weight:700;width:1.4em;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<h1>走行動画 比較プレイヤー</h1>
+<button id="layout">縦に並べる</button>
+</header>
+<main>
+<div class="grid" id="grid">
+  <section class="pane" id="paneA"></section>
+  <section class="pane b" id="paneB"></section>
+</div>
+
+<div class="sync">
+  <h2>2本まとめて操作</h2>
+  <div class="row">
+    <button class="pri" id="bothPlay">▶ 同時再生</button>
+    <button id="bothPause">❚❚ 同時停止</button>
+    <button id="resync">⟲ 再同期</button>
+    <label class="small">速度
+      <select id="rate"><option>0.25</option><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+    </label>
+  </div>
+  <div class="row">
+    <span class="small">両方を</span>
+    <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button>
+    <button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
+  </div>
+  <p class="small" id="info">それぞれの動画で同じ地点（例：コントロールライン通過）に合わせて一時停止し、各動画の「ここを基準点に」を押してください。その後「同時再生」で基準点から並んでスタートします。</p>
+</div>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const KS=['A','B'];
+const panes={A:$('paneA'),B:$('paneB')};
+const P={A:null,B:null},mark={A:null,B:null};
+const info=m=>{$('info').textContent=m};
+
+if(!/^https?:/.test(location.protocol))
+  info('注意：ファイルを直接開いています。YouTube側の制限で再生できないことがあります。Netlify Drop などでWeb上に置いて開くと確実です。');
+
+for(const k of KS){
+  panes[k].innerHTML=`
+  <div class="row"><span class="lbl">${k}</span>
+    <input type="text" id="url${k}" placeholder="YouTubeのURLを貼り付け" autocomplete="off">
+    <button id="load${k}">読込</button></div>
+  <div class="vid" id="pl${k}"></div>
+  <div class="row">
+    <button id="pp${k}">▶/❚❚</button>
+    <button data-k="${k}" data-d="-1">−1秒</button><button data-k="${k}" data-d="-0.2">−0.2</button>
+    <button data-k="${k}" data-d="0.2">+0.2</button><button data-k="${k}" data-d="1">+1秒</button>
+    <button id="mute${k}">音</button>
+  </div>
+  <div class="row">
+    <span class="t" id="time${k}">0:00.0</span>
+    <button id="mark${k}">ここを基準点に</button>
+    <span class="small" id="mk${k}">基準点：未設定</span>
+  </div>`;
+}
+
+function vid(u){
+  u=u.trim(); if(/^[\w-]{11}$/.test(u)) return {id:u,t:0};
+  try{
+    const x=new URL(u); let id='';
+    if(x.hostname.includes('youtu.be')) id=x.pathname.slice(1,12);
+    else if(x.searchParams.get('v')) id=x.searchParams.get('v');
+    else { const m=x.pathname.match(/\/(shorts|live|embed)\/([\w-]{11})/); if(m) id=m[2]; }
+    const tt=x.searchParams.get('t')||x.searchParams.get('start')||'0';
+    const m2=tt.match(/^(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?$/);
+    const t=m2?(+(m2[1]||0))*3600+(+(m2[2]||0))*60+(+(m2[3]||0)):0;
+    return id?{id,t}:null;
+  }catch(e){return null}
+}
+const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')};
+
+// YouTube埋め込みを postMessage で直接操作（外部スクリプト不使用）
+function makePlayer(k,id,start){
+  const box=$('pl'+k); box.textContent='';
+  const f=document.createElement('iframe');
+  let src='https://www.youtube.com/embed/'+id+'?enablejsapi=1&playsinline=1&rel=0&start='+start;
+  if(/^https?:/.test(location.protocol)) src+='&origin='+encodeURIComponent(location.origin);
+  f.src=src; f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen=true;
+  box.appendChild(f);
+  const p={f,t:start,ts:performance.now(),state:-1,rate:1,muted:false,alive:false,
+    send(o){try{f.contentWindow.postMessage(JSON.stringify(o),'*')}catch(e){}},
+    cmd(func,args=[]){this.send({event:'command',func,args})},
+    now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},
+    seek(s){s=Math.max(0,s);this.cmd('seekTo',[s,true]);this.t=s;this.ts=performance.now()}};
+  const hello=setInterval(()=>{if(p.alive){clearInterval(hello);return}p.send({event:'listening',id:k,channel:'widget'})},400);
+  f.addEventListener('load',()=>p.send({event:'listening',id:k,channel:'widget'}));
+  return p;
+}
+addEventListener('message',e=>{
+  if(!/youtube(-nocookie)?\.com$/.test(new URL(e.origin||'http://x').hostname))return;
+  let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(_){return}
+  const k=KS.find(k=>P[k]&&P[k].f.contentWindow===e.source); if(!k||!d)return;
+  const p=P[k]; p.alive=true;
+  if(d.event==='onReady'){p.cmd('setPlaybackRate',[+rate.value])}
+  if(d.event==='onError'){info(k+'：再生できません（埋め込み禁止の動画など／エラー'+d.info+'）')}
+  const i=d.info; if(d.event==='infoDelivery'&&i&&typeof i==='object'){
+    if(typeof i.currentTime==='number'){p.t=i.currentTime;p.ts=performance.now()}
+    if(typeof i.playerState==='number'){p.state=i.playerState}
+    if(typeof i.playbackRate==='number')p.rate=i.playbackRate;
+    if(typeof i.muted==='boolean'){p.muted=i.muted;$('mute'+k).textContent=i.muted?'消音中':'音'}
+  }
+  if(d.event==='onStateChange'&&typeof d.info==='number')p.state=d.info;
+});
+
+const ct=k=>P[k]?P[k].now():0;
+const seek=(k,s)=>{if(P[k])P[k].seek(s)};
+
+function load(k){
+  const raw=$('url'+k).value, v=vid(raw);
+  if(!v){info(k+'：URLを読み取れませんでした');return}
+  try{localStorage.setItem('url'+k,raw)}catch(e){}
+  mark[k]=null;$('mk'+k).textContent='基準点：未設定';
+  P[k]=makePlayer(k,v.id,v.t);
+}
+
+for(const k of KS){
+  $('load'+k).onclick=()=>load(k);
+  $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};
+  $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
+  $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.muted?p.cmd('unMute'):p.cmd('mute');p.muted=!p.muted;$('mute'+k).textContent=p.muted?'消音中':'音'};
+  $('mark'+k).onclick=()=>{if(!P[k])return;mark[k]=ct(k);$('mk'+k).textContent='基準点：'+fmt(mark[k])};
+  try{const s=localStorage.getItem('url'+k);if(s){$('url'+k).value=s;load(k)}}catch(e){}
+}
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});
+
+const both=f=>{for(const k of KS)if(P[k])f(P[k],k)};
+const rate=$('rate');
+$('bothPlay').onclick=()=>{
+  if(mark.A!=null&&mark.B!=null&&P.A&&P.B){
+    if(P.A.state===1||P.A.state===2) seek('B',mark.B+(ct('A')-mark.A));
+    else {seek('A',mark.A);seek('B',mark.B)}
+  }
+  both(p=>p.cmd('playVideo'));
+};
+$('bothPause').onclick=()=>both(p=>p.cmd('pauseVideo'));
+$('resync').onclick=()=>{
+  if(mark.A==null||mark.B==null){info('再同期には両方の基準点が必要です');return}
+  seek('B',mark.B+(ct('A')-mark.A));
+};
+rate.onchange=()=>both(p=>{p.cmd('setPlaybackRate',[+rate.value]);p.rate=+rate.value});
+
+const grid=$('grid'),lb=$('layout');
+lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contains('v')?'横に並べる':'縦に並べる'};
+
+setInterval(()=>{for(const k of KS){const t=ct(k);$('time'+k).textContent=fmt(t)
+  +(mark[k]!=null?'（基準から '+(t-mark[k]>=0?'+':'')+(t-mark[k]).toFixed(1)+'秒）':'')}},100);
+}
+</script>
+</body>
+</html>
