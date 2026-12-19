@@ -59,6 +59,14 @@ main{max-width:1900px;margin:0 auto;padding:12px}
 .lapbar button{flex:none;min-height:34px;padding:4px 10px;font-size:14px;font-variant-numeric:tabular-nums}
 .lapbar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .only-c{display:none}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h3{font-size:16px;margin:0 0 6px}
+dialog h3+p{margin:0 0 6px}
+dialog textarea{width:100%;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+dialog section{margin-bottom:14px}
+.banner{display:none;background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:10px;margin-bottom:10px}
+.banner.show{display:block}
 /* コンパクト表示（スマホ向け：動画2本＋操作パネルを1画面に） */
 body.compact header,.compact .pane>.row:first-child,.compact .marks,.compact .ctl,.compact .tog,.compact .sync h2,.compact #info,.compact .chk{display:none}
 body.compact .only-c{display:inline-flex}
@@ -83,10 +91,15 @@ label.chk input{min-height:auto;width:18px;height:18px}
 <body>
 <header>
 <h1>走行動画 比較プレイヤー</h1>
+<button id="shareOpen">共有</button>
 <button id="compactOn">スマホ用コンパクト表示</button>
 <button id="layout">縦に並べる</button>
 </header>
 <main>
+<div class="banner" id="impBanner">
+  <p style="margin:0 0 8px" id="impText"></p>
+  <div class="row"><button class="pri" id="impYes">読み込む</button><button id="impNo">やめる</button></div>
+</div>
 <div class="grid" id="grid">
   <section class="pane" id="paneA"></section>
   <section class="pane b" id="paneB"></section>
@@ -108,10 +121,26 @@ label.chk input{min-height:auto;width:18px;height:18px}
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button><button data-s="-0.1">−0.1</button>
     <button data-s="0.1">+0.1</button><button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
   </div>
-  <div class="row"><div class="lapbar" id="lapbar" style="flex:1"></div><button class="only-c" id="compactOff">通常表示</button></div>
+  <div class="row"><div class="lapbar" id="lapbar" style="flex:1"></div><button class="only-c" id="shareOpen2">共有</button><button class="only-c" id="compactOff">通常表示</button></div>
   <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字はそのラップのタイム）。一覧の基準点を押すと、AとBが同じ番号の位置へ移動します。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
 </main>
+
+<dialog id="shareDlg">
+  <section>
+    <h3>エクスポート</h3>
+    <p class="small">AとBの動画URLと基準点が入ったリンクです。相手に送るか、別の端末で開いてください。</p>
+    <textarea id="expText" rows="3" readonly></textarea>
+    <div class="row"><button class="pri" id="expCopy">リンクをコピー</button><button id="expShare" style="display:none">共有…</button><span class="small" id="expMsg"></span></div>
+  </section>
+  <section>
+    <h3>インポート</h3>
+    <p class="small">受け取ったリンクを貼り付けてください（リンクをそのまま開いても読み込めます）。</p>
+    <textarea id="impText2" rows="3" placeholder="https://…/#s=…"></textarea>
+    <div class="row"><button id="impGo">読み込む</button><span class="small" id="impMsg"></span></div>
+  </section>
+  <div class="row" style="justify-content:flex-end"><button id="shareClose">閉じる</button></div>
+</dialog>
 
 <script>
 {
@@ -306,6 +335,64 @@ $('compactOn').onclick=()=>setCompact(true);
 $('compactOff').onclick=()=>setCompact(false);
 {let c=null;try{c=localStorage.getItem('compact')}catch(e){}
  if(c==='1'||(c===null&&matchMedia('(max-width:700px)').matches))setCompact(true);}
+
+// ===== エクスポート／インポート =====
+const b64e=str=>btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=c=>{c=c.replace(/-/g,'+').replace(/_/g,'/');while(c.length%4)c+='=';return decodeURIComponent(escape(atob(c)))};
+function exportData(){
+  const d={v:1};
+  for(const k of KS){const u=$('url'+k).value.trim();if(u)d[k]={u,m:marks[k].map(m=>+m.t.toFixed(2))}}
+  return d;
+}
+function shareLink(){return location.href.split('#')[0]+'#s='+b64e(JSON.stringify(exportData()))}
+function parseShare(text){
+  text=(text||'').trim(); const i=text.indexOf('#s='); const code=i>=0?text.slice(i+3):text;
+  const d=JSON.parse(b64d(code));
+  if(!d||typeof d!=='object')throw 0;
+  const out={};
+  for(const k of KS){const x=d[k];if(x&&typeof x.u==='string'&&vid(x.u))out[k]={u:x.u,m:Array.isArray(x.m)?x.m.filter(n=>typeof n==='number'&&isFinite(n)&&n>=0).sort((a,b)=>a-b):[]}}
+  if(!out.A&&!out.B)throw 0;
+  return out;
+}
+function applyShare(d){
+  for(const k of KS){
+    if(!d[k])continue;
+    $('url'+k).value=d[k].u; load(k);
+    marks[k]=d[k].m.map(t=>({t})); active[k]=-1; saveMarks(k); render(k);
+  }
+  info('共有データを読み込みました'+(d.A?'（A：基準点'+d.A.m.length+'個）':'')+(d.B?'（B：基準点'+d.B.m.length+'個）':''));
+}
+const dlg=$('shareDlg');
+function openShare(){
+  $('expText').value=exportData().A||exportData().B?shareLink():'';
+  $('expMsg').textContent=$('expText').value?'':'先に動画を読み込んでください';
+  $('impText2').value='';$('impMsg').textContent='';
+  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+}
+$('shareOpen').onclick=openShare;$('shareOpen2').onclick=openShare;
+$('shareClose').onclick=()=>dlg.close?dlg.close():dlg.removeAttribute('open');
+$('expCopy').onclick=async()=>{
+  const t=$('expText').value;if(!t)return;
+  try{await navigator.clipboard.writeText(t);$('expMsg').textContent='コピーしました'}
+  catch(e){$('expText').select();$('expMsg').textContent='選択した状態にしたので、手動でコピーしてください'}
+};
+if(navigator.share){$('expShare').style.display='';$('expShare').onclick=()=>{const t=$('expText').value;if(t)navigator.share({title:'走行動画 比較',url:t}).catch(()=>{})}}
+$('impGo').onclick=()=>{
+  let d;try{d=parseShare($('impText2').value)}catch(e){$('impMsg').textContent='読み取れませんでした。リンクを丸ごと貼り付けてください';return}
+  applyShare(d);dlg.close?dlg.close():dlg.removeAttribute('open');
+};
+// リンクで開かれたとき
+if(location.hash.startsWith('#s=')){
+  let d=null;try{d=parseShare(location.hash)}catch(e){info('共有リンクを読み取れませんでした')}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if(d){
+    $('impText').textContent='共有された動画と基準点を読み込みますか？'+(d.A?'　A：基準点'+d.A.m.length+'個':'')+(d.B?'　B：基準点'+d.B.m.length+'個':'')+'（同じ動画の基準点は上書きされます）';
+    const bn=$('impBanner');bn.classList.add('show');
+    if(document.body.classList.contains('compact'))setCompact(false);
+    $('impYes').onclick=()=>{bn.classList.remove('show');applyShare(d)};
+    $('impNo').onclick=()=>bn.classList.remove('show');
+  }
+}
 
 const grid=$('grid'),lb=$('layout');
 lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contains('v')?'横に並べる':'縦に並べる'};
