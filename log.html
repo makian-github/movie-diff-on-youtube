@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>動画＋走行ログ</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="theme-color" content="#141414">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#eee);--mute:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--acc:#e8452c;--b:light-dark(#2f6fe0,#6b9cff)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px}
+button{cursor:pointer;white-space:nowrap}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(230px,1fr) auto}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+#vid{aspect-ratio:16/9;background:#000}
+#vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;color:#ccc}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+#map select{position:absolute;right:6px;bottom:6px;min-height:36px;padding:3px 8px;font-size:16px}
+#map .ph{color:var(--mute)}
+.panel{padding:8px;display:grid;gap:8px}
+.gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px 16px;align-items:center}
+.spd{font-size:44px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.9ch;text-align:right}
+.spd+small{display:block;text-align:right;color:var(--mute)}
+#gm{width:92px;height:92px;display:block}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px 12px;font-variant-numeric:tabular-nums}
+.nums div{font-size:17px;font-weight:600;white-space:nowrap}.nums small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+#chart{width:100%;height:110px;display:block;touch-action:pan-y;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seek{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.seek input{width:100%;padding:0;border:0;background:transparent;accent-color:var(--acc)}
+#play{min-width:76px}
+#now{font-variant-numeric:tabular-nums;font-size:14px;min-width:6.2ch;text-align:right}
+.scroll{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}
+.scroll button{flex:none;min-height:40px;padding:3px 9px;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
+.scroll button small{display:block;font-size:12px;color:var(--mute)}
+.scroll button.on{background:var(--acc);border-color:var(--acc);color:#fff}.scroll button.on small{color:#fff}
+.scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
+.sync{border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
+.sync p,dialog p{margin:0}
+.small{font-size:13px;color:var(--mute)}
+#msg:empty{display:none}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{font-size:18px;margin:0 0 12px}dialog h3{font-size:15px;margin:0 0 4px}
+dialog section{margin-bottom:18px;display:grid;gap:6px}
+dialog input[type=text],dialog input[type=file]{width:100%}
+a{color:var(--b)}
+@media(orientation:landscape) and (min-width:600px){
+main{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(120px,1fr) auto}
+#vid{aspect-ratio:auto}
+.panel{grid-column:1/-1;max-height:62dvh;overflow-y:auto}
+}
+@media(orientation:landscape) and (max-height:520px){
+#chart{display:none}.spd{font-size:32px}#gm{width:58px;height:58px}.panel{gap:4px;padding:5px}
+.scroll button small{display:inline;margin-left:4px}.scroll button,button{min-height:34px}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div></div>
+<div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と車の位置"></canvas><div class="ph" id="mph">走行ログを読み込むと、コース図が出ます</div>
+<select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select></div>
+<div class="box panel">
+  <div class="sync" id="sync" hidden>
+    <p><b>同期：</b>動画を、選んだ周の計測線を通過する瞬間に合わせて「ここで通過」を押します。</p>
+    <div class="row">
+      <select id="syncLap" aria-label="合わせる周"></select>
+      <button data-n="-1">−1秒</button><button data-n="-0.1">−0.1</button><button data-n="-0.03">−0.03</button><button data-n="0.03">+0.03</button><button data-n="0.1">+0.1</button><button data-n="1">+1秒</button>
+      <button class="pri" id="syncGo">ここで通過</button><button id="syncNo" hidden>やめる</button>
+    </div>
+  </div>
+  <div class="gauges">
+    <div><div class="spd" id="spd">–</div><small>km/h</small></div>
+    <canvas id="gm" role="img" aria-label="前後と左右のG"></canvas>
+    <div class="nums">
+      <div><small>前後G</small><span id="gx">–</span></div>
+      <div><small>左右G</small><span id="gy">–</span></div>
+      <div><small id="lapL">ラップ</small><span id="lapT">–</span></div>
+      <div><small id="dl">基準との差</small><span id="dt">–</span></div>
+    </div>
+  </div>
+  <canvas id="chart" role="img" aria-label="距離ごとの速度。赤が今の周、青が基準の周"></canvas>
+  <div class="seek"><button class="pri" id="play">再生</button><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="再生位置"><span id="now">0:00.0</span></div>
+  <div class="scroll" id="laps"></div>
+  <div class="row">
+    <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
+    <select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select>
+    <select id="ghost" aria-label="基準の周"></select>
+    <button id="resync" hidden>同期をやり直す</button><button data-open>読み込み</button>
+  </div>
+  <p class="small" id="msg" role="status"></p>
+</div>
+</main>
+<dialog id="dlg">
+  <h2>動画とログの読み込み</h2>
+  <section><h3>① YouTubeの動画</h3><input type="text" id="url" placeholder="YouTubeのURLを貼り付け" autocomplete="off" aria-label="YouTubeのURL"></section>
+  <section><h3>② 走行ログ（.bon4）</h3><input type="file" id="fLog" aria-label="走行ログ"><p class="small" id="nLog"></p></section>
+  <section><h3>③ コース図（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図"><p class="small" id="nCrs"></p>
+  <p class="small">なくても使えます。その場合、計測線はストレート上に仮に置きます。</p></section>
+  <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
+  <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。</p>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><a href="./">比較プレイヤーへ</a><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
+</dialog>
+<script>
+{
+const $=i=>document.getElementById(i),msg=m=>{$('msg').textContent=m};
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const fmt=s=>{const n=s<0?'-':'';s=Math.round(Math.abs(s)*10)/10;return n+Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')};
+const sgn=(v,d)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// ===== 端末内の保存 =====
+const db=new Promise(r=>{try{const q=indexedDB.open('runlog',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+const dbGet=async k=>{const d=await db;return d&&new Promise(r=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})};
+const dbSet=async(k,v)=>{const d=await db;if(!d)return;try{const s=d.transaction('f','readwrite').objectStore('f');v==null?s.delete(k):s.put(v,k)}catch(e){}};
+
+// ===== ログの読み取り（.bon4：先頭8バイト＋26バイト×記録数） =====
+function parseLog(buf){
+  const d=new DataView(buf),n=Math.floor((buf.byteLength-8)/26);if(n<100)throw 'ログが短すぎるか、形式が違います';
+  const t=[],la=[],lo=[],v=[];let day=0,prev=-1;
+  for(let i=0;i<n;i++){const o=8+i*26,yr=d.getUint16(o+18,true),h=d.getUint8(o+22),mi=d.getUint8(o+23),s=d.getUint8(o+24),c=d.getUint8(o+25);
+    if(yr<2000||yr>2100||h>23||mi>59||s>60||c>99){if(i<50)throw 'この形式のログは読み取れません（.bon4を選んでください）';continue}
+    let T=h*3600+mi*60+s+c/100+day;if(prev>=0&&T<prev-43200){day+=86400;T+=86400}if(T<=prev)continue;prev=T;
+    t.push(T);v.push(d.getUint16(o+2,true)*.036);la.push(d.getInt32(o+4,true)/1e7);lo.push(d.getInt32(o+8,true)/1e7)}
+  if(t.length<100)throw 'この形式のログは読み取れません';
+  const t0=t[0];return {t:t.map(q=>q-t0),la,lo,v,key:buf.byteLength+'_'+t0.toFixed(2)}
+}
+const parsePth=s=>[...s.matchAll(/<path>([\s\S]*?)<\/path>/g)].map(m=>m[1].trim().split(/\r?\n/).map(l=>l.split(',').map(Number)).filter(p=>p.length>1&&isFinite(p[0])&&isFinite(p[1]))).filter(p=>p.length>1);
+const parseCln=s=>{let a=s.trim().split(/[\s,]+/).map(Number);if(a.length%2)a=a.slice(1);const p=[];for(let i=0;i+1<a.length;i+=2)p.push([a[i+1],a[i]]);return p.length>1&&a.every(isFinite)&&p.every(q=>Math.abs(q[1])<=90&&Math.abs(q[0])<=180)?p.slice(0,2):null};
+
+let L=null; // 解析済みログ
+function build(log,crs){
+  const n=log.t.length,la0=log.la.reduce((a,b)=>a+b)/n,lo0=log.lo.reduce((a,b)=>a+b)/n,R=Math.PI/180,w=1-.00669438*Math.sin(la0*R)**2;
+  const kx=R*6378137*Math.cos(la0*R)/Math.sqrt(w),ky=R*6335439/w**1.5,X=lo=>(lo-lo0)*kx,Y=la=>(la-la0)*ky;
+  const o={t:log.t,v:log.v,x:log.lo.map(X),y:log.la.map(Y),key:log.key,edges:[],cl:null,auto:true};
+  if(crs&&crs.pth)o.edges=crs.pth.map(p=>p.map(q=>[X(q[0]),Y(q[1])])).filter(p=>p.every(q=>Math.hypot(q[0],q[1])<8000));
+  // G：0.5秒幅の最小二乗で速度と位置を微分
+  o.ax=new Float32Array(n);o.ay=new Float32Array(n);
+  for(let i=0;i<n;i++){const a=Math.max(0,i-5),b=Math.min(n-1,i+5);if(b-a<6||o.t[b]-o.t[a]>1)continue;
+    let sw=0,st=0,sv=0,stt=0,stv=0;for(let j=a;j<=b;j++){const T=o.t[j]-o.t[i];sw++;st+=T;sv+=o.v[j];stt+=T*T;stv+=T*o.v[j]}
+    o.ax[i]=(sw*stv-st*sv)/(sw*stt-st*st)/3.6/9.81;
+    if(o.v[i]>10){const h1=Math.atan2(o.y[i]-o.y[a],o.x[i]-o.x[a]),h2=Math.atan2(o.y[b]-o.y[i],o.x[b]-o.x[i]);let dh=h2-h1;dh=Math.atan2(Math.sin(dh),Math.cos(dh));o.ay[i]=-dh/((o.t[b]-o.t[a])/2)*o.v[i]/3.6/9.81}}
+  const cut=(P,Q)=>{const ex=Q[0]-P[0],ey=Q[1]-P[1],e2=ex*ex+ey*ey,s=i=>-(o.x[i]-P[0])*ey+(o.y[i]-P[1])*ex,l=i=>((o.x[i]-P[0])*ex+(o.y[i]-P[1])*ey)/e2,c=[];
+    let a=s(0);for(let i=1;i<n;i++){const b=s(i);if((a<0)!==(b<0)&&l(i)>=0&&l(i)<=1&&o.v[i]>25)c.push({t:o.t[i-1]+a/(a-b)*(o.t[i]-o.t[i-1]),d:Math.sign(b-a)});a=b}
+    const up=c.filter(q=>q.d>0).length*2>=c.length?1:-1;return c.filter(q=>q.d===up).map(q=>q.t).filter((q,i,z)=>!i||q-z[i-1]>10)};
+  let c=[];
+  if(crs&&crs.cln){o.cl=crs.cln.map(q=>[X(q[0]),Y(q[1])]);c=cut(...o.cl);o.auto=c.length<2}
+  if(o.auto){ // 最高速の地点に、進行方向と直角に置く
+    let m=0;for(let i=5;i<n-5;i++)if(o.v[i]>o.v[m])m=i;m=clamp(m,5,n-6);const hx=o.x[m+4]-o.x[m-4],hy=o.y[m+4]-o.y[m-4],h=Math.hypot(hx,hy)||1;
+    o.cl=[-1,1].map(q=>[o.x[m]-hy/h*15*q,o.y[m]+hx/h*15*q]);c=cut(...o.cl)}
+  if(c.length<2)throw '周回を見つけられませんでした';
+  const idx=T=>{let a=0,b=n-1;while(a<b){const m=(a+b)>>1;o.t[m]<T?a=m+1:b=m}return a};
+  o.at=T=>{T=clamp(T,o.t[0],o.t[n-1]);const j=Math.max(1,idx(T)),i=j-1,f=clamp((T-o.t[i])/(o.t[j]-o.t[i]),0,1),g=k=>o[k][i]+(o[k][j]-o[k][i])*f;return {x:g('x'),y:g('y'),v:g('v'),ax:g('ax'),ay:g('ay')}};
+  o.laps=c.slice(1).map((e,i)=>({n:i+1,s:c[i],e,T:e-c[i]}));
+  for(const q of o.laps){q.p=[];for(let T=q.s;T<q.e;T+=.1)q.p.push({t:T-q.s,...o.at(T)});q.p.push({t:q.T,...o.at(q.e)});let s=0;q.p.forEach((p,i)=>{if(i)s+=Math.hypot(p.x-q.p[i-1].x,p.y-q.p[i-1].y);p.s=s})}
+  o.best=o.laps.reduce((a,b)=>b.T<a.T?b:a);
+  // 各周の位置を、ベストの走行ラインに沿った距離へ投影
+  const B=o.best.p,ref=[];for(let s=0,i=1;s<B.at(-1).s;s++){while(B[i].s<s)i++;const f=(s-B[i-1].s)/((B[i].s-B[i-1].s)||1);ref.push([B[i-1].x+(B[i].x-B[i-1].x)*f,B[i-1].y+(B[i].y-B[i-1].y)*f])}
+  o.len=ref.length;
+  for(const q of o.laps){let cur=0,last=0;q.p.forEach((p,i)=>{let m=1e9,k=cur;for(let j=Math.max(0,cur-5);j<Math.min(ref.length,cur+40);j++){const e=(ref[j][0]-p.x)**2+(ref[j][1]-p.y)**2;if(e<m){m=e;k=j}}
+    cur=k;const a=ref[Math.max(0,k-1)],b=ref[Math.min(ref.length-1,k+1)],h=Math.hypot(b[0]-a[0],b[1]-a[1])||1;last=p.m=clamp(Math.max(last,k+((p.x-ref[k][0])*(b[0]-a[0])+(p.y-ref[k][1])*(b[1]-a[1]))/h),0,o.len)});q.p[0].m=0;q.p.at(-1).m=o.len}
+  return o}
+function pick(p,key,val){let a=0,b=p.length-1;while(a<b){const m=(a+b)>>1;p[m][key]<val?a=m+1:b=m}const j=Math.max(1,a),i=j-1,f=clamp((val-p[i][key])/((p[j][key]-p[i][key])||1),0,1),r={};for(const k of ['t','x','y','v','m'])r[k]=p[i][k]+(p[j][k]-p[i][k])*f;return r}
+
+// ===== YouTube（比較プレイヤーと同じ postMessage 方式） =====
+let P=null,vidId=null,offset=null; // 動画の時刻 = ログの時刻 + offset
+function vidOf(u){u=u.trim();if(/^[\w-]{11}$/.test(u))return {id:u,t:0};
+  try{const x=new URL(u);let id='';if(x.hostname.includes('youtu.be'))id=x.pathname.slice(1,12);else if(x.searchParams.get('v'))id=x.searchParams.get('v');else{const m=x.pathname.match(/\/(shorts|live|embed)\/([\w-]{11})/);if(m)id=m[2]}
+    const m=(x.searchParams.get('t')||x.searchParams.get('start')||'0').match(/^(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?$/);return /^[\w-]{11}$/.test(id)?{id,t:m?(+(m[1]||0))*3600+(+(m[2]||0))*60+(+(m[3]||0)):0}:null}catch(e){return null}}
+function loadVideo(v){
+  vidId=v.id;$('vid').querySelectorAll('iframe').forEach(e=>e.remove());$('vph').hidden=true;
+  const f=document.createElement('iframe');let src='https://www.youtube.com/embed/'+v.id+'?enablejsapi=1&playsinline=1&rel=0&start='+v.t;
+  if(/^https?:/.test(location.protocol))src+='&origin='+encodeURIComponent(location.origin);
+  f.src=src;f.title='YouTubeの動画';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;$('vid').append(f);
+  const p=P={f,t:v.t,ts:performance.now(),state:-1,rate:1,alive:false,hold:0,lastSend:0,pend:null,
+    send(o){try{f.contentWindow.postMessage(JSON.stringify(o),'*')}catch(e){}},cmd(func,args=[]){this.send({event:'command',func,args})},
+    now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},
+    seek(s){s=Math.max(0,s);this.t=s;this.ts=performance.now();this.hold=performance.now()+500;clearTimeout(this.pend);
+      const go=()=>{this.lastSend=performance.now();this.cmd('seekTo',[s,true])};const w=180-(performance.now()-this.lastSend);w>0?this.pend=setTimeout(go,w):go()}};
+  const hi=()=>p.send({event:'listening',id:'v',channel:'widget'});
+  const h=setInterval(()=>{if(p.alive||P!==p){clearInterval(h);return}hi()},400);f.addEventListener('load',hi);
+  loadOffset()}
+addEventListener('message',e=>{let host='';try{host=new URL(e.origin).hostname}catch(_){return}
+  if(!/(^|\.)youtube(-nocookie)?\.com$/.test(host)||!P||P.f.contentWindow!==e.source)return;
+  let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(_){return}if(!d)return;P.alive=true;
+  if(d.event==='onReady')P.cmd('setPlaybackRate',[+$('rate').value]);
+  if(d.event==='onError')msg('動画を再生できません（埋め込み禁止の動画など。エラー'+d.info+'）');
+  const i=d.info;if(d.event==='infoDelivery'&&i&&typeof i==='object'){
+    if(typeof i.currentTime==='number'&&performance.now()>P.hold){P.t=i.currentTime;P.ts=performance.now()}
+    if(typeof i.playerState==='number')setState(i.playerState);if(typeof i.playbackRate==='number')P.rate=i.playbackRate}
+  if(d.event==='onStateChange'&&typeof d.info==='number')setState(d.info)});
+function setState(s){if(P.state===1&&s!==1){P.t=P.now()}P.ts=performance.now();P.state=s}
+
+// ===== 時計：同期済みなら動画、それ以外はログ単独 =====
+const synced=()=>!!(P&&L&&offset!=null);
+let T=0,run=false,lt=performance.now(),ghostN=0,redo=false;
+const offKey=()=>'sync_'+vidId+'_'+(L?L.key:'');
+function loadOffset(){offset=null;if(P&&L){const s=LS.get(offKey());if(s!=null&&isFinite(+s)&&s!=='')offset=+s;if(offset!=null&&P.t<1)P.seek(L.laps[0].s+offset)}redo=false;ui()}
+const playing=()=>P&&(synced()||!L)?P.state===1:P&&!synced()?P.state===1:run;
+function seekLog(s){if(!L)return;T=clamp(s,0,L.t.at(-1));if(synced())P.seek(T+offset)}
+function ui(){
+  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=!synced()||redo;$('mph').hidden=!!L;$('view').hidden=!L;
+  $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
+  if(P&&L&&offset==null)seekLog(L.laps[$('syncLap').value-1||0].s)}
+$('play').onclick=()=>{if(P){if(synced()&&T+offset<0)T=Math.max(T,-offset);P.cmd(P.state===1?'pauseVideo':'playVideo')}else if(L){if(T>=L.t.at(-1))T=0;run=!run}else $('dlg').showModal()};
+$('seek').oninput=e=>{if(P&&!synced()){msg('先に動画とログを同期してください');return}seekLog(+e.target.value)};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(P&&!synced())P.seek(P.now()+ +b.dataset.s);else seekLog(T+ +b.dataset.s)});
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{if(!P)return;P.cmd('pauseVideo');P.seek(P.now()+ +b.dataset.n)});
+$('rate').onchange=()=>{if(P){P.t=P.now();P.ts=performance.now();P.rate=+$('rate').value;P.cmd('setPlaybackRate',[P.rate])}};
+$('syncLap').onchange=()=>{if(offset==null)ui()};
+$('syncGo').onclick=()=>{const q=L.laps[$('syncLap').value-1];offset=P.now()-q.s;LS.set(offKey(),offset.toFixed(3));redo=false;T=q.s;ui();msg(q.n+'周目で同期しました。ずれていたら「同期をやり直す」で合わせ直せます。')};
+$('resync').onclick=()=>{redo=true;const c=lapAt(T);if(c)$('syncLap').value=c.n;ui()};
+$('syncNo').onclick=()=>{redo=false;ui()};
+$('laps').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(P&&!synced()){$('syncLap').value=b.dataset.i;ui();return}seekLog(L.laps[b.dataset.i-1].s)};
+$('ghost').onchange=()=>{ghostN=+$('ghost').value};
+$('view').value=LS.get('logView')||'all';$('view').onchange=()=>LS.set('logView',$('view').value);
+addEventListener('keydown',e=>{if($('dlg').open||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();$('play').click()}const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s)seekLog(T+s)});
+const lapAt=s=>L.laps.find(q=>s>=q.s-1e-6&&s<q.e)||null;
+
+// ===== 描画 =====
+function ctx(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return null;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return {g,w,h}}
+let C={};const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+const colors=()=>{for(const k of ['ink','mute','line','acc','b','card']){probe.style.color='var(--'+k+')';C[k]=getComputedStyle(probe).color}};
+colors();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);
+function drawMap(now,lap,gh,gp){
+  const q=ctx($('mc'));if(!q)return;const {g,w,h}=q,E=L.edges.length?L.edges.flat():L.best.p.map(p=>[p.x,p.y]);
+  let k,cx,cy;
+  if($('view').value==='follow'){k=Math.min(w,h)/90;cx=now.x;cy=now.y}
+  else{if(!L.bb){const a=E.map(p=>p[0]),b=E.map(p=>p[1]);L.bb=[Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b)]}
+    const z=L.bb;L.rot=w/h>1.15&&(z[3]-z[2])>(z[1]-z[0])*1.2; // 横長の枠では、縦長のコースを90度回す
+    const W=L.rot?z[3]-z[2]:z[1]-z[0],H=L.rot?z[1]-z[0]:z[3]-z[2];k=Math.min((w-28)/W,(h-28)/H);cx=(z[0]+z[1])/2;cy=(z[2]+z[3])/2}
+  const rot=$('view').value!=='follow'&&L.rot,X=(x,y)=>w/2+(rot?(y-cy):(x-cx))*k,Y=(x,y)=>h/2+(rot?(x-cx):-(y-cy))*k;
+  const path=(p,c,lw,z)=>{g.beginPath();p.forEach((a,i)=>{const x=a.x??a[0],y=a.y??a[1];i?g.lineTo(X(x,y),Y(x,y)):g.moveTo(X(x,y),Y(x,y))});if(z)g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
+  g.lineJoin='round';L.edges.forEach(p=>path(p,C.mute,1.2,p.length>20));path(L.cl,C.ink,3);
+  if(gh)path(gh.p,C.b,1.5);if(lap)path(lap.p,C.acc,1.5);else{g.globalAlpha=.4;path(L.best.p,C.mute,1.5);g.globalAlpha=1}
+  const dot=(p,c,r)=>{g.beginPath();g.arc(X(p.x,p.y),Y(p.x,p.y),r,0,7);g.fillStyle=c;g.fill();g.strokeStyle=C.card;g.lineWidth=2;g.stroke()};
+  if(gp)dot(gp,C.b,6);dot(now,C.acc,8)}
+function drawG(p){const q=ctx($('gm'));if(!q)return;const {g,w,h}=q,R=Math.min(w,h)/2-2,m=1.5;g.strokeStyle=C.line;g.lineWidth=1;
+  for(const a of [.5,1,1.5]){g.beginPath();g.arc(w/2,h/2,R*a/m,0,7);g.stroke()}g.beginPath();g.moveTo(w/2-R,h/2);g.lineTo(w/2+R,h/2);g.moveTo(w/2,h/2-R);g.lineTo(w/2,h/2+R);g.stroke();
+  const l=Math.hypot(p.ax,p.ay),s=l>m?m/l:1;g.beginPath();g.arc(w/2+p.ay*s/m*R,h/2-p.ax*s/m*R,6,0,7);g.fillStyle=C.acc;g.fill()}
+function drawChart(lap,gh,cur){const q=ctx($('chart'));if(!q)return;const {g,w,h}=q,l=30,b=16,mx=Math.ceil(Math.max(...L.best.p.map(p=>p.v))/20)*20+10,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
+  g.font='12px system-ui,sans-serif';g.fillStyle=C.mute;g.strokeStyle=C.line;g.lineWidth=1;g.textAlign='right';
+  for(let v=0;v<mx;v+=40){g.beginPath();g.moveTo(l,Y(v));g.lineTo(w-6,Y(v));g.stroke();g.fillText(v,l-5,Y(v)+4)}
+  g.textAlign='center';for(let m=200;m<L.len-40;m+=L.len>2500?1000:200)g.fillText(m+'m',X(m),h-3);
+  const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a.m),Y(a.v)):g.moveTo(X(a.m),Y(a.v)));g.strokeStyle=c;g.lineWidth=1.8;g.stroke()};
+  if(gh)ln(gh.p,C.b);if(lap){ln(lap.p,C.acc);g.strokeStyle=C.ink;g.lineWidth=1;g.beginPath();g.moveTo(X(cur.m),4);g.lineTo(X(cur.m),h-b);g.stroke()}}
+$('chart').onclick=e=>{const q=L&&lapAt(T);if(!q||(P&&!synced()))return;const m=clamp((e.offsetX-30)/($('chart').clientWidth-36),0,1)*L.len;seekLog(q.s+pick(q.p,'m',m).t)};
+let shown=null;
+function frame(ts){
+  const d=Math.min(.2,(ts-lt)/1000);lt=ts;
+  if(L){
+    if(synced()&&!redo)T=clamp(P.now()-offset,0,L.t.at(-1));else if(!P&&run){T+=d*+$('rate').value;if(T>=L.t.at(-1)){T=L.t.at(-1);run=false}}
+    const now=L.at(T),lap=lapAt(T),gh=L.laps[ghostN-1]||null,cur=lap?pick(lap.p,'t',T-lap.s):null,gp=lap&&gh&&gh!==lap?pick(gh.p,'t',Math.min(T-lap.s,gh.T)):null;
+    drawMap(now,lap,gh===lap?null:gh,gp);drawG(now);drawChart(lap,gh===lap?null:gh,cur);
+    $('spd').textContent=now.v.toFixed(0);$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'右 ':'左 ')+Math.abs(now.ay).toFixed(2);
+    $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
+    $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
+    if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);
+    const n=lap?lap.n:0;if(n!==shown){shown=n;$('laps').querySelectorAll('button').forEach(b=>{const on=+b.dataset.i===n;b.classList.toggle('on',on);if(on){const s=$('laps');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
+  }
+  const t=playing()?'一時停止':'再生';if($('play').textContent!==t)$('play').textContent=t;
+  requestAnimationFrame(frame)}
+
+// ===== 読み込み =====
+let raw={log:null,crs:null,logName:'',crsName:''};
+function rebuild(){
+  if(!raw.log){L=null;ui();return}
+  L=build(raw.log,raw.crs);shown=null;run=false;ghostN=L.best.n;
+  $('laps').replaceChildren(...L.laps.map(q=>{const b=document.createElement('button'),s=document.createElement('small');b.dataset.i=q.n;b.textContent=q.n+'周';s.textContent=q.T.toFixed(2);b.append(s);if(q===L.best)b.className='fast';return b}));
+  $('syncLap').replaceChildren(...L.laps.map(q=>new Option(q.n+'周目の開始',q.n)));
+  $('ghost').replaceChildren(new Option('基準なし',0),...L.laps.map(q=>new Option('基準 '+q.n+'周 '+q.T.toFixed(2),q.n)));$('ghost').value=ghostN;
+  T=L.laps[0].s;msg(raw.crs&&raw.crs.cln&&L.auto?'コース図の計測線がこのログと合わないため、仮の計測線を使っています。':L.auto?'計測線はストレート上の仮の位置です。':'');loadOffset()}
+const names=()=>{$('nLog').textContent=raw.logName?'読み込み済み：'+raw.logName:'';$('nCrs').textContent=raw.crsName?'読み込み済み：'+raw.crsName:''};
+const fail=e=>{$('err').textContent=typeof e==='string'?e:'読み込めませんでした'};
+$('fLog').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('err').textContent='';const old={...raw};
+  try{const b=await f.arrayBuffer();raw.log=parseLog(b);raw.logName=f.name;rebuild();dbSet('log',{name:f.name,b})}catch(x){raw=old;try{rebuild()}catch(_){}fail(x)}names()};
+$('fCrs').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('err').textContent='';
+  try{const c={pth:raw.crs&&raw.crs.pth||null,cln:raw.crs&&raw.crs.cln||null},nm=[];for(const f of fs){const s=await f.text();if(s.includes('<path>')){c.pth=parsePth(s);nm.push(f.name)}else{const l=parseCln(s);if(l){c.cln=l;nm.push(f.name)}}}
+    if(!nm.length)throw 'コース図として読み取れませんでした（.pth と .cln を選んでください）';raw.crs=c;raw.crsName=nm.join('、');rebuild();dbSet('crs',{name:raw.crsName,c})}catch(x){fail(x)}names()};
+const goUrl=()=>{const s=$('url').value.trim();if(!s)return true;const v=vidOf(s);if(!v){fail('動画のURLを読み取れませんでした');return false}if(v.id!==vidId){run=false;loadVideo(v);LS.set('logUrl',s)}return true};
+$('url').onchange=()=>{$('err').textContent='';goUrl()};
+$('done').onclick=()=>{if(goUrl())$('dlg').close()};
+$('wipe').onclick=()=>{dbSet('log',null);dbSet('crs',null);raw={log:null,crs:null,logName:'',crsName:''};$('fLog').value=$('fCrs').value='';$('laps').replaceChildren();rebuild();names()};
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('err').textContent='';$('dlg').showModal()});
+(async()=>{
+  const [a,c]=await Promise.all([dbGet('log'),dbGet('crs')]);
+  try{if(c){raw.crs=c.c;raw.crsName=c.name}if(a){raw.log=parseLog(a.b);raw.logName=a.name;rebuild()}}catch(e){}
+  names();const u=LS.get('logUrl');if(u){$('url').value=u;const v=vidOf(u);if(v)loadVideo(v)}ui();requestAnimationFrame(frame)})();
+if(!/^https?:/.test(location.protocol))msg('ファイルを直接開いています。YouTube側の制限で動画が再生できないことがあります。');
+}
+</script>
+</body>
+</html>
