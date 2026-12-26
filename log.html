@@ -25,7 +25,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #map select{position:absolute;right:6px;bottom:6px;min-height:36px;padding:3px 8px;font-size:16px}
 #map .ph{color:var(--mute)}
-.panel{padding:8px;display:grid;gap:8px}
+.panel{padding:8px;display:grid;gap:8px;grid-auto-rows:max-content}
 .gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px 16px;align-items:center}
 .spd{font-size:44px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.9ch;text-align:right}
 .spd+small{display:block;text-align:right;color:var(--mute)}
@@ -53,6 +53,8 @@ dialog h2{font-size:18px;margin:0 0 12px}dialog h3{font-size:15px;margin:0 0 4px
 dialog section{margin-bottom:18px;display:grid;gap:6px}
 dialog input[type=text],dialog input[type=file]{width:100%}
 a{color:var(--b)}
+.ask{border:2px solid var(--acc);border-radius:10px;padding:10px;display:grid;gap:8px;overflow-wrap:anywhere}
+.ask p{margin:0}
 @media(orientation:landscape) and (min-width:600px){
 main{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(120px,1fr) auto}
 #vid{aspect-ratio:auto}
@@ -103,9 +105,11 @@ main{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr
 <dialog id="dlg">
   <h2>動画とログの読み込み</h2>
   <section><h3>① YouTubeの動画</h3><input type="text" id="url" placeholder="YouTubeのURLを貼り付け" autocomplete="off" aria-label="YouTubeのURL"></section>
-  <section><h3>② 走行ログ（.bon4）</h3><input type="file" id="fLog" aria-label="走行ログ"><p class="small" id="nLog"></p></section>
-  <section><h3>③ コース図（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図"><p class="small" id="nCrs"></p>
-  <p class="small">なくても使えます。その場合、計測線はストレート上に仮に置きます。</p></section>
+  <section><h3>② 走行ログ（.bon4）</h3><input type="file" id="fLog" aria-label="走行ログ"><p class="small" id="nLog"></p>
+  <div class="ask" id="askLog" role="alert" hidden></div></section>
+  <section><h3>③ コース図（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図"><p class="small" id="nPth"></p><p class="small" id="nCln"></p>
+  <div class="ask" id="askCrs" role="alert" hidden></div>
+  <p class="small">2つまとめて選べます。なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
   <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
   <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。</p>
   <div class="row" style="justify-content:space-between;margin-top:14px"><a href="./">比較プレイヤーへ</a><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
@@ -135,7 +139,8 @@ function parseLog(buf){
   const t0=t[0];return {t:t.map(q=>q-t0),la,lo,v,key:buf.byteLength+'_'+t0.toFixed(2)}
 }
 const parsePth=s=>[...s.matchAll(/<path>([\s\S]*?)<\/path>/g)].map(m=>m[1].trim().split(/\r?\n/).map(l=>l.split(',').map(Number)).filter(p=>p.length>1&&isFinite(p[0])&&isFinite(p[1]))).filter(p=>p.length>1);
-const parseCln=s=>{let a=s.trim().split(/[\s,]+/).map(Number);if(a.length%2)a=a.slice(1);const p=[];for(let i=0;i+1<a.length;i+=2)p.push([a[i+1],a[i]]);return p.length>1&&a.every(isFinite)&&p.every(q=>Math.abs(q[1])<=90&&Math.abs(q[0])<=180)?p.slice(0,2):null};
+// 計測線の .cln は「本数」のあとに、1本につき緯度・経度×2点が1行ずつ並ぶ
+const parseCln=s=>{if(s.includes(','))return null;const a=s.trim().split(/\s+/).map(Number),k=a[0];if(!a.every(isFinite)||!Number.isInteger(k)||k<1||a.length<1+k*4)return null;const p=[[a[2],a[1]],[a[4],a[3]]];return p.every(q=>Math.abs(q[1])<=90&&Math.abs(q[0])<=180)?p:null};
 
 let L=null; // 解析済みログ
 function build(log,crs){
@@ -271,7 +276,7 @@ function frame(ts){
   requestAnimationFrame(frame)}
 
 // ===== 読み込み =====
-let raw={log:null,crs:null,logName:'',crsName:''};
+const empty=()=>({log:null,crs:null,logName:''});let raw=empty();
 function rebuild(){
   if(!raw.log){L=null;ui();return}
   L=build(raw.log,raw.crs);shown=null;run=false;ghostN=L.best.n;
@@ -279,21 +284,68 @@ function rebuild(){
   $('syncLap').replaceChildren(...L.laps.map(q=>new Option(q.n+'周目の開始',q.n)));
   $('ghost').replaceChildren(new Option('基準なし',0),...L.laps.map(q=>new Option('基準 '+q.n+'周 '+q.T.toFixed(2),q.n)));$('ghost').value=ghostN;
   T=L.laps[0].s;msg(raw.crs&&raw.crs.cln&&L.auto?'コース図の計測線がこのログと合わないため、仮の計測線を使っています。':L.auto?'計測線はストレート上の仮の位置です。':'');loadOffset()}
-const names=()=>{$('nLog').textContent=raw.logName?'読み込み済み：'+raw.logName:'';$('nCrs').textContent=raw.crsName?'読み込み済み：'+raw.crsName:''};
+const names=()=>{const c=raw.crs||{};$('nLog').textContent=raw.log?'読み込み済み：'+raw.logName:'';
+  $('nPth').textContent='コース図（.pth）：'+(c.pth?c.pthName||'読み込み済み':'未選択');
+  $('nCln').textContent='計測線（.cln）：'+(!c.cln?'未選択（仮の計測線を使います）':(c.clnName||'読み込み済み')+(L&&L.auto?'（ログと合わないため、仮の計測線を使っています）':''))};
 const fail=e=>{$('err').textContent=typeof e==='string'?e:'読み込めませんでした'};
-$('fLog').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('err').textContent='';const old={...raw};
-  try{const b=await f.arrayBuffer();raw.log=parseLog(b);raw.logName=f.name;rebuild();dbSet('log',{name:f.name,b})}catch(x){raw=old;try{rebuild()}catch(_){}fail(x)}names()};
-$('fCrs').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('err').textContent='';
-  try{const c={pth:raw.crs&&raw.crs.pth||null,cln:raw.crs&&raw.crs.cln||null},nm=[];for(const f of fs){const s=await f.text();if(s.includes('<path>')){c.pth=parsePth(s);nm.push(f.name)}else{const l=parseCln(s);if(l){c.cln=l;nm.push(f.name)}}}
-    if(!nm.length)throw 'コース図として読み取れませんでした（.pth と .cln を選んでください）';raw.crs=c;raw.crsName=nm.join('、');rebuild();dbSet('crs',{name:raw.crsName,c})}catch(x){fail(x)}names()};
+
+// ===== 選んだファイルの確認 =====
+const KIND={log:{n:'走行ログ',x:'bon4'},pth:{n:'コース図',x:'pth'},cln:{n:'計測線',x:'cln'}};
+const extOf=n=>{const m=n.match(/\.([^.]+)$/);return m?m[1].toLowerCase():''};
+const extTxt=x=>x?'拡張子が .'+x:'拡張子がないファイル';
+// 中身から種類を見分ける
+async function inspect(f){
+  const r={f,x:extOf(f.name),kind:null,data:null};if(f.size>60e6)return r;const b=await f.arrayBuffer();
+  try{r.data=parseLog(b);r.kind='log';r.buf=b;return r}catch(e){}
+  if(b.byteLength<5e6){const t=new TextDecoder().decode(b);
+    if(t.includes('<path>')){const d=parsePth(t);if(d.length){r.kind='pth';r.data=d;return r}}
+    const l=parseCln(t);if(l){r.kind='cln';r.data=l}}
+  return r}
+// ログの走行ラインから、いちばん近い点までの距離（m）
+function awayFrom(log,pts){let m=1e12;const k=Math.cos(log.la[0]*Math.PI/180),st=Math.max(1,Math.floor(log.la.length/3000)),sp=Math.max(1,Math.floor(pts.length/300));
+  for(let j=0;j<pts.length;j+=sp)for(let i=0;i<log.la.length;i+=st)m=Math.min(m,((pts[j][0]-log.lo[i])*k)**2+(pts[j][1]-log.la[i])**2);return Math.sqrt(m)*111320}
+const FAR=60,farTxt=m=>m>=1000?'約'+(m/1000).toFixed(m<10000?1:0)+'km':'約'+Math.round(m)+'m';
+const clnPts=l=>[l[0],[(l[0][0]+l[1][0])/2,(l[0][1]+l[1][1])/2],l[1]];
+function closeAsk(){for(const i of ['askLog','askCrs']){$(i).hidden=true;$(i).replaceChildren()}}
+async function choose(files,slot){
+  $('err').textContent='';closeAsk();if(!files.length)return;
+  const want=slot==='log'?['log']:['pth','cln'],ok=[],warn=[],bad=[],got={};
+  for(const f of files){let r;try{r=await inspect(f)}catch(e){r={f,x:extOf(f.name),kind:null}}
+    const q='「'+f.name+'」';
+    if(!r.kind){const k=want.find(k=>KIND[k].x===r.x);
+      bad.push(k?q+'は .'+r.x+' ですが、中身を'+KIND[k].n+'として読み取れません。壊れているか、別の形式かもしれません。'
+        :q+'は'+extTxt(r.x)+'です。'+(r.x==='sci'?'セクタデータのようです。':'')+'ここで選ぶのは'+want.map(k=>KIND[k].n+'の .'+KIND[k].x).join('と、')+'です。');continue}
+    if(got[r.kind]){bad.push(q+'は使いません。'+KIND[r.kind].n+'が2つ選ばれています。');continue}got[r.kind]=r;ok.push(r);
+    if(!want.includes(r.kind))warn.push(q+'の中身は'+KIND[r.kind].n+'のようです。ここは'+want.map(k=>KIND[k].n).join('と')+'の欄です。読み込む場合は、'+KIND[r.kind].n+'として扱います。');
+    else if(r.x!==KIND[r.kind].x)warn.push(q+'は'+extTxt(r.x)+'です。'+KIND[r.kind].n+'は .'+KIND[r.kind].x+' のはずです。')}
+  // 場所の食い違い（別のサーキットのファイル）
+  const lg=got.log?got.log.data:raw.log,c=raw.crs||{};
+  if(lg)for(const k of ['pth','cln']){const d=got[k]?got[k].data:got.log?c[k]:null;if(!d)continue;const m=awayFrom(lg,k==='pth'?d.flat():clnPts(d));
+    if(m>FAR)warn.push((got[k]?'「'+got[k].f.name+'」':'読み込み済みの'+KIND[k].n)+'は、ログの走行ラインから'+farTxt(m)+'離れています。別のサーキットかコースのファイルかもしれません。')}
+  if(!warn.length&&!bad.length){apply(ok);return}
+  const box=$(slot==='log'?'askLog':'askCrs'),el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e},row=el('div','','row');
+  const re=el('button','選び直す','pri');re.onclick=()=>{closeAsk();$(slot==='log'?'fLog':'fCrs').click()};row.append(re);
+  if(ok.length){const go=el('button',bad.length?'読める'+ok.length+'件だけ読み込む':'このまま読み込む');go.onclick=()=>{closeAsk();apply(ok)};row.append(go)}
+  const no=el('button','やめる');no.onclick=closeAsk;row.append(no);
+  const h=el('p','');h.append(el('b',ok.length?'このファイルで合っていますか？':'読み込めないファイルです'));
+  box.replaceChildren(h,...[...warn,...bad].map(t=>el('p',t)),row);box.hidden=false;box.scrollIntoView({block:'nearest'})}
+function apply(list){
+  const old={...raw},c={...(raw.crs||{})};let lg=null,cr=false;
+  for(const r of list){if(r.kind==='log'){raw.log=r.data;raw.logName=r.f.name;lg=r}else{c[r.kind]=r.data;c[r.kind+'Name']=r.f.name;cr=true}}
+  if(cr)raw.crs=c;
+  try{rebuild();if(lg)dbSet('log',{name:lg.f.name,b:lg.buf});if(cr)dbSet('crs',{c})}catch(x){raw=old;try{rebuild()}catch(_){}fail(x)}
+  names()}
+for(const [i,k] of [['fLog','log'],['fCrs','crs']])$(i).onchange=async e=>{const fs=[...e.target.files];await choose(fs,k);e.target.value=''};
 const goUrl=()=>{const s=$('url').value.trim();if(!s)return true;const v=vidOf(s);if(!v){fail('動画のURLを読み取れませんでした');return false}if(v.id!==vidId){run=false;loadVideo(v);LS.set('logUrl',s)}return true};
 $('url').onchange=()=>{$('err').textContent='';goUrl()};
 $('done').onclick=()=>{if(goUrl())$('dlg').close()};
-$('wipe').onclick=()=>{dbSet('log',null);dbSet('crs',null);raw={log:null,crs:null,logName:'',crsName:''};$('fLog').value=$('fCrs').value='';$('laps').replaceChildren();rebuild();names()};
+$('wipe').onclick=()=>{dbSet('log',null);dbSet('crs',null);raw=empty();closeAsk();$('fLog').value=$('fCrs').value='';$('laps').replaceChildren();rebuild();names()};
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('err').textContent='';$('dlg').showModal()});
 (async()=>{
   const [a,c]=await Promise.all([dbGet('log'),dbGet('crs')]);
-  try{if(c){raw.crs=c.c;raw.crsName=c.name}if(a){raw.log=parseLog(a.b);raw.logName=a.name;rebuild()}}catch(e){}
+  try{if(a){raw.log=parseLog(a.b);raw.logName=a.name}
+    if(c){raw.crs=c.c;if(raw.log&&raw.crs.cln&&awayFrom(raw.log,clnPts(raw.crs.cln))>FAR&&!raw.crs.clnName)raw.crs.cln=null} // 以前の版で誤って読み込んだ計測線を外す
+    if(raw.log)rebuild()}catch(e){}
   names();const u=LS.get('logUrl');if(u){$('url').value=u;const v=vidOf(u);if(v)loadVideo(v)}ui();requestAnimationFrame(frame)})();
 if(!/^https?:/.test(location.protocol))msg('ファイルを直接開いています。YouTube側の制限で動画が再生できないことがあります。');
 }
