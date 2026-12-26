@@ -17,7 +17,8 @@ button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(
 button{cursor:pointer;white-space:nowrap}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:1px}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
-main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(230px,1fr) auto}
+main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(300px,1fr);grid-template-areas:"v v" "s s" "m p"}
+#vid{grid-area:v}#map{grid-area:m}#sync{grid-area:s}.panel{grid-area:p}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
 #vid{aspect-ratio:16/9;background:#000}
 #vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -25,7 +26,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #map select{position:absolute;right:6px;bottom:6px;min-height:36px;padding:3px 8px;font-size:16px}
 #map .ph{color:var(--mute)}
-.panel{padding:8px;display:grid;gap:8px;grid-auto-rows:max-content}
+.panel{container-type:inline-size;padding:8px;display:grid;gap:8px;grid-auto-rows:max-content}
 .gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px 16px;align-items:center}
 .spd{font-size:44px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.9ch;text-align:right}
 .spd+small{display:block;text-align:right;color:var(--mute)}
@@ -43,7 +44,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 .scroll button small{display:block;font-size:12px;color:var(--mute)}
 .scroll button.on{background:var(--acc);border-color:var(--acc);color:#fff}.scroll button.on small{color:#fff}
 .scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
-.sync{border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
+.sync{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
 .sync p,dialog p{margin:0}
 .small{font-size:13px;color:var(--mute)}
 #msg:empty{display:none}
@@ -56,14 +57,31 @@ a{color:var(--b)}
 .ask{border:2px solid var(--acc);border-radius:10px;padding:10px;display:grid;gap:8px;overflow-wrap:anywhere}
 .ask p{margin:0}
 @media(orientation:landscape) and (min-width:600px){
-main{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(120px,1fr) auto}
+main{height:100dvh;min-height:0;grid-template-rows:minmax(120px,1fr) auto auto;grid-template-areas:"v m" "s s" "p p"}
 #vid{aspect-ratio:auto}
-.panel{grid-column:1/-1;max-height:62dvh;overflow-y:auto}
+.panel{max-height:62dvh;overflow-y:auto}
 }
 @media(orientation:landscape) and (max-height:520px){
 #chart{display:none}.spd{font-size:32px}#gm{width:58px;height:58px}.panel{gap:4px;padding:5px}
 .scroll button small{display:inline;margin-left:4px}.scroll button,button{min-height:34px}
 }
+/* 縦画面：動画を全幅、下を左右に分けて1画面に収める */
+@media(orientation:portrait),(max-width:599px){
+main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minmax(280px,1fr)}
+#map select{top:6px;bottom:auto}
+#vid{margin:0 -6px;border:0;border-radius:0;aspect-ratio:auto}
+.panel{overflow-y:auto;align-content:start}
+}
+@container(max-width:520px){
+.gauges{grid-template-columns:1fr auto;gap:8px}
+.nums{grid-column:1/-1;grid-template-columns:1fr 1fr}
+.nums div{font-size:16px}
+.seek{grid-template-columns:auto 1fr}.seek input{grid-column:1/-1;order:-1}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tools>*{padding:4px 2px;font-size:14px;width:100%}.tools select{font-size:16px;grid-column:span 4;padding:4px 8px}.tools [data-open],.tools #resync{grid-column:span 4}
+}
+@container(min-width:300px) and (max-width:520px){.tools #rate{grid-column:span 2}.tools #ghost{grid-column:span 2}.tools [data-open],.tools #resync{grid-column:span 2}}
+@container(max-width:230px){.spd{font-size:38px}#gm{width:70px;height:70px}.nums div{font-size:14px}}
 </style>
 </head>
 <body>
@@ -71,8 +89,7 @@ main{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr
 <div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div></div>
 <div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と車の位置"></canvas><div class="ph" id="mph">走行ログを読み込むと、コース図が出ます</div>
 <select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select></div>
-<div class="box panel">
-  <div class="sync" id="sync" hidden>
+<div class="sync" id="sync" hidden>
     <p><b>同期：</b>動画を、選んだ周の計測線を通過する瞬間に合わせて「ここで通過」を押します。</p>
     <div class="row">
       <select id="syncLap" aria-label="合わせる周"></select>
@@ -80,6 +97,7 @@ main{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr
       <button class="pri" id="syncGo">ここで通過</button><button id="syncNo" hidden>やめる</button>
     </div>
   </div>
+<div class="box panel">
   <div class="gauges">
     <div><div class="spd" id="spd">–</div><small>km/h</small></div>
     <canvas id="gm" role="img" aria-label="前後と左右のG"></canvas>
@@ -93,7 +111,7 @@ main{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr
   <canvas id="chart" role="img" aria-label="距離ごとの速度。赤が今の周、青が基準の周"></canvas>
   <div class="seek"><button class="pri" id="play">再生</button><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="再生位置"><span id="now">0:00.0</span></div>
   <div class="scroll" id="laps"></div>
-  <div class="row">
+  <div class="row tools">
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
     <select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select>
     <select id="ghost" aria-label="基準の周"></select>
@@ -255,11 +273,13 @@ function drawG(p){const q=ctx($('gm'));if(!q)return;const {g,w,h}=q,R=Math.min(w
 function drawChart(lap,gh,cur){const q=ctx($('chart'));if(!q)return;const {g,w,h}=q,l=30,b=16,mx=Math.ceil(Math.max(...L.best.p.map(p=>p.v))/20)*20+10,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
   g.font='12px system-ui,sans-serif';g.fillStyle=C.mute;g.strokeStyle=C.line;g.lineWidth=1;g.textAlign='right';
   for(let v=0;v<mx;v+=40){g.beginPath();g.moveTo(l,Y(v));g.lineTo(w-6,Y(v));g.stroke();g.fillText(v,l-5,Y(v)+4)}
-  g.textAlign='center';for(let m=200;m<L.len-40;m+=L.len>2500?1000:200)g.fillText(m+'m',X(m),h-3);
+  g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',X(m),h-3);
   const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a.m),Y(a.v)):g.moveTo(X(a.m),Y(a.v)));g.strokeStyle=c;g.lineWidth=1.8;g.stroke()};
   if(gh)ln(gh.p,C.b);if(lap){ln(lap.p,C.acc);g.strokeStyle=C.ink;g.lineWidth=1;g.beginPath();g.moveTo(X(cur.m),4);g.lineTo(X(cur.m),h-b);g.stroke()}}
-$('chart').onclick=e=>{const q=L&&lapAt(T);if(!q||(P&&!synced()))return;const m=clamp((e.offsetX-30)/($('chart').clientWidth-36),0,1)*L.len;seekLog(q.s+pick(q.p,'m',m).t)};
-let shown=null;
+{let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t))};
+c.onpointerdown=e=>{q=L&&!(P&&!synced())?lapAt(T):null;if(q&&e.pointerType==='mouse')c.setPointerCapture(e.pointerId);if(e.pointerType==='mouse')go(e)};
+c.onpointermove=e=>{if(q&&e.buttons)go(e)};c.onpointerup=e=>{go(e);q=null};c.onpointercancel=()=>{q=null}}
+let shown=null;addEventListener('resize',()=>{shown=null});
 function frame(ts){
   const d=Math.min(.2,(ts-lt)/1000);lt=ts;
   if(L){
