@@ -22,7 +22,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:grid;gap:8px}
 .pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pk label{display:grid;font-size:13px;color:var(--mute);gap:2px}
-.pk select{width:100%;font-size:16px;padding:6px 8px;border-width:2px}
+.pk select{width:100%;font-size:16px;padding:6px 4px;border-width:2px}
 #selA{border-color:var(--b)}#selB{border-color:var(--acc)}
 #map{position:relative;height:clamp(200px,36dvh,340px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -185,11 +185,12 @@ $('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=names().filter(n=>!near(n
 // ===== 周の選択 =====
 const find=v=>{const [k,n]=v.split(':');const q=O[k]&&O[k].laps[n-1];return q?{k,q}:null};
 let mode='x';
+const RANK=[' ★',' 2nd',' 3rd',' 4th',' 5th']; // ログごとの速い順
 function fill(){
   const both=O.past&&O.now,ks=!both?[O.now?'now':'past']:mode==='x'?['now','past']:[mode];
   $('mode').hidden=!both;document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   for(const id of ['selA','selB']){const s=$(id);s.replaceChildren();if(id==='selB')s.append(new Option('なし',''));
-    for(const k of ks){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+q.T.toFixed(2)+(q===O[k].best?' ★':''),k+':'+q.n)));s.append(g)}}
+    for(const k of ks){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';const rk=[...O[k].laps].sort((a,b)=>a.T-b.T);O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+q.T.toFixed(2)+(RANK[rk.indexOf(q)]||''),k+':'+q.n)));s.append(g)}}
   const top=k=>[...O[k].laps].sort((a,b)=>a.T-b.T);
   if(ks.length>1){$('selA').value='past:'+O.past.best.n;$('selB').value='now:'+O.now.best.n}
   else{const k=ks[0],t=top(k);$('selA').value=k+':'+t[0].n;$('selB').value=t[1]?k+':'+t[1].n:''}
