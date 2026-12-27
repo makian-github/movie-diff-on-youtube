@@ -105,7 +105,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 <body>
 <div id="edge" aria-hidden="true"></div>
 <main>
-<div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div></div>
+<div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div><div class="ph" id="vng" hidden><span id="vngT"></span><button id="vngGo">動画を読み直す</button></div></div>
 <div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と車の位置"></canvas><div class="ph" id="mph">走行ログを読み込むと、コース図が出ます</div>
 <div id="mapctl"><select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select><div id="zoom" role="group" aria-label="表示倍率" hidden><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div></div>
 <div class="sync" id="sync" hidden>
@@ -149,6 +149,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
   <p class="small">2つまとめて選べます。なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
   <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
   <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。</p>
+  <p class="small" id="offMsg" hidden></p>
   <div class="row" style="justify-content:space-between;margin-top:14px"><a href="./">比較プレイヤーへ</a><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
 </dialog>
 <dialog id="shDlg">
@@ -232,7 +233,14 @@ let P=null,vidId=null,offset=null; // 動画の時刻 = ログの時刻 + offset
 function vidOf(u){u=u.trim();if(/^[\w-]{11}$/.test(u))return {id:u,t:0};
   try{const x=new URL(u);let id='';if(x.hostname.includes('youtu.be'))id=x.pathname.slice(1,12);else if(x.searchParams.get('v'))id=x.searchParams.get('v');else{const m=x.pathname.match(/\/(shorts|live|embed)\/([\w-]{11})/);if(m)id=m[2]}
     const m=(x.searchParams.get('t')||x.searchParams.get('start')||'0').match(/^(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?$/);return /^[\w-]{11}$/.test(id)?{id,t:m?(+(m[1]||0))*3600+(+(m[2]||0))*60+(+(m[3]||0)):0}:null}catch(e){return null}}
+let lost=null; // 出せなかった動画
+function dropVideo(v,t){ // 動画をあきらめて、ログだけで動くようにする
+  lost=v;P=null;vidId=null;offset=null;redo=false;$('vid').querySelectorAll('iframe').forEach(e=>e.remove());$('vph').hidden=true;$('vng').hidden=false;$('vngT').textContent=t+(L?'ログだけで再生できます。':'ログだけでも使えます。');ui()}
+$('vngGo').onclick=()=>{const v=lost,keep=T;if(!v)return;run=false;const s=L?LS.get('sync_'+v.id+'_'+L.key):null;
+  loadVideo(s?{id:v.id,t:Math.max(0,Math.floor(keep+ +s))}:v);if(P&&synced())seekLog(keep)};
 function loadVideo(v){
+  if(navigator.onLine===false){dropVideo(v,'圏外のため、動画は出せません。');return}
+  lost=null;$('vng').hidden=true;
   vidId=v.id;$('vid').querySelectorAll('iframe').forEach(e=>e.remove());$('vph').hidden=true;
   const f=document.createElement('iframe');let src='https://www.youtube.com/embed/'+v.id+'?enablejsapi=1&playsinline=1&rel=0&start='+v.t;
   if(/^https?:/.test(location.protocol))src+='&origin='+encodeURIComponent(location.origin);
@@ -243,7 +251,7 @@ function loadVideo(v){
     seek(s){s=Math.max(0,s);this.t=s;this.ts=performance.now();this.hold=performance.now()+500;clearTimeout(this.pend);
       const go=()=>{this.lastSend=performance.now();this.cmd('seekTo',[s,true])};const w=180-(performance.now()-this.lastSend);w>0?this.pend=setTimeout(go,w):go()}};
   const hi=()=>p.send({event:'listening',id:'v',channel:'widget'});
-  const h=setInterval(()=>{if(p.alive||P!==p){clearInterval(h);return}hi()},400);f.addEventListener('load',hi);
+  let tries=0;const h=setInterval(()=>{if(p.alive||P!==p){clearInterval(h);return}if(document.visibilityState==='visible'&&++tries>45){clearInterval(h);dropVideo(v,'動画につながりませんでした。');return}hi()},400);f.addEventListener('load',hi);
   loadOffset()}
 addEventListener('message',e=>{let host='';try{host=new URL(e.origin).hostname}catch(_){return}
   if(!/(^|\.)youtube(-nocookie)?\.com$/.test(host)||!P||P.f.contentWindow!==e.source)return;
@@ -458,6 +466,10 @@ if(navigator.share){$('shSend').hidden=false;$('shSend').onclick=()=>navigator.s
     if(raw.log)rebuild()}catch(e){}
   try{need=checkShare(JSON.parse(LS.get('logNeed')||'null'))}catch(e){}
   names();const u=LS.get('logUrl');if(u){$('url').value=u;const v=vidOf(u);if(v)loadVideo(v)}ui();requestAnimationFrame(frame);fromHash()})();
+// ===== 圏外でも開けるように、ページを端末に保存 =====
+if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(async()=>{
+  await navigator.serviceWorker.ready;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  if(await caches.match(new URL('log.html',location.href).href)){$('offMsg').hidden=false;$('offMsg').textContent='✓ このページは端末に保存済みで、圏外でも開けます。'}}).catch(()=>{});
 if(!/^https?:/.test(location.protocol))msg('ファイルを直接開いています。YouTube側の制限で動画が再生できないことがあります。');
 }
 </script>

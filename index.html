@@ -417,6 +417,8 @@ lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contain
 
 setInterval(()=>{for(const k of KS){const t=ct(k),m=mk(k);$('time'+k).textContent=fmt(t)
   +(m!=null?'（L'+(active[k]+1)+'から '+(t-m>=0?'+':'')+(t-m).toFixed(1)+'秒）':'')}},100);
+// 圏外でも開けるようにする
+if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 </script>
 </body>
