@@ -36,7 +36,8 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 #map{position:relative;height:clamp(190px,31dvh,320px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
-#views{position:absolute;right:8px;top:8px;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}#views button{border:0;border-radius:0;min-height:40px;padding:4px 11px;font-size:15px}#views [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#mt{position:absolute;right:8px;top:8px;display:flex;gap:6px}#tv{min-height:42px;padding:4px 10px;font-size:15px}#tv[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+#views{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}#views button{border:0;border-radius:0;min-height:40px;padding:4px 11px;font-size:15px}#views [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 #spd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 6px 2px}#spd canvas{width:100%;height:92px;display:block;touch-action:pan-y;cursor:ew-resize}
 #spd.off canvas{opacity:.55;cursor:default;height:64px}#spd.off .spH{display:none}
 .more canvas{touch-action:pan-y;cursor:ew-resize}
@@ -78,7 +79,7 @@ a{color:var(--b)}
 <div class="top" id="top" hidden>
   <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
   <select id="selA" hidden></select><select id="selB" hidden></select>
-  <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
+  <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="mt"><button id="tv">速度</button><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
   <div id="spd"><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
 </div>
 <div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
@@ -172,7 +173,7 @@ let al=LS.get('diffAlign')==='t'?'t':'m',ct=0; // ct：時間でそろえると�
 const byT=()=>al==='t'&&!!B,tEnd=()=>Math.max(A.q.T,B?B.q.T:0);
 const syncT=()=>{if(cur!=null)ct=pick(A.q.p,'m',cur).t};
 // コーナーを選んだとき：区間の頭から同時に走り出す（t）か、同じ位置どうし（m）か。tau：区間の頭からの秒数
-let alc=LS.get('diffAlignC')==='m'?'m':'t',tau=0,seek=false; // seek：なぞっている間は、2台が画面に入るようにする
+let alc=LS.get('diffAlignC')==='m'?'m':'t',tau=0,seek=false; // seek：なぞっている間は、車を真ん中に置く
 const row=()=>rows.find(r=>r.i===open),secT=r=>Math.max(r.a.t,r.b?r.b.t:0),t0=(q,r)=>pick(q.p,'m',r.c.a).t;
 const cars=()=>{if(cur==null)return null;const r=open>=0?row():null;
   if(r){const f=q=>pick(q.p,'t',Math.min(t0(q,r)+tau,q.T));return alc==='t'?{a:f(A.q),b:B?f(B.q):null}:{a:pick(A.q.p,'m',cur),b:B?pick(B.q.p,'m',cur):null}}
@@ -180,6 +181,8 @@ const cars=()=>{if(cur==null)return null;const r=open>=0?row():null;
 document.querySelectorAll('#al button').forEach(b=>b.onclick=()=>{al=b.dataset.a;LS.set('diffAlign',al);drawMap();drawSpeed()});
 const md=()=>open>=0?'corner':view,zi=()=>{const i=ZOOMS[md()].indexOf(zv[md()]);return i<0?ZOOMS[md()].indexOf(100):i};
 const setZoom=d=>{const m=md(),o=ZOOMS[m][zi()],n=ZOOMS[m][clamp(zi()+d,0,ZOOMS[m].length-1)];zv[m]=n;pan.x*=n/o;pan.y*=n/o;if(m!=='all')LS.set(m==='corner'?'diffZoom':'diffZoomF',n);drawMap()};
+let tags=LS.get('diffSpd')!=='0'; // 車の横に車速を出すか
+$('tv').onclick=()=>{tags=!tags;LS.set('diffSpd',tags?'1':'0');drawMap()};
 $('zOut').onclick=()=>setZoom(-1);$('zIn').onclick=()=>setZoom(1);
 const canPan=()=>md()==='corner'||md()==='all'&&zv.all>100;
 document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{const was=open;view=b.dataset.v;pan={x:0,y:0};if(view==='all')zv.all=100;else if(cur==null){cur=0;syncT()}seek=false;moved=view==='follow';open=-1;was>=0?draw():(drawMap(),drawSpeed())});
@@ -209,7 +212,7 @@ function drawSpeed(){
   const add=(t,c)=>{const e=document.createElement(c?'b':'span');e.textContent=t;if(c)e.style.color='var(--'+c+')';el.append(e)},{a,b:z}=cars();add(T?ct.toFixed(1)+'秒':Math.round(cur)+'m');add(a.v.toFixed(0)+(z?'':'km/h'),'b');
   if(z){add(z.v.toFixed(0)+'km/h','acc');const d=Math.round(z.m-a.m);add(!T?sg(z.t-a.t,2)+'秒':ct>=tEnd()-.01?'ゴール '+sg(B.q.T-A.q.T,2)+'秒':ct>=A.q.T?'青がゴール':ct>=B.q.T?'赤がゴール':d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前'))}}
 function drawMap(){
-  const Z=ZOOMS[md()];$('zVal').textContent=Z[zi()]+'%';$('zOut').disabled=zi()===0;$('zIn').disabled=zi()===Z.length-1;$('mc').style.touchAction=canPan()?'none':'';
+  $('tv').setAttribute('aria-pressed',tags);const Z=ZOOMS[md()];$('zVal').textContent=Z[zi()]+'%';$('zOut').disabled=zi()===0;$('zIn').disabled=zi()===Z.length-1;$('mc').style.touchAction=canPan()?'none':'';
   document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',open<0&&b.dataset.v===view));
   const q=ctx($('mc'));if(!q||!A)return;const {g,w,h}=q,E=base.edges.length?base.edges.flat():base.best.p.map(p=>[p.x,p.y]);
   const xs=E.map(p=>p[0]),ys=E.map(p=>p[1]),bb=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],rot=(bb[3]-bb[2]>bb[1]-bb[0])===(w>h);
@@ -222,11 +225,12 @@ function drawMap(){
   // 縮小では一番遅い所（2周の真ん中）の画面上の位置を保ち、拡大するほど真ん中に寄せる
   if(sel){const a=R(sel.a.low.x,sel.a.low.y),b=sel.b?R(sel.b.low.x,sel.b.low.y):a,px=(a[0]+b[0])/2,py=(a[1]+b[1])/2;f=z>1?clamp(2-z,0,1)/z:1/z;cx=px+(cx-px)*f;cy=py+(cy-py)*f}
   const cr=moved?cars():null,cA=cr&&cr.a,cB=cr&&cr.b;
-  if(fol&&cA){const a=R(cA.x,cA.y),b=cB?R(cB.x,cB.y):a;cx=(a[0]+b[0])/2;cy=(a[1]+b[1])/2;k=Math.min(k,Math.min((w-50)/(Math.abs(a[0]-b[0])||1),(h-90)/(Math.abs(a[1]-b[1])||1)))}
+  const me=cB||cA,mc=me&&R(me.x,me.y); // 真ん中に置く車：赤（1周だけのときは青）
+  if(fol&&cA){[cx,cy]=mc;const a=R(cA.x,cA.y);k=Math.min(k,(w/2-30)/(Math.abs(a[0]-cx)||1),(h/2-56)/(Math.abs(a[1]-cy)||1))} // 離れたら青も入るまで引く
   else{ // ドラッグで動かした分。走行ラインが画面から消える所までは動かさない
     let nx=cx-pan.x/k,ny=cy-pan.y/k,n=null;for(const p of A.q.p){const [a,b]=R(p.x,p.y),d=Math.hypot(a-nx,b-ny);if(!n||d<n.d)n={a,b,d}}
     const mxd=Math.min(w,h)*.42/k;if((pan.x||pan.y)&&n.d>mxd){nx=n.a+(nx-n.a)*mxd/n.d;ny=n.b+(ny-n.b)*mxd/n.d}pan={x:(cx-nx)*k,y:(cy-ny)*k};cx=nx;cy=ny;
-    if(sel&&seek&&cA){const P=[cA,cB].filter(Boolean).map(p=>R(p.x,p.y)),fit=(c,v,lo,hi)=>{const a=Math.min(...v),b=Math.max(...v);return (b-a)>(hi-lo)/k?(a+b)/2:clamp(c,b-hi/k,a-lo/k)};cx=fit(cx,P.map(p=>p[0]),-w/2+34,w/2-34);cy=fit(cy,P.map(p=>p[1]),-h/2+56,h/2-56);pan={x:pan.x+(nx-cx)*k,y:pan.y+(ny-cy)*k}}}
+    if(sel&&seek&&mc){[cx,cy]=mc;pan={x:pan.x+(nx-cx)*k,y:pan.y+(ny-cy)*k}}}
   const T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-cx)*k,h/2+oy+(b-cy)*k]};
   const path=(p,c,lw,z)=>{g.beginPath();p.forEach((a,i)=>{const [x,y]=T(a.x??a[0],a.y??a[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(z)g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
   const mute=col('mute'),ink=col('ink'),card=col('card');
@@ -236,7 +240,11 @@ function drawMap(){
   if(sel){[[sel.a,'b',-1],B&&[sel.b,'acc',1]].filter(Boolean).forEach(([s,c,d])=>{const [x,y]=T(s.low.x,s.low.y);g.beginPath();g.arc(x,y,moved?4:7,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=card;g.lineWidth=2;g.stroke();if(moved)return;
     const t=s.low.v.toFixed(0),l=x+d*24;g.lineWidth=5;g.strokeStyle=card;g.strokeText(t,l,y);g.fillStyle=col(c);g.fillText(t,l,y)})}
   else for(const r of rows){const p=r.a.low,[x,y]=T(p.x,p.y);g.beginPath();g.arc(x,y,12,0,7);g.fillStyle=!B||Math.abs(r.d)<.03?mute:r.d>0?col('acc'):col('good');g.fill();g.fillStyle=card;g.fillText(r.i+1,x,y+.5)}
-  for(const [p,c,r] of [[cB,'acc',10],[cA,'b',6]])if(p){const [x,y]=T(p.x,p.y);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=ink;g.lineWidth=2;g.stroke()}}
+  for(const [p,c,r] of [[cB,'acc',10],[cA,'b',6]])if(p){const [x,y]=T(p.x,p.y);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=ink;g.lineWidth=2;g.stroke()}
+  if(tags&&cA){ // 進む向きの左右に分けて、2つの数字が重ならないようにする
+    g.font='700 18px system-ui,sans-serif';const q=me===cB?B.q:A.q,m=clamp(me.m,3,base.len-3),p0=pick(q.p,'m',m-3),p1=pick(q.p,'m',m+3),[ax,ay]=T(p0.x,p0.y),[bx,by]=T(p1.x,p1.y),L=Math.hypot(bx-ax,by-ay)||1,nx=-(by-ay)/L,ny=(bx-ax)/L;
+    let sd=1;if(cB){const [ux,uy]=T(cA.x,cA.y),[vx,vy]=T(cB.x,cB.y);if((ux-vx)*nx+(uy-vy)*ny>4)sd=-1} // 青が右側にいるときは、数字も右に出す
+    for(const [p,c,d] of [[cA,'b',-sd],[cB,'acc',sd]])if(p){const [x,y]=T(p.x,p.y),X=x+nx*d*(26+6*Math.abs(nx)),Y=y+ny*d*26;g.lineWidth=5;g.strokeStyle=card;g.strokeText(p.v.toFixed(0),X,Y);g.fillStyle=col(c);g.fillText(p.v.toFixed(0),X,Y)}}}
 function drawCorner(){
   const cv=document.querySelector('.more canvas'),r=row();if(!cv||!r)return;const q=ctx(cv);if(!q)return;
   const {g,w,h}=q,T=alc==='t'&&!!r.b,l=30,b=18,all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p.v),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
