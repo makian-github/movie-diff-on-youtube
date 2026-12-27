@@ -12,6 +12,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#eee);--mute:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--acc:#e8452c;--b:light-dark(#2f6fe0,#6b9cff)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+/* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
+html,body,main,.box,.sync,.row,.scroll,dialog,button,select,label,canvas{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px}
 button{cursor:pointer;white-space:nowrap}
