@@ -38,8 +38,10 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 #views{position:absolute;right:8px;top:8px;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}#views button{border:0;border-radius:0;min-height:40px;padding:4px 11px;font-size:15px}#views [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 #spd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 6px 2px}#spd canvas{width:100%;height:92px;display:block;touch-action:pan-y;cursor:ew-resize}
-#spH{display:flex;justify-content:space-between;align-items:center;gap:8px}#al{display:flex;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden}#al button{border:0;border-radius:0;min-height:36px;padding:2px 12px;font-size:14px}#al [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
-#cur{font-size:14px;display:flex;gap:9px;padding:0 4px;min-height:21px;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}#cur b{font-weight:700}
+#spd.off canvas{opacity:.55;cursor:default;height:64px}#spd.off .spH{display:none}
+.more canvas{touch-action:pan-y;cursor:ew-resize}
+.spH{display:flex;justify-content:space-between;align-items:center;gap:8px}.al{display:flex;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden}.al button{border:0;border-radius:0;min-height:36px;padding:2px 12px;font-size:14px}.al [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.cur{font-size:14px;display:flex;gap:9px;padding:0 4px;min-height:21px;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}.cur b{font-weight:700}
 @media(max-height:560px){.top{position:static}#map{height:240px}}
 #mode{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}#mode [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 #zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px}#zoom button{border:0;background:transparent;width:46px;padding:0;font-size:22px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.2em;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
@@ -77,7 +79,7 @@ a{color:var(--b)}
   <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
   <select id="selA" hidden></select><select id="selB" hidden></select>
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
-  <div id="spd"><div id="spH"><div id="cur"></div><div id="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
+  <div id="spd"><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
 </div>
 <div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
 <div id="body" hidden>
@@ -169,25 +171,31 @@ let view='all',pan={x:0,y:0},cur=null,moved=false; // cur：グラフの線の�
 let al=LS.get('diffAlign')==='t'?'t':'m',ct=0; // ct：時間でそろえるときの、グラフの線の位置（秒）
 const byT=()=>al==='t'&&!!B,tEnd=()=>Math.max(A.q.T,B?B.q.T:0);
 const syncT=()=>{if(cur!=null)ct=pick(A.q.p,'m',cur).t};
-const cars=()=>{if(cur==null)return null;const t=byT();return {a:t?pick(A.q.p,'t',Math.min(ct,A.q.T)):pick(A.q.p,'m',cur),b:!B?null:t?pick(B.q.p,'t',Math.min(ct,B.q.T)):pick(B.q.p,'m',cur)}};
+// コーナーを選んだとき：区間の頭から同時に走り出す（t）か、同じ位置どうし（m）か。tau：区間の頭からの秒数
+let alc=LS.get('diffAlignC')==='m'?'m':'t',tau=0,seek=false; // seek：なぞっている間は、2台が画面に入るようにする
+const row=()=>rows.find(r=>r.i===open),secT=r=>Math.max(r.a.t,r.b?r.b.t:0),t0=(q,r)=>pick(q.p,'m',r.c.a).t;
+const cars=()=>{if(cur==null)return null;const r=open>=0?row():null;
+  if(r){const f=q=>pick(q.p,'t',Math.min(t0(q,r)+tau,q.T));return alc==='t'?{a:f(A.q),b:B?f(B.q):null}:{a:pick(A.q.p,'m',cur),b:B?pick(B.q.p,'m',cur):null}}
+  const t=byT();return {a:t?pick(A.q.p,'t',Math.min(ct,A.q.T)):pick(A.q.p,'m',cur),b:!B?null:t?pick(B.q.p,'t',Math.min(ct,B.q.T)):pick(B.q.p,'m',cur)}};
 document.querySelectorAll('#al button').forEach(b=>b.onclick=()=>{al=b.dataset.a;LS.set('diffAlign',al);drawMap();drawSpeed()});
 const md=()=>open>=0?'corner':view,zi=()=>{const i=ZOOMS[md()].indexOf(zv[md()]);return i<0?ZOOMS[md()].indexOf(100):i};
 const setZoom=d=>{const m=md(),o=ZOOMS[m][zi()],n=ZOOMS[m][clamp(zi()+d,0,ZOOMS[m].length-1)];zv[m]=n;pan.x*=n/o;pan.y*=n/o;if(m!=='all')LS.set(m==='corner'?'diffZoom':'diffZoomF',n);drawMap()};
 $('zOut').onclick=()=>setZoom(-1);$('zIn').onclick=()=>setZoom(1);
 const canPan=()=>md()==='corner'||md()==='all'&&zv.all>100;
-document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{const was=open;view=b.dataset.v;pan={x:0,y:0};if(view==='all')zv.all=100;else if(cur==null){cur=0;syncT()}moved=view==='follow';open=-1;was>=0?draw():(drawMap(),drawSpeed())});
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{const was=open;view=b.dataset.v;pan={x:0,y:0};if(view==='all')zv.all=100;else if(cur==null){cur=0;syncT()}seek=false;moved=view==='follow';open=-1;was>=0?draw():(drawMap(),drawSpeed())});
 { // コース図をドラッグして動かす
   const c=$('mc');let q=null,raf=0;
-  c.onpointerdown=e=>{if(!canPan()||!e.isPrimary)return;q={x:e.clientX-pan.x,y:e.clientY-pan.y};c.setPointerCapture(e.pointerId)};
+  c.onpointerdown=e=>{if(!canPan()||!e.isPrimary)return;seek=false;q={x:e.clientX-pan.x,y:e.clientY-pan.y};c.setPointerCapture(e.pointerId)};
   c.onpointermove=e=>{if(!q||!e.isPrimary)return;pan={x:e.clientX-q.x,y:e.clientY-q.y};cancelAnimationFrame(raf);raf=requestAnimationFrame(drawMap)};
   c.onpointerup=c.onpointercancel=()=>{q=null}}
 { // グラフをなぞって位置を動かす
   const c=$('sp');let on=false,raf=0;
   const go=e=>{const r=c.getBoundingClientRect();const f=clamp((e.clientX-r.left-PL)/(r.width-PL-8),0,1);if(byT()){ct=f*tEnd();cur=pick(A.q.p,'t',Math.min(ct,A.q.T)).m}else{cur=f*base.len;syncT()}moved=true;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{drawMap();drawSpeed()})};
-  c.onpointerdown=e=>{on=true;if(e.pointerType==='mouse'){c.setPointerCapture(e.pointerId);go(e)}};
+  c.onpointerdown=e=>{if(open>=0)return;on=true;if(e.pointerType==='mouse'){c.setPointerCapture(e.pointerId);go(e)}};
   c.onpointermove=e=>{if(on&&e.buttons)go(e)};c.onpointerup=e=>{if(on)go(e);on=false};c.onpointercancel=()=>{on=false}}
 const PL=32;
 function drawSpeed(){
+  $('spd').className=open>=0?'off':'';
   const q=ctx($('sp'));if(!q||!A)return;const {g,w,h}=q,b=17,tp=13,mx=Math.max(...A.q.p.map(p=>p.v),...(B?B.q.p.map(p=>p.v):[0]))+4,T=byT(),end=T?tEnd():base.len,X=v=>PL+v/end*(w-PL-8),xm=m=>X(T?pick(A.q.p,'m',m).t:m),Y=v=>h-b-v/mx*(h-b-tp),mute=col('mute'),ink=col('ink');
   const sel=cs[open];if(sel){g.fillStyle=ink;g.globalAlpha=.12;g.fillRect(xm(sel.a),tp,xm(sel.b)-xm(sel.a),h-b-tp);g.globalAlpha=1}
   g.font='12px system-ui,sans-serif';g.fillStyle=mute;g.strokeStyle=col('line');g.lineWidth=1;g.textAlign='right';for(let v=0;v<mx;v+=40){g.beginPath();g.moveTo(PL,Y(v));g.lineTo(w-8,Y(v));g.stroke();g.fillText(v,PL-5,Y(v)+4)}
@@ -197,6 +205,7 @@ function drawSpeed(){
   $('al').hidden=!B;document.querySelectorAll('#al button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===al));
   const el=$('cur');el.replaceChildren();if(cur==null){el.textContent='グラフをなぞると車速と差が出ます';return}
   g.strokeStyle=ink;g.lineWidth=2;g.beginPath();const cx=X(T?ct:cur);g.moveTo(cx,tp);g.lineTo(cx,h-b);g.stroke();
+  if(open>=0)return;
   const add=(t,c)=>{const e=document.createElement(c?'b':'span');e.textContent=t;if(c)e.style.color='var(--'+c+')';el.append(e)},{a,b:z}=cars();add(T?ct.toFixed(1)+'秒':Math.round(cur)+'m');add(a.v.toFixed(0)+(z?'':'km/h'),'b');
   if(z){add(z.v.toFixed(0)+'km/h','acc');const d=Math.round(z.m-a.m);add(!T?sg(z.t-a.t,2)+'秒':ct>=tEnd()-.01?'ゴール '+sg(B.q.T-A.q.T,2)+'秒':ct>=A.q.T?'青がゴール':ct>=B.q.T?'赤がゴール':d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前'))}}
 function drawMap(){
@@ -216,23 +225,37 @@ function drawMap(){
   if(fol&&cA){const a=R(cA.x,cA.y),b=cB?R(cB.x,cB.y):a;cx=(a[0]+b[0])/2;cy=(a[1]+b[1])/2;k=Math.min(k,Math.min((w-50)/(Math.abs(a[0]-b[0])||1),(h-90)/(Math.abs(a[1]-b[1])||1)))}
   else{ // ドラッグで動かした分。走行ラインが画面から消える所までは動かさない
     let nx=cx-pan.x/k,ny=cy-pan.y/k,n=null;for(const p of A.q.p){const [a,b]=R(p.x,p.y),d=Math.hypot(a-nx,b-ny);if(!n||d<n.d)n={a,b,d}}
-    const mxd=Math.min(w,h)*.42/k;if((pan.x||pan.y)&&n.d>mxd){nx=n.a+(nx-n.a)*mxd/n.d;ny=n.b+(ny-n.b)*mxd/n.d}pan={x:(cx-nx)*k,y:(cy-ny)*k};cx=nx;cy=ny}
+    const mxd=Math.min(w,h)*.42/k;if((pan.x||pan.y)&&n.d>mxd){nx=n.a+(nx-n.a)*mxd/n.d;ny=n.b+(ny-n.b)*mxd/n.d}pan={x:(cx-nx)*k,y:(cy-ny)*k};cx=nx;cy=ny;
+    if(sel&&seek&&cA){const P=[cA,cB].filter(Boolean).map(p=>R(p.x,p.y)),fit=(c,v,lo,hi)=>{const a=Math.min(...v),b=Math.max(...v);return (b-a)>(hi-lo)/k?(a+b)/2:clamp(c,b-hi/k,a-lo/k)};cx=fit(cx,P.map(p=>p[0]),-w/2+34,w/2-34);cy=fit(cy,P.map(p=>p[1]),-h/2+56,h/2-56);pan={x:pan.x+(nx-cx)*k,y:pan.y+(ny-cy)*k}}}
   const T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-cx)*k,h/2+oy+(b-cy)*k]};
   const path=(p,c,lw,z)=>{g.beginPath();p.forEach((a,i)=>{const [x,y]=T(a.x??a[0],a.y??a[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(z)g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
   const mute=col('mute'),ink=col('ink'),card=col('card');
   base.edges.forEach(p=>path(p,mute,1.2,p.length>20));path(base.cl,ink,3);
   const lw=sel||fol?3:2;path(A.q.p,col('b'),lw);if(B)path(B.q.p,col('acc'),lw);
   g.font='700 15px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
-  if(sel){[[sel.a,'b',-1],B&&[sel.b,'acc',1]].filter(Boolean).forEach(([s,c,d])=>{const [x,y]=T(s.low.x,s.low.y);g.beginPath();g.arc(x,y,7,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=card;g.lineWidth=2;g.stroke();
+  if(sel){[[sel.a,'b',-1],B&&[sel.b,'acc',1]].filter(Boolean).forEach(([s,c,d])=>{const [x,y]=T(s.low.x,s.low.y);g.beginPath();g.arc(x,y,moved?4:7,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=card;g.lineWidth=2;g.stroke();if(moved)return;
     const t=s.low.v.toFixed(0),l=x+d*24;g.lineWidth=5;g.strokeStyle=card;g.strokeText(t,l,y);g.fillStyle=col(c);g.fillText(t,l,y)})}
   else for(const r of rows){const p=r.a.low,[x,y]=T(p.x,p.y);g.beginPath();g.arc(x,y,12,0,7);g.fillStyle=!B||Math.abs(r.d)<.03?mute:r.d>0?col('acc'):col('good');g.fill();g.fillStyle=card;g.fillText(r.i+1,x,y+.5)}
   for(const [p,c,r] of [[cB,'acc',10],[cA,'b',6]])if(p){const [x,y]=T(p.x,p.y);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=ink;g.lineWidth=2;g.stroke()}}
-function drawChart(cv,r){
-  const q=ctx(cv);if(!q)return;const {g,w,h}=q,l=30,b=18,all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p.v),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+2)/10)*10;
-  const X=m=>l+(m-r.c.a)/(r.c.b-r.c.a)*(w-l-8),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),mute=col('mute');g.font='12px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle=col('line');g.fillStyle=mute;g.textAlign='right';
+function drawCorner(){
+  const cv=document.querySelector('.more canvas'),r=row();if(!cv||!r)return;const q=ctx(cv);if(!q)return;
+  const {g,w,h}=q,T=alc==='t'&&!!r.b,l=30,b=18,all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p.v),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
+  const X=v=>l+(v-x0)/(x1-x0)*(w-l-8),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),mute=col('mute');g.font='12px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle=col('line');g.fillStyle=mute;g.textAlign='right';
   const st=hi-lo>60?40:20;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){g.beginPath();g.moveTo(l,Y(v));g.lineTo(w-8,Y(v));g.stroke();g.fillText(v,l-5,Y(v)+4)}
-  g.textAlign='center';const sm=r.c.b-r.c.a>240?100:50;for(let m=Math.ceil((r.c.a+8)/sm)*sm;m<r.c.b-10;m+=sm)g.fillText(m+'m',X(m),h-4);
-  const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a.m),Y(a.v)):g.moveTo(X(a.m),Y(a.v)));g.strokeStyle=c;g.lineWidth=2.5;g.stroke()};ln(r.a.r,col('b'));if(r.b)ln(r.b.r,col('acc'))}
+  g.textAlign='center';const sm=T?[1,2,5,10,20].find(a=>X(a)-X(0)>=44)||60:r.c.b-r.c.a>240?100:50;for(let m=Math.ceil((x0+(T?.01:8))/sm)*sm;m<x1-(T?sm*.2:10);m+=sm)g.fillText(m+(T?'秒':'m'),X(m),h-4);
+  const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>{const x=X(T?a.t-p[0].t:a.m);i?g.lineTo(x,Y(a.v)):g.moveTo(x,Y(a.v))});g.strokeStyle=c;g.lineWidth=2.5;g.stroke()};ln(r.a.r,col('b'));if(r.b)ln(r.b.r,col('acc'));
+  const el=document.querySelector('.more .cur');el.replaceChildren();document.querySelectorAll('.more .al button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===alc));
+  if(!moved){el.textContent=r.b&&T?'なぞると2台が同時に走り出します':'なぞると車の位置が動きます';return}
+  const x=X(T?tau:cur);g.strokeStyle=col('ink');g.lineWidth=2;g.beginPath();g.moveTo(x,4);g.lineTo(x,h-b);g.stroke();
+  const add=(t,c)=>{const e=document.createElement(c?'b':'span');e.textContent=t;if(c)e.style.color='var(--'+c+')';el.append(e)},{a,b:z}=cars();
+  add(T?tau.toFixed(1)+'秒':Math.round(cur)+'m');add(a.v.toFixed(0)+(z?'':'km/h'),'b');
+  if(z){add(z.v.toFixed(0)+'km/h','acc');const d=Math.round(z.m-a.m);add(!T?sg((z.t-t0(B.q,r))-(a.t-t0(A.q,r)),2)+'秒':tau>=secT(r)-.01?'差 '+sg(r.d,2)+'秒':d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前'))}}
+function cornerSeek(cv,r){let on=false,raf=0;
+  const paint=()=>{drawMap();drawSpeed();drawCorner()};
+  const go=e=>{const q=cv.getBoundingClientRect(),f=clamp((e.clientX-q.left-30)/(q.width-38),0,1);if(alc==='t'&&!!r.b)tau=f*secT(r);else{cur=r.c.a+f*(r.c.b-r.c.a);tau=pick(A.q.p,'m',cur).t-t0(A.q,r)}
+    moved=seek=true;const c=cars().a;cur=c.m;ct=c.t;cancelAnimationFrame(raf);raf=requestAnimationFrame(paint)};
+  cv.onpointerdown=e=>{on=true;if(e.pointerType==='mouse'){cv.setPointerCapture(e.pointerId);go(e)}};cv.onpointermove=e=>{if(on&&e.buttons)go(e)};cv.onpointerup=e=>{if(on)go(e);on=false};cv.onpointercancel=()=>{on=false};
+  document.querySelectorAll('.more .al button').forEach(b=>b.onclick=()=>{alc=b.dataset.a;LS.set('diffAlignC',alc);if(moved){cur=clamp(cur,r.c.a,r.c.b);tau=pick(A.q.p,'m',cur).t-t0(A.q,r)}paint()})}
 function draw(){
   const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has){$('mode').hidden=true;return}
   compare();
@@ -243,9 +266,11 @@ function draw(){
     const it=document.createElement('div'),h=document.createElement('button'),n=document.createElement('b'),d=document.createElement('span');it.className='item'+(r.i===open?' on':'');h.type='button';h.className='hd';h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);n.textContent=cName(r.i);h.append(n,d);
     if(B){const z=Math.abs(r.d)<.005;d.className='d '+(z?'':r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=document.createElement('span'),i=document.createElement('i'),w=document.createElement('span');bar.className='bar';i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);w.className='why';w.textContent=r.why;h.append(bar,w)}
     else{d.className='d';d.textContent=r.a.low.v.toFixed(0)+'km/h'}
-    h.onclick=()=>{open=open===r.i?-1:r.i;pan={x:0,y:0};if(open>=0){cur=r.a.low.m;syncT();moved=false}else moved=view==='follow';draw();const e=document.querySelector('.hd[data-i="'+r.i+'"]');e.focus({preventScroll:true});if(open>=0){const t=$('top').getBoundingClientRect().bottom,y=e.getBoundingClientRect().top;scrollBy({top:y-t-8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
+    h.onclick=()=>{open=open===r.i?-1:r.i;pan={x:0,y:0};if(open>=0){cur=r.a.low.m;syncT();tau=0;moved=seek=false}else moved=view==='follow';draw();const e=document.querySelector('.hd[data-i="'+r.i+'"]');e.focus({preventScroll:true});if(open>=0){const t=$('top').getBoundingClientRect().bottom,y=e.getBoundingClientRect().top;scrollBy({top:y-t-8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
     it.append(h);
-    if(r.i===open){const m=document.createElement('div'),c=document.createElement('canvas'),p=document.createElement('p'),b=document.createElement('button');m.className='more';c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速。青が基準、赤が比べる周');p.className='small';p.textContent='車速（km/h）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間';b.textContent='コーナーに名前を付ける';b.onclick=()=>rename(r.i);m.append(p,c,b);it.append(m);requestAnimationFrame(()=>drawChart(c,r))}
+    if(r.i===open){const m=document.createElement('div'),H=document.createElement('div'),u=document.createElement('div'),c=document.createElement('canvas'),p=document.createElement('p'),b=document.createElement('button');m.className='more';H.className='spH';u.className='cur';H.append(u);
+      if(B){const z=document.createElement('div');z.className='al';z.setAttribute('role','group');z.setAttribute('aria-label','2周のそろえ方');for(const [k,t] of [['m','位置'],['t','時間']]){const q=document.createElement('button');q.dataset.a=k;q.textContent=t;z.append(q)}H.append(z)}
+      c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速。青が基準、赤が比べる周。左右になぞると位置が動く');p.className='small';p.textContent='車速（km/h）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間';b.textContent='コーナーに名前を付ける';b.onclick=()=>rename(r.i);m.append(H,c,p,b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawCorner()})}
     return it}));
   const cross=B&&A.k!==B.k;$('note').textContent=(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMap();drawSpeed()}
@@ -310,7 +335,7 @@ $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';cons
 $('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;if(d)dbSet('dayPast',d);dbSet('dayNow',null);rebuild()};
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('dlg').showModal());
 $('done').onclick=()=>$('dlg').close();
-let rt=0;addEventListener('resize',()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{if(A){drawMap();drawSpeed();const c=document.querySelector('.more canvas'),r=rows.find(r=>r.i===open);if(c&&r)drawChart(c,r)}})});
+let rt=0;addEventListener('resize',()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{if(A){drawMap();drawSpeed();drawCorner()}})});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw());
 
 (async()=>{
