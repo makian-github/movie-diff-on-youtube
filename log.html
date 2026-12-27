@@ -288,7 +288,8 @@ function drawMap(now,lap,gh,gp){
   if(gp)dot(gp,C.b,6);dot(now,C.acc,8)}
 const TRAIL=2.5; // Gの軌跡を残す秒数
 function drawG(p,now){const q=ctx($('gm'));if(!q)return;const {g,w,h}=q,R=Math.min(w,h)/2-2,m=1.5,big=w>=110;
-  const pos=a=>{const l=Math.hypot(a.ax,a.ay),s=l>m?m/l:1;return [w/2+a.ay*s/m*R,h/2-a.ax*s/m*R]};
+  // 体にかかる力の向き（右コーナーで左、減速で上）。車載動画のGメーターと同じ
+  const pos=a=>{const l=Math.hypot(a.ax,a.ay),s=l>m?m/l:1;return [w/2-a.ay*s/m*R,h/2+a.ax*s/m*R]};
   g.lineWidth=1;g.strokeStyle=C.line;g.beginPath();g.moveTo(w/2-R,h/2);g.lineTo(w/2+R,h/2);g.moveTo(w/2,h/2-R);g.lineTo(w/2,h/2+R);g.stroke();
   for(const a of [.5,1,1.5]){g.beginPath();g.arc(w/2,h/2,R*a/m,0,7);g.strokeStyle=a===1?C.mute:C.line;g.stroke()}
   if(big){g.font='11px system-ui,sans-serif';g.fillStyle=C.mute;g.textAlign='left';for(const a of [.5,1])g.fillText(a.toFixed(1),w/2+3,h/2+R*a/m-3)}
