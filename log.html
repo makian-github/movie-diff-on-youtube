@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <meta name="theme-color" content="#141414">
+<script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#eee);--mute:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--acc:#e8452c;--b:light-dark(#2f6fe0,#6b9cff)}
 *{box-sizing:border-box;min-width:0}
@@ -92,9 +93,17 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 @container(min-width:341px) and (max-width:520px){.gauges{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px}.picks{order:-1}}
 @container(max-width:340px){.picks{grid-column:1/-1}}
 @container(max-width:230px){.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
+/* iOS 26以降のホーム画面アプリは、画面上端の内容にぼかしをかける。
+   上端に固定の不透明な帯（幅90%以上・高さ11px以上）があるとかからないため、帯を置いて内容をその下から始める */
+#edge{display:none}
+@media(orientation:portrait),(min-height:521px){
+.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
+.app main{padding-top:12px}
+}
 </style>
 </head>
 <body>
+<div id="edge" aria-hidden="true"></div>
 <main>
 <div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div></div>
 <div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と車の位置"></canvas><div class="ph" id="mph">走行ログを読み込むと、コース図が出ます</div>
