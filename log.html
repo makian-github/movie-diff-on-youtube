@@ -30,7 +30,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 .gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px 16px;align-items:center}
 .spd{font-size:44px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.9ch;text-align:right}
 .spd+small{display:block;text-align:right;color:var(--mute)}
-#gm{width:92px;height:92px;display:block}
+#gm{width:112px;height:112px;display:block}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px 12px;font-variant-numeric:tabular-nums}
 .nums div{font-size:17px;font-weight:600;white-space:nowrap}.nums small{display:block;color:var(--mute);font-size:12px;font-weight:400}
 #chart{width:100%;height:110px;display:block;touch-action:pan-y;cursor:pointer}
@@ -83,7 +83,8 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 .tools>*{padding:4px 2px;font-size:14px;width:100%}.tools select{font-size:16px;grid-column:span 4;padding:4px 8px}.tools [data-open],.tools #resync,.tools #share{grid-column:span 4}
 }
 @container(min-width:300px) and (max-width:520px){.tools #rate{grid-column:span 2}.tools #ghost{grid-column:span 2}.tools [data-open],.tools #resync{grid-column:span 2}}
-@container(max-width:230px){.spd{font-size:38px}#gm{width:70px;height:70px}.nums div{font-size:14px}}
+@container(min-width:231px) and (max-width:520px){#gm{width:156px;height:156px}.spd{font-size:60px}}
+@container(max-width:230px){.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
 </style>
 </head>
 <body>
@@ -102,7 +103,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 <div class="box panel">
   <div class="gauges">
     <div><div class="spd" id="spd">–</div><small>km/h</small></div>
-    <canvas id="gm" role="img" aria-label="前後と左右のG"></canvas>
+    <canvas id="gm" role="img" aria-label="前後と左右のG。点は直前2.5秒の軌跡"></canvas>
     <div class="nums">
       <div><small>前後G</small><span id="gx">–</span></div>
       <div><small>左右G</small><span id="gy">–</span></div>
@@ -285,9 +286,16 @@ function drawMap(now,lap,gh,gp){
   if(gh)path(gh.p,C.b,1.5);if(lap)path(lap.p,C.acc,1.5);else{g.globalAlpha=.4;path(L.best.p,C.mute,1.5);g.globalAlpha=1}
   const dot=(p,c,r)=>{g.beginPath();g.arc(X(p.x,p.y),Y(p.x,p.y),r,0,7);g.fillStyle=c;g.fill();g.strokeStyle=C.card;g.lineWidth=2;g.stroke()};
   if(gp)dot(gp,C.b,6);dot(now,C.acc,8)}
-function drawG(p){const q=ctx($('gm'));if(!q)return;const {g,w,h}=q,R=Math.min(w,h)/2-2,m=1.5;g.strokeStyle=C.line;g.lineWidth=1;
-  for(const a of [.5,1,1.5]){g.beginPath();g.arc(w/2,h/2,R*a/m,0,7);g.stroke()}g.beginPath();g.moveTo(w/2-R,h/2);g.lineTo(w/2+R,h/2);g.moveTo(w/2,h/2-R);g.lineTo(w/2,h/2+R);g.stroke();
-  const l=Math.hypot(p.ax,p.ay),s=l>m?m/l:1;g.beginPath();g.arc(w/2+p.ay*s/m*R,h/2-p.ax*s/m*R,6,0,7);g.fillStyle=C.acc;g.fill()}
+const TRAIL=2.5; // Gの軌跡を残す秒数
+function drawG(p,now){const q=ctx($('gm'));if(!q)return;const {g,w,h}=q,R=Math.min(w,h)/2-2,m=1.5,big=w>=110;
+  const pos=a=>{const l=Math.hypot(a.ax,a.ay),s=l>m?m/l:1;return [w/2+a.ay*s/m*R,h/2-a.ax*s/m*R]};
+  g.lineWidth=1;g.strokeStyle=C.line;g.beginPath();g.moveTo(w/2-R,h/2);g.lineTo(w/2+R,h/2);g.moveTo(w/2,h/2-R);g.lineTo(w/2,h/2+R);g.stroke();
+  for(const a of [.5,1,1.5]){g.beginPath();g.arc(w/2,h/2,R*a/m,0,7);g.strokeStyle=a===1?C.mute:C.line;g.stroke()}
+  if(big){g.font='11px system-ui,sans-serif';g.fillStyle=C.mute;g.textAlign='left';for(const a of [.5,1])g.fillText(a.toFixed(1),w/2+3,h/2+R*a/m-3)}
+  // 0.1秒ごとの点。時刻を0.1秒刻みに固定し、再生しても点が流れないようにする
+  const r=big?2.2:1.6,k1=Math.floor(now*10+1e-6),k0=Math.max(0,Math.ceil((now-TRAIL)*10));g.fillStyle=C.ink;
+  for(let k=k0;k<=k1;k++){const [x,y]=pos(L.at(k/10));g.globalAlpha=.25+.75*clamp(1-(now-k/10)/TRAIL,0,1);g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  g.globalAlpha=1;const [x,y]=pos(p);g.beginPath();g.arc(x,y,big?7:6,0,7);g.fillStyle=C.acc;g.fill();g.strokeStyle=C.ink;g.lineWidth=1.5;g.stroke()}
 function drawChart(lap,gh,cur){const q=ctx($('chart'));if(!q)return;const {g,w,h}=q,l=30,b=16,mx=Math.ceil(Math.max(...L.best.p.map(p=>p.v))/20)*20+10,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
   g.font='12px system-ui,sans-serif';g.fillStyle=C.mute;g.strokeStyle=C.line;g.lineWidth=1;g.textAlign='right';
   for(let v=0;v<mx;v+=40){g.beginPath();g.moveTo(l,Y(v));g.lineTo(w-6,Y(v));g.stroke();g.fillText(v,l-5,Y(v)+4)}
@@ -303,7 +311,7 @@ function frame(ts){
   if(L){
     if(synced()&&!redo)T=clamp(P.now()-offset,0,L.t.at(-1));else if(!P&&run){T+=d*+$('rate').value;if(T>=L.t.at(-1)){T=L.t.at(-1);run=false}}
     const now=L.at(T),lap=lapAt(T),gh=L.laps[ghostN-1]||null,cur=lap?pick(lap.p,'t',T-lap.s):null,gp=lap&&gh&&gh!==lap?pick(gh.p,'t',Math.min(T-lap.s,gh.T)):null;
-    drawMap(now,lap,gh===lap?null:gh,gp);drawG(now);drawChart(lap,gh===lap?null:gh,cur);
+    drawMap(now,lap,gh===lap?null:gh,gp);drawG(now,T);drawChart(lap,gh===lap?null:gh,cur);
     $('spd').textContent=now.v.toFixed(0);$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'右 ':'左 ')+Math.abs(now.ay).toFixed(2);
     $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
     $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
