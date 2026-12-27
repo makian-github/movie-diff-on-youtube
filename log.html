@@ -313,7 +313,7 @@ function frame(ts){
     if(synced()&&!redo)T=clamp(P.now()-offset,0,L.t.at(-1));else if(!P&&run){T+=d*+$('rate').value;if(T>=L.t.at(-1)){T=L.t.at(-1);run=false}}
     const now=L.at(T),lap=lapAt(T),gh=L.laps[ghostN-1]||null,cur=lap?pick(lap.p,'t',T-lap.s):null,gp=lap&&gh&&gh!==lap?pick(gh.p,'t',Math.min(T-lap.s,gh.T)):null;
     drawMap(now,lap,gh===lap?null:gh,gp);drawG(now,T);drawChart(lap,gh===lap?null:gh,cur);
-    $('spd').textContent=now.v.toFixed(0);$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'右 ':'左 ')+Math.abs(now.ay).toFixed(2);
+    $('spd').textContent=now.v.toFixed(0);$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'左 ':'右 ')+Math.abs(now.ay).toFixed(2);
     $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
     $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
     if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);
