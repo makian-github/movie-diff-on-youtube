@@ -1,0 +1,286 @@
+"""3つのページの自動テスト。架空のコースとログ、模擬のYouTubeを使う。
+使い方: pip install playwright && playwright install chromium && python tests/run.py [名前の一部]"""
+import functools, http.server, json, pathlib, re, sys, tempfile, threading, traceback
+from playwright.sync_api import sync_playwright
+import fake
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+D = pathlib.Path(tempfile.mkdtemp())
+TRUE = fake.write(D)
+F = lambda *n: [str(D / x) for x in n]
+ALL = F('short.pth', 'long.pth', 'away.pth', 'line.cln', 'away.cln')
+
+# 模擬のYouTube。再生を指示してから動き出すまでの遅れ（wait）を、動画ごとに変えられる
+STUB = '''<meta charset=utf-8><p id=o></p><script>
+const wait=location.pathname.includes('SLOW')?900:location.pathname.includes('FAST')?100:0;
+let t=+(new URL(location.href).searchParams.get('start')||0),s=5,r=1,l=performance.now();
+const snd=o=>parent.postMessage(JSON.stringify(o),'*'),tick=()=>{const n=performance.now();if(s===1)t+=(n-l)/1000*r;l=n;o.textContent=t.toFixed(3)};
+const set=v=>{tick();s=v;snd({event:'onStateChange',info:s})};let w=0;const go=()=>{clearTimeout(w);if(!wait){set(1);return}set(3);w=setTimeout(()=>set(1),wait)};
+setInterval(()=>{tick();snd({event:'infoDelivery',info:s===1?{currentTime:t,playbackRate:r}:{playbackRate:r}})},200);
+onmessage=e=>{const d=JSON.parse(e.data),a=(d.args||[])[0];tick();if(d.event==='listening'){snd({event:'onReady'});snd({event:'infoDelivery',info:{currentTime:t,playerState:s}})}
+if(d.func==='playVideo')go();if(d.func==='pauseVideo'){clearTimeout(w);set(2);snd({event:'infoDelivery',info:{currentTime:t}})}if(d.func==='seekTo'){t=a;if(s===1)go()}if(d.func==='setPlaybackRate')r=a}</script>'''
+
+TESTS = []
+test = lambda f: (TESTS.append(f), f)[1]
+
+
+class Site(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+
+def eq(a, b, what=''):
+    assert a == b, f'{what} 期待 {b!r} / 実際 {a!r}'
+
+
+class Env:
+    def __init__(self, browser, url):
+        self.b, self.url, self.ctxs, self.errors = browser, url, [], []
+
+    def page(self, name, w=393, h=790, sw=False, init=None):
+        c = self.b.new_context(viewport={'width': w, 'height': h}, service_workers='allow' if sw else 'block')
+        self.ctxs.append(c)
+        c.route('**://www.youtube.com/**', lambda r: r.fulfill(body=STUB, content_type='text/html'))
+        if init: c.add_init_script(init)
+        g = c.new_page(); g.on('pageerror', lambda e: self.errors.append(str(e)))
+        g.goto(self.url + name); g.wait_for_timeout(400)
+        return g
+
+    def close(self):
+        for c in self.ctxs: c.close()
+
+
+def until(g, js, what='', ms=6000):
+    try: g.wait_for_function(js, timeout=ms)
+    except Exception: raise AssertionError(f'{what or js} にならない')
+
+
+def log_player(e, log='old.bon4', files=ALL, **k):
+    g = e.page('log.html', **k); g.click('#vph button')
+    if files: g.set_input_files('#fCrs', files); until(g, "document.querySelector('#crsNote').textContent.includes('追加')")
+    if log: g.set_input_files('#fLog', F(log)); until(g, "document.querySelectorAll('#laps button').length>0")
+    return g
+
+
+def log_diff(e, past='old.bon4', now='new.bon4', files=ALL, **k):
+    g = e.page('day.html', **k); g.click('#empty button')
+    if files: g.set_input_files('#fCrs', files); until(g, "document.querySelector('#crsNote').textContent.includes('追加')")
+    for i, f in (('Past', past), ('Now', now)):
+        if f: g.set_input_files('#f' + i, F(f)); until(g, f"document.querySelector('#s{i}').textContent.includes('ベスト')")
+    return g
+
+
+laps = lambda g: [float(t.split('\n')[1]) for t in g.locator('#laps button').all_inner_texts()]
+picked = lambda g: [g.eval_on_selector(f'.crsPick select[data-k={k}]', 'e=>e.selectedOptions[0].text') for k in ('pth', 'cln')]
+
+
+def close_to(a, b, tol=.03):
+    assert len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b)), f'期待 {b} / 実際 {a}'
+
+
+# ===== ログの解析 =====
+@test
+def ラップタイムが正しい(e):
+    for log in ('old', 'new', 'long', 'away'):
+        close_to(laps(log_player(e, log + '.bon4')), [round(t, 2) for t in TRUE[log]])
+
+
+@test
+def コース図がなくても使える(e):
+    g = log_player(e, files=[]); assert '仮の位置' in g.inner_text('#msg')
+    assert len(laps(g)) >= len(TRUE['old']) - 1
+
+
+# ===== コース図の保管と自動選択 =====
+@test
+def 走った場所に合うコース図を選ぶ(e):
+    for log, want in (('old', ['short.pth（自動）', 'line.cln']), ('long', ['long.pth（自動）', 'line.cln']), ('away', ['away.pth', 'away.cln'])):
+        eq(picked(log_player(e, log + '.bon4')), want, log)
+    eq(picked(log_diff(e)), ['short.pth（自動）', 'line.cln'], 'Log Diff')
+
+
+@test
+def 選び直すと次から覚えている(e):
+    g = log_player(e); g.select_option('.crsPick select[data-k=pth]', label='long.pth'); g.reload(); g.wait_for_timeout(500)
+    g.click('.tools [data-open]'); eq(picked(g)[0], 'long.pth')
+    g.goto(e.url + 'day.html'); g.wait_for_timeout(500); g.click('#body [data-open]'); eq(picked(g)[0], 'long.pth', 'Log Diffでも同じ')
+    g.select_option('.crsPick select[data-k=pth]', label='short.pth（自動）'); g.reload(); g.wait_for_timeout(500); g.click('#body [data-open]'); eq(picked(g)[0], 'short.pth（自動）')
+
+
+@test
+def 計測線を使わないにできる(e):
+    g = log_player(e); g.select_option('.crsPick select[data-k=cln]', ''); assert '仮の位置' in g.inner_text('#msg')
+
+
+@test
+def コース図は重複せず個別に消せる(e):
+    g = log_player(e); g.set_input_files('#fCrs', ALL); g.wait_for_timeout(400); assert '（5件）' in g.inner_text('#crsBox summary')
+    g.click('#crsBox summary'); b = g.locator('.crsList li', has_text='long.pth').locator('button'); b.click(); b.click(); g.wait_for_timeout(400)
+    assert '（4件）' in g.inner_text('#crsBox summary'); g.reload(); g.wait_for_timeout(400); g.click('.tools [data-open]'); assert '（4件）' in g.inner_text('#crsBox summary')
+
+
+@test
+def 違うファイルを知らせる(e):
+    g = log_player(e, log=None, files=[]); g.set_input_files('#fCrs', F('short.pth', 'sector.sci', 'old.bon4', 'short.txt')); g.wait_for_timeout(500)
+    n = g.inner_text('#crsNote'); assert 'セクタデータ' in n and '走行ログです' in n and '.txtですが' in n, n
+    g.set_input_files('#fLog', F('line.cln')); g.wait_for_timeout(300); assert '計測線のようです' in g.inner_text('#askLog')
+
+
+@test
+def 以前の形式のコース図を引き継ぐ(e):
+    g = e.page('log.html'); g.set_input_files('#fLog', F('old.bon4')); until(g, "document.querySelectorAll('#laps button').length>0")
+    g.evaluate("([p,c])=>dbSet('lib',null).then(()=>dbSet('crs',{c:{pth:parsePth(p),pthName:'むかし.pth',cln:parseCln(c)},name:'x.cln'}))", [(D / 'short.pth').read_text(), (D / 'line.cln').read_text()])
+    g.reload(); g.wait_for_timeout(500); g.click('.tools [data-open]'); eq(picked(g), ['むかし.pth', 'x.cln']); close_to(laps(g) if g.locator('#laps button').count() else [], TRUE['old'])
+    eq(g.evaluate("dbGet('crs')") or None, None, '古い形式は消える')
+
+
+# ===== 保存 =====
+@test
+def ログを消してもコース図は残る(e):
+    g = log_player(e); g.click('#wipe'); g.wait_for_timeout(300); g.reload(); g.wait_for_timeout(500); eq(g.locator('#laps button').count(), 0)
+    g.click('#vph button'); assert '5件を保存済み' in g.inner_text('#crsBox')
+
+
+NG = "IDBObjectStore.prototype.put=()=>{throw new DOMException('x','QuotaExceededError')}"
+
+
+@test
+def 保存できないときに知らせる(e):
+    g = log_player(e, files=[], init=NG); g.wait_for_timeout(300); assert '保存できませんでした' in g.inner_text('#err') and '保存できませんでした' in g.inner_text('#nLog')
+    g.set_input_files('#fCrs', ALL); g.wait_for_timeout(500); assert '保存できませんでした' in g.inner_text('#crsNote'); eq(picked(g)[0], 'short.pth（自動）', '保存できなくても使える')
+    g = log_diff(e, files=[], init=NG); g.wait_for_timeout(300); assert '保存できませんでした' in g.inner_text('#err') and '保存できていません' in g.inner_text('#sNow')
+
+
+@test
+def 保存できたときは警告を出さない(e):
+    g = log_player(e); g.wait_for_timeout(300); eq(g.inner_text('#err'), ''); assert '⚠' not in g.inner_text('#nLog')
+    g = log_diff(e); g.wait_for_timeout(300); assert '✓' in g.inner_text('#sNow') and not g.is_visible('#err')
+    g.click('#toPast'); g.wait_for_timeout(400); assert 'new.bon4' in g.inner_text('#sPast'); g.reload(); g.wait_for_timeout(500); g.click('#body [data-open]'); assert '✓ new.bon4' in g.inner_text('#sPast')
+
+
+# ===== Log Player =====
+@test
+def 停止中は描かない(e):
+    g = log_player(e); g.click('#done'); g.wait_for_timeout(500)
+    g.evaluate("()=>{window.n=0;const p=CanvasRenderingContext2D.prototype,o=p.clearRect;p.clearRect=function(...a){n++;return o.apply(this,a)}}")
+    g.wait_for_timeout(700); eq(g.evaluate('n'), 0, '停止中')
+    g.click('#laps button[data-i="2"]'); g.wait_for_timeout(300); assert 0 < g.evaluate('n') <= 6; assert '2周目' in g.inner_text('#lapL')
+    g.evaluate('n=0'); g.set_viewport_size({'width': 500, 'height': 800}); g.wait_for_timeout(400); assert g.evaluate('n') > 0, '大きさが変わったら描く'
+    g.evaluate('n=0'); g.click('#play'); g.wait_for_timeout(700); assert g.evaluate('n') > 20, '再生中は描く'
+
+
+@test
+def 同期と共有(e):
+    g = log_player(e); g.fill('#url', 'https://youtu.be/abcdefghijk'); g.click('#done'); g.wait_for_timeout(700)
+    for _ in range(12): g.click('[data-n="1"]')
+    g.click('#syncGo'); g.click('#share'); u = g.input_value('#shText'); g.click('#shClose')
+    h = e.page(u[len(e.url):]); assert h.is_visible('#dlg'); eq(h.locator('#needList .ng').count(), 3)
+    h.set_input_files('#fCrs', ALL); h.wait_for_timeout(500); h.set_input_files('#fLog', F('old.bon4')); h.wait_for_timeout(600)
+    eq(h.locator('#needList .ok').count(), 3); h.click('#done'); h.wait_for_timeout(500); assert not h.is_visible('#sync')
+    h.click('#laps button[data-i="3"]'); h.wait_for_timeout(900)
+    t = float(h.frame_locator('#vid iframe').locator('#o').inner_text()); assert abs(t - (12 + sum(TRUE['old'][:2]))) < .1, t
+    # 共有で指定されたコース図は、自分の選択より優先される
+    k = log_player(e); k.select_option('.crsPick select[data-k=pth]', label='long.pth'); k.fill('#url', u); k.click('#done'); k.wait_for_timeout(700)
+    if not k.is_visible('#dlg'): k.click('.tools [data-open]')
+    assert picked(k)[0].startswith('short.pth'), picked(k)
+
+
+# ===== Log Diff =====
+@test
+def コーナーの差の合計がタイム差になる(e):
+    g = log_diff(e); g.click('#done'); s = lambda q: [float(t.replace('−', '-').replace('+', '')) for t in g.locator(q).all_inner_texts()]
+    total = s('#sum')[0]; assert abs(total - (min(TRUE['new']) - min(TRUE['old']))) < .03, total
+    d = s('.hd .d'); assert len(d) >= 4 and abs(sum(d) - total) < .04, d
+    for i in range(len(d)):  # コーナーの端までなぞると、一覧と同じ差になる
+        h = g.locator('.hd').nth(i); h.click(); g.wait_for_timeout(500); c = g.locator('.more canvas'); q = c.bounding_box()
+        g.mouse.move(q['x'] + 60, q['y'] + 50); g.mouse.down(); g.mouse.move(q['x'] + q['width'], q['y'] + 50, steps=4); g.mouse.up(); g.wait_for_timeout(100)
+        x = g.inner_text('.more .cur').replace('−', '-').replace('\n', ' '); assert f'差 {d[i]:+.2f}秒' in x or abs(d[i]) < .005, (x, d[i]); h.click()
+    eq(g.evaluate('document.documentElement.scrollWidth-innerWidth'), 0, '横はみ出し')
+
+
+# ===== Diff Player =====
+def drift(g): return [g.frame_locator(f'#pl{k} iframe').locator('#o').evaluate('()=>{tick();return t}') for k in 'AB']
+
+
+def two(e):
+    g = e.page('index.html', w=1200, h=900)
+    for k, v in (('A', 'SLOW_______'), ('B', 'FAST_______')): g.fill('#url' + k, f'https://youtu.be/{v}?t={10 if k == "A" else 40}'); g.click('#load' + k)
+    g.wait_for_timeout(900); return g
+
+
+READ = "()=>['A','B'].map(k=>document.querySelector('#time'+k).textContent)"
+
+
+@test
+def 同時再生のずれを自動で直す(e):
+    g = two(e)
+    for k in 'AB': g.click('#add' + k)
+    g.click('#listA .go'); g.wait_for_timeout(400); g.click('#bothPlay'); g.wait_for_timeout(1300)
+    a, b = drift(g); assert b - a - 30 > .5, ('はじめはずれている', a, b)
+    g.wait_for_timeout(5000); a, b = drift(g); assert abs(b - a - 30) < .08, ('直っていない', b - a - 30)
+    g.click('#bothPause'); g.wait_for_timeout(500); a, b = drift(g); t = g.evaluate(READ); assert abs(b - a - 30) < .08, (a, b, t)
+    # 止めてしばらくたってから再生しても、時刻が飛ばない
+    g.wait_for_timeout(2000); x = drift(g)[0]; g.click('#ppA'); g.wait_for_timeout(1000); m = re.match(r'(\d+):([\d.]+)', g.evaluate(READ)[0]); assert abs(int(m[1]) * 60 + float(m[2]) - x) < .5, (x, m[0])
+
+
+@test
+def 一番遅い速度でもずれを直す(e):
+    g = two(e); g.select_option('#rate', '0.25'); g.click('#bothPlay'); g.wait_for_timeout(6000); a, b = drift(g); assert abs(b - a - 30) < .08, b - a - 30
+
+
+@test
+def 補正中に止めても速度が戻る(e):
+    g = two(e); g.click('#bothPlay'); g.wait_for_timeout(2400); g.click('#bothPause'); g.wait_for_timeout(300); x = drift(g)
+    g.click('#ppB'); g.wait_for_timeout(2100); y = drift(g); assert 1.7 < y[1] - x[1] < 2.3, (x, y)
+
+
+@test
+def 基準点の共有(e):
+    g = two(e); g.click('#addA'); g.click('#addB'); g.click('#shareOpen'); u = g.input_value('#expText')
+    h = e.page(u[len(e.url):], w=1200, h=900); h.click('#impYes'); h.wait_for_timeout(400); eq([h.locator(f'#list{k} li').count() for k in 'AB'], [1, 1])
+
+
+# ===== 全ページ =====
+@test
+def 圏外でも開ける(e):
+    g = log_player(e, sw=True); g.wait_for_timeout(800); assert '圏外でも開けます' in g.inner_text('#offMsg'); g.context.set_offline(True)
+    for p, q in (('log.html', '#laps button'), ('day.html', '.hd'), ('index.html', '#loadA')): g.goto(e.url + p); g.wait_for_timeout(500); assert g.locator(q).count() > 0, p
+
+
+@test
+def 必要なファイルがすべて圏外保存に入っている(e):
+    files = set(re.findall(r"'([\w./-]+)'", re.search(r'FILES=\[(.*?)\]', (ROOT / 'sw.js').read_text())[1]))
+    for p in ROOT.glob('*.html'):
+        assert p.name in files, p.name
+        for u in re.findall(r'(?:src|href)="([\w-]+\.\w+)"', p.read_text()): assert u in files, (p.name, u)
+
+
+@test
+def 色が3ページでそろっている(e):
+    eq(len({re.search(r':root\{[^}]*\}', p.read_text())[0] for p in ROOT.glob('*.html')}), 1)
+
+
+@test
+def 横にはみ出さない(e):
+    for w, h in ((375, 667), (834, 1100), (800, 370)):
+        for p in ('index.html', 'log.html', 'day.html'):
+            g = e.page(p, w=w, h=h); assert g.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, (p, w)
+
+
+def main():
+    s = http.server.ThreadingHTTPServer(('localhost', 0), functools.partial(Site, directory=str(ROOT)))
+    threading.Thread(target=s.serve_forever, daemon=True).start(); bad = 0
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        for f in TESTS:
+            if len(sys.argv) > 1 and sys.argv[1] not in f.__name__: continue
+            e = Env(b, f'http://localhost:{s.server_port}/')
+            try:
+                f(e); assert not e.errors, f'ページのエラー {e.errors}'; print('OK  ', f.__name__, flush=True)
+            except Exception as x:
+                bad += 1; print('NG  ', f.__name__, '\n     ', str(x)[:600] or traceback.format_exc()[-600:], flush=True)
+            e.close()
+        b.close()
+    print(f'失敗 {bad}件' if bad else 'すべて成功'); sys.exit(bool(bad))
+
+
+if __name__ == '__main__': main()

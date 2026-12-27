@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#eee);--mute:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--acc:#e8452c;--b:light-dark(#2f6fe0,#6b9cff)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 /* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
@@ -19,7 +19,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-app
 button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px}
 button{cursor:pointer;white-space:nowrap}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:1px}
-button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
 main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(300px,1fr);grid-template-areas:"v v" "s s" "m p"}
 #vid{grid-area:v}#map{grid-area:m}#sync{grid-area:s}.panel{grid-area:p}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
@@ -48,7 +48,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 .scroll{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}
 .scroll button{flex:none;min-height:40px;padding:3px 9px;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
 .scroll button small{display:block;font-size:12px;color:var(--mute)}
-.scroll button.on{background:var(--acc);border-color:var(--acc);color:#fff}.scroll button.on small{color:#fff}
+.scroll button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.scroll button.on small{color:var(--on)}
 .scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
 .sync{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
 .sync p,dialog p{margin:0}
@@ -62,8 +62,10 @@ dialog input[type=text],dialog input[type=file]{width:100%}
 a{color:var(--b)}
 .ask{border:2px solid var(--acc);border-radius:10px;padding:10px;display:grid;gap:8px;overflow-wrap:anywhere}
 .ask p{margin:0}
-.need{list-style:none;margin:0;padding:0;display:grid;gap:6px}.need li{display:grid;grid-template-columns:1.6em minmax(0,1fr);overflow-wrap:anywhere}.need small{display:block;color:var(--mute);font-size:13px}.need .ok{color:light-dark(#1b7f3b,#5fd08a)}.need .ng{color:var(--acc)}
+.need{list-style:none;margin:0;padding:0;display:grid;gap:6px}.need li{display:grid;grid-template-columns:1.6em minmax(0,1fr);overflow-wrap:anywhere}.need small{display:block;color:var(--mute);font-size:13px}.need .ok{color:var(--good)}.need .ng{color:var(--acc)}
 dialog textarea{width:100%;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+.crsPick{display:grid;gap:2px;font-size:14px;color:var(--mute)}.crsPick select{width:100%;font-size:16px}
+.crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
 @media(orientation:landscape) and (min-width:600px){
 main{height:100dvh;min-height:0;grid-template-rows:minmax(120px,1fr) auto auto;grid-template-areas:"v m" "s s" "p p"}
 #vid{aspect-ratio:auto}
@@ -146,11 +148,10 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <section><h3>① YouTubeの動画</h3><input type="text" id="url" placeholder="YouTubeのURLか、共有リンクを貼り付け" autocomplete="off" aria-label="YouTubeのURL"></section>
   <section><h3>② 走行ログ（.bon4）</h3><input type="file" id="fLog" aria-label="走行ログ"><p class="small" id="nLog"></p>
   <div class="ask" id="askLog" role="alert" hidden></div></section>
-  <section><h3>③ コース図（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図"><p class="small" id="nPth"></p><p class="small" id="nCln"></p>
-  <div class="ask" id="askCrs" role="alert" hidden></div>
-  <p class="small">2つまとめて選べます。なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
+  <section><h3>③ コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p>
+  <p class="small">なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
   <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
-  <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。</p>
+  <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。「ログを消す」で消えるのは走行ログだけで、コース図と計測線は残ります。</p>
   <p class="small" id="offMsg" hidden></p>
   <div class="row" style="justify-content:space-between;margin-top:14px"><span></span><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
 </dialog>
@@ -170,6 +171,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 </dialog>
 <script src="common.js"></script>
 <script src="runlog.js"></script>
+<script src="courses.js"></script>
 <script>
 {
 const msg=m=>{$('msg').textContent=m};
@@ -190,16 +192,10 @@ function loadVideo(v){
   lost=null;$('vng').hidden=true;
   vidId=v.id;$('vph').hidden=true;
   P=ytPlayer($('vid'),v,'v',()=>dropVideo(v,'動画につながりませんでした。'));
-  // シークバーを動かしている間は、頭出しの指示を間引き、直後に届く古い時刻は使わない
-  Object.assign(P,{hold:0,lastSend:0,pend:null,seek(s){s=Math.max(0,s);this.t=s;this.ts=performance.now();this.hold=performance.now()+500;clearTimeout(this.pend);
-    const go=()=>{this.lastSend=performance.now();this.cmd('seekTo',[s,true])};const w=180-(performance.now()-this.lastSend);w>0?this.pend=setTimeout(go,w):go()}});
   loadOffset()}
-addEventListener('message',e=>{const d=ytMessage(e);if(!d||!P||P.f.contentWindow!==e.source)return;P.alive=true;
-  if(d.event==='onReady')P.cmd('setPlaybackRate',[+$('rate').value]);
-  if(d.event==='onError')msg('動画を再生できません（埋め込み禁止の動画など。エラー'+d.info+'）');
-  if(typeof d.now.currentTime==='number'&&performance.now()>P.hold){P.t=d.now.currentTime;P.ts=performance.now()}
-  if(d.state!=null)setState(d.state);if(typeof d.now.playbackRate==='number')P.rate=d.now.playbackRate});
-function setState(s){if(P.state===1&&s!==1){P.t=P.now()}P.ts=performance.now();P.state=s}
+addEventListener('message',e=>{const d=ytMessage(e);if(!d||!P||P.f.contentWindow!==e.source)return;P.take(d);
+  if(d.event==='onReady')P.setRate(+$('rate').value);
+  if(d.event==='onError')msg('動画を再生できません（埋め込み禁止の動画など。エラー'+d.info+'）')});
 
 // ===== 時計：同期済みなら動画、それ以外はログ単独 =====
 const synced=()=>!!(P&&L&&offset!=null);
@@ -214,10 +210,10 @@ function ui(){
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
   if(P&&L&&offset==null)seekLog(L.laps[$('syncLap').value-1||0].s)}
 $('play').onclick=()=>{if(P){if(synced()&&T+offset<0)T=Math.max(T,-offset);P.cmd(P.state===1?'pauseVideo':'playVideo')}else if(L){if(T>=L.t.at(-1))T=0;run=!run}else $('dlg').showModal()};
-$('seek').oninput=e=>{if(P&&!synced()){msg('先に動画とログを同期してください');return}seekLog(+e.target.value)};
+$('seek').oninput=e=>{if(P&&!synced()){msg('先に動画とログを同期してください');return}seekLog(+e.target.value)};$('seek').onchange=()=>{drawn=''};
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(P&&!synced())P.seek(P.now()+ +b.dataset.s);else seekLog(T+ +b.dataset.s)});
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{if(!P)return;P.cmd('pauseVideo');P.seek(P.now()+ +b.dataset.n)});
-$('rate').onchange=()=>{if(P){P.t=P.now();P.ts=performance.now();P.rate=+$('rate').value;P.cmd('setPlaybackRate',[P.rate])}};
+$('rate').onchange=()=>{if(P)P.setRate(+$('rate').value)};
 $('syncLap').onchange=()=>{if(offset==null)ui()};
 $('syncGo').onclick=()=>{const q=L.laps[$('syncLap').value-1];offset=P.now()-q.s;LS.set(offKey(),offset.toFixed(3));memOff[offKey()]=offset.toFixed(3);redo=false;T=q.s;ui();msg(q.n+'周目で同期しました。ずれていたら「同期をやり直す」で合わせ直せます。')};
 $('resync').onclick=()=>{redo=true;const c=lapAt(T);if(c)$('syncLap').value=c.n;ui()};
@@ -234,7 +230,8 @@ addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT
 const lapAt=s=>L.laps.find(q=>s>=q.s-1e-6&&s<q.e)||null;
 
 // ===== 描画 =====
-const C={},colors=()=>{for(const k of ['ink','mute','line','acc','b','card'])C[k]=col(k)}; // 毎コマ描くので、色は覚えておく
+let drawn=''; // 最後に描いたときの状態。空にすると描き直す
+const C={},colors=()=>{for(const k of ['ink','mute','line','acc','b','card'])C[k]=col(k);drawn=''}; // 毎コマ描くので、色は覚えておく
 colors();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);
 function drawMap(now,lap,gh,gp){
   const q=canvas2d($('mc'));if(!q)return;const {g,w,h}=q,E=L.edges.length?L.edges.flat():L.best.p.map(p=>[p.x,p.y]);
@@ -267,78 +264,78 @@ function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const {
 {let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t))};
 c.onpointerdown=e=>{q=L&&!(P&&!synced())?lapAt(T):null;if(q&&e.pointerType==='mouse')c.setPointerCapture(e.pointerId);if(e.pointerType==='mouse')go(e)};
 c.onpointermove=e=>{if(q&&e.buttons)go(e)};c.onpointerup=e=>{go(e);q=null};c.onpointercancel=()=>{q=null}}
-let shown=null;addEventListener('resize',()=>{shown=null});
+let shown=null;
+// 大きさが変わったとき、別のアプリから戻ったときは描き直す
+{const o=new ResizeObserver(()=>{drawn='';shown=null});for(const i of ['mc','gm','chart'])o.observe($(i))}
+for(const e of ['visibilitychange','pageshow'])addEventListener(e,()=>{drawn=''});
+
 function frame(ts){
   const d=Math.min(.2,(ts-lt)/1000);lt=ts;
   if(L){
     if(synced()&&!redo)T=clamp(P.now()-offset,0,L.t.at(-1));else if(!P&&run){T+=d*+$('rate').value;if(T>=L.t.at(-1)){T=L.t.at(-1);run=false}}
-    const now=L.at(T),lap=lapAt(T),gh=L.laps[ghostN-1]||null,cur=lap?pick(lap.p,'t',T-lap.s):null,gp=lap&&gh&&gh!==lap?pick(gh.p,'t',Math.min(T-lap.s,gh.T)):null;
-    drawMap(now,lap,gh===lap?null:gh,gp);drawG(now,T);drawChart(lap,gh===lap?null:gh,cur);
-    $('spd').textContent=now.v.toFixed(0);$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'左 ':'右 ')+Math.abs(now.ay).toFixed(2);
-    $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
-    $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
-    if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);
-    const n=lap?lap.n:0;if(n!==shown){shown=n;$('laps').querySelectorAll('button').forEach(b=>{const on=+b.dataset.i===n;b.classList.toggle('on',on);if(on){const s=$('laps');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
-  }
+    // 前と同じなら描かない（停止中の電池の消費を抑える）
+    const state=[T,ghostN,$('view').value,zi].join();if(state!==drawn){drawn=state;show()}}
   const t=playing()?'一時停止':'再生';if($('play').textContent!==t)$('play').textContent=t;
   requestAnimationFrame(frame)}
+function show(){
+  const now=L.at(T),lap=lapAt(T),gh=L.laps[ghostN-1]||null,cur=lap?pick(lap.p,'t',T-lap.s):null,gp=lap&&gh&&gh!==lap?pick(gh.p,'t',Math.min(T-lap.s,gh.T)):null;
+  drawMap(now,lap,gh===lap?null:gh,gp);drawG(now,T);drawChart(lap,gh===lap?null:gh,cur);
+  $('spd').textContent=now.v.toFixed(0);$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'左 ':'右 ')+Math.abs(now.ay).toFixed(2);
+  $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
+  $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
+  if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);
+  const n=lap?lap.n:0;if(n!==shown){shown=n;$('laps').querySelectorAll('button').forEach(b=>{const on=+b.dataset.i===n;b.classList.toggle('on',on);if(on){const s=$('laps');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}}
 
 // ===== 読み込み =====
-const empty=()=>({log:null,crs:null,logName:''});let raw=empty();
+const empty=()=>({log:null,logName:'',saved:true});let raw=empty(),crs=null,ownPick=false; // crs：このログに使うコース図（courses.resolve の結果）、ownPick：共有の指定より自分の選択を使う
 function rebuild(){
-  if(!raw.log){L=null;ui();return}
-  L=build(raw.log,raw.crs);shown=null;run=false;ghostN=L.best.n;
+  if(!raw.log){L=crs=null;ui();return}
+  const f=need&&!ownPick&&need.f.log.h===raw.log.key?need.f:{};
+  crs=courses.resolve(raw.log,{pth:f.pth&&f.pth.h,cln:f.cln&&f.cln.h});L=build(raw.log,crs.crs);shown=null;drawn='';run=false;ghostN=L.best.n;
   $('laps').replaceChildren(...L.laps.map(q=>{const b=el('button',q.n+'周',q===L.best?'fast':'');b.dataset.i=q.n;b.append(el('small',q.T.toFixed(2)));return b}));
   $('syncLap').replaceChildren(...L.laps.map(q=>new Option(q.n+'周目の開始',q.n)));
   $('ghost').replaceChildren(new Option('なし',0),...L.laps.map(q=>new Option(q.n+'周 '+q.T.toFixed(2),q.n)));$('ghost').value=ghostN;
-  T=L.laps[0].s;msg(raw.crs&&raw.crs.cln&&L.auto?'コース図の計測線がこのログと合わないため、仮の計測線を使っています。':L.auto?'計測線はストレート上の仮の位置です。':'');loadOffset()}
-const names=()=>{const c=raw.crs||{};$('nLog').textContent=raw.log?'読み込み済み：'+raw.logName:'';
-  $('nPth').textContent='コース図（.pth）：'+(c.pth?c.pthName||'読み込み済み':'未選択');
-  $('nCln').textContent='計測線（.cln）：'+(!c.cln?'未選択（仮の計測線を使います）':(c.clnName||'読み込み済み')+(L&&L.auto?'（ログと合わないため、仮の計測線を使っています）':''));drawNeed()};
+  T=L.laps[0].s;msg(crs.crs.cln&&L.auto?'コース図の計測線がこのログと合わないため、仮の計測線を使っています。':L.auto?'計測線はストレート上の仮の位置です。':'');loadOffset()}
+const names=()=>{$('nLog').textContent=raw.log?'読み込み済み：'+raw.logName+(raw.saved?'':'　⚠ '+NOT_SAVED):'';courses.show($('crsBox'),crs,L&&L.auto,()=>{ownPick=true;rebuild();names()});drawNeed()};
 const fail=e=>{$('err').textContent=typeof e==='string'?e:'読み込めませんでした'};
 
-function closeAsk(){for(const i of ['askLog','askCrs']){$(i).hidden=true;$(i).replaceChildren()}}
-async function choose(files,slot){
+function closeAsk(){$('askLog').hidden=true;$('askLog').replaceChildren()}
+async function choose(files){ // 走行ログの欄
   $('err').textContent='';closeAsk();if(!files.length)return;
-  const want=slot==='log'?['log']:['pth','cln'],ok=[],warn=[],bad=[],got={};
+  const ok=[],warn=[],bad=[];
   for(const f of files){let r;try{r=await inspect(f)}catch(e){r={f,x:extOf(f.name),kind:null}}
     const q='「'+f.name+'」';
-    if(!r.kind){const k=want.find(k=>KIND[k].x===r.x);
-      bad.push(k?q+'は .'+r.x+' ですが、中身を'+KIND[k].n+'として読み取れません。壊れているか、別の形式かもしれません。'
-        :q+'は'+extTxt(r.x)+'です。'+(r.x==='sci'?'セクタデータのようです。':'')+'ここで選ぶのは'+want.map(k=>KIND[k].n+'の .'+KIND[k].x).join('と、')+'です。');continue}
-    if(got[r.kind]){bad.push(q+'は使いません。'+KIND[r.kind].n+'が2つ選ばれています。');continue}got[r.kind]=r;ok.push(r);
-    if(!want.includes(r.kind))warn.push(q+'の中身は'+KIND[r.kind].n+'のようです。ここは'+want.map(k=>KIND[k].n).join('と')+'の欄です。読み込む場合は、'+KIND[r.kind].n+'として扱います。');
-    else if(r.x!==KIND[r.kind].x)warn.push(q+'は'+extTxt(r.x)+'です。'+KIND[r.kind].n+'は .'+KIND[r.kind].x+' のはずです。')}
+    if(!r.kind)bad.push(r.x==='bon4'?q+'は .bon4 ですが、中身を走行ログとして読み取れません。壊れているか、別の形式かもしれません。':q+'は'+extTxt(r.x)+'です。ここで選ぶのは、走行ログの .bon4 です。');
+    else{ok.push(r);
+      if(r.kind!=='log')warn.push(q+'の中身は'+KIND[r.kind].n+'のようです。ここは走行ログの欄です。読み込む場合は、'+KIND[r.kind].n+'として扱います。');
+      else if(r.x!=='bon4')warn.push(q+'は'+extTxt(r.x)+'です。走行ログは .bon4 のはずです。')}}
   // 共有されたものと違うファイル
-  if(need)for(const r of ok)if(need.f[r.kind]&&fpOf(r.kind,r.data)!==need.f[r.kind].h)warn.push('「'+r.f.name+'」は、共有された'+KIND[r.kind].n+'「'+need.f[r.kind].n+'」と中身が違います。'+(r.kind==='log'?'動画との同期は使えません。':'ラップタイムなどが相手と変わることがあります。'));
-  // 場所の食い違い（別のサーキットのファイル）
-  const lg=got.log?got.log.data:raw.log,c=raw.crs||{};
-  if(lg)for(const k of ['pth','cln']){const d=got[k]?got[k].data:got.log?c[k]:null;if(!d)continue;const m=awayFrom(lg,k==='pth'?d.flat():clnPts(d));
-    if(m>FAR)warn.push((got[k]?'「'+got[k].f.name+'」':'読み込み済みの'+KIND[k].n)+'は、ログの走行ラインから'+farTxt(m)+'離れています。別のサーキットかコースのファイルかもしれません。')}
+  if(need)for(const r of ok)if(r.kind==='log'&&r.data.key!==need.f.log.h)warn.push('「'+r.f.name+'」は、共有された走行ログ「'+need.f.log.n+'」と中身が違います。動画との同期は使えません。');
   if(!warn.length&&!bad.length){apply(ok);return}
-  const box=$(slot==='log'?'askLog':'askCrs'),row=el('div','','row');
-  const re=el('button','選び直す','pri');re.onclick=()=>{closeAsk();$(slot==='log'?'fLog':'fCrs').click()};row.append(re);
+  const box=$('askLog'),row=el('div','','row');
+  const re=el('button','選び直す','pri');re.onclick=()=>{closeAsk();$('fLog').click()};row.append(re);
   if(ok.length){const go=el('button',bad.length?'読める'+ok.length+'件だけ読み込む':'このまま読み込む');go.onclick=()=>{closeAsk();apply(ok)};row.append(go)}
   const no=el('button','やめる');no.onclick=closeAsk;row.append(no);
   const h=el('p','');h.append(el('b',ok.length?'このファイルで合っていますか？':'読み込めないファイルです'));
   box.replaceChildren(h,...[...warn,...bad].map(t=>el('p',t)),row);box.hidden=false;box.scrollIntoView({block:'nearest'})}
-function apply(list){
-  const old={...raw},c={...(raw.crs||{})};let lg=null,cr=false;
-  for(const r of list){if(r.kind==='log'){raw.log=r.data;raw.logName=r.f.name;lg=r}else{c[r.kind]=r.data;c[r.kind+'Name']=r.f.name;cr=true}}
-  if(cr)raw.crs=c;
-  try{rebuild();if(lg)dbSet('log',{name:lg.f.name,b:lg.buf});if(cr)dbSet('crs',{c})}catch(x){raw=old;try{rebuild()}catch(_){}fail(x)}
-  names()}
-for(const [i,k] of [['fLog','log'],['fCrs','crs']])$(i).onchange=async e=>{const fs=[...e.target.files];await choose(fs,k);e.target.value=''};
+async function apply(list){
+  const lg=list.find(r=>r.kind==='log'),cs=list.filter(r=>r.kind!=='log');
+  if(cs.length&&!await courses.add(cs.map(r=>({kind:r.kind,name:r.f.name,data:r.data}))))fail('コース図を'+NOT_SAVED);
+  const old=raw;if(lg){raw={log:lg.data,logName:lg.f.name,saved:true};ownPick=false}
+  try{rebuild()}catch(x){raw=old;try{rebuild()}catch(_){}fail(x);names();return}
+  names();if(lg&&!await dbSet('log',{name:lg.f.name,b:lg.buf})){raw.saved=false;fail('走行ログを'+NOT_SAVED);names()}}
+$('fLog').onchange=async e=>{const fs=[...e.target.files];await choose(fs);e.target.value=''};
+$('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('err').textContent='';$('crsNote').textContent='読み込んでいます…';
+  const {ok,notes}=await courses.take(fs);if(ok.length){ownPick=false;try{rebuild()}catch(x){fail(x)}names()}$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
 const goUrl=()=>{const s=$('url').value.trim();if(!s)return true;if(s.includes('#s=')){const d=parseShare(s);if(!d){fail('共有リンクを読み取れませんでした。リンクを丸ごと貼り付けてください');return false}receive(d);return false}const v=ytId(s);if(!v){fail('動画のURLを読み取れませんでした');return false}if(v.id!==vidId){if(need&&need.y!==v.id)setNeed(null);run=false;loadVideo(v);LS.set('logUrl',s)}return true};
 $('url').onchange=()=>{$('err').textContent='';goUrl()};
 $('done').onclick=()=>{if(goUrl())$('dlg').close()};
-$('wipe').onclick=()=>{dbSet('log',null);dbSet('crs',null);raw=empty();closeAsk();$('fLog').value=$('fCrs').value='';$('laps').replaceChildren();rebuild();names()};
-document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('err').textContent='';$('dlg').showModal()});
+$('wipe').onclick=()=>{dbSet('log',null).then(ok=>ok||fail('保存してあるログを消せませんでした。'));raw=empty();closeAsk();$('fLog').value='';$('laps').replaceChildren();rebuild();names()};
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('err').textContent=$('crsNote').textContent='';$('dlg').showModal()});
 // ===== 共有 =====
-const hash=t=>{let a=2166136261,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=(Math.imul(b,33)+c)>>>0}return a.toString(36)+b.toString(36)};
-const fpOf=(k,d)=>k==='log'?d.key:hash(JSON.stringify(d));
-const have=k=>k==='log'?raw.log:raw.crs&&raw.crs[k]||null;
-const fileName=k=>k==='log'?raw.logName:raw.crs[k+'Name']||KIND[k].n+'（.'+KIND[k].x+'）';
+const fpOf=(k,d)=>k==='log'?d.key:courseId(d);
+const have=k=>k==='log'?raw.log:crs&&crs.crs[k]||null;
+const fileName=k=>k==='log'?raw.logName:crs.crs[k+'Name'];
 function shareLink(){const f={};for(const k of ['log','pth','cln']){const d=have(k);if(d)f[k]={n:fileName(k),h:fpOf(k,d)}}
   return location.href.split(/[?#]/)[0]+'#s='+b64e(JSON.stringify({v:1,p:'log',y:vidId,o:+offset.toFixed(3),f}))}
 function checkShare(d){
@@ -347,15 +344,16 @@ function checkShare(d){
   return f.log?{p:'log',y:d.y,o:d.o,f}:null}
 function parseShare(t){try{return checkShare(JSON.parse(b64d(t.slice(t.indexOf('#s=')+3).trim())))}catch(e){return null}}
 function setNeed(d){need=d;LS.set('logNeed',d?JSON.stringify(d):'');drawNeed()}
-const okFile=k=>{const d=have(k);return !!d&&fpOf(k,d)===need.f[k].h};
+const okFile=k=>k==='log'?!!raw.log&&raw.log.key===need.f.log.h:courses.has(need.f[k].h);
 // ファイル一覧の1行：印、名前、説明
 const fileLi=(mark,cls,name,sub)=>{const li=el('li'),t=el('span',name);t.append(el('small',sub));li.append(el('span',mark,cls),t);return li};
 function drawNeed(){
   $('needBox').hidden=!need;if(!need)return;let left=0;
-  $('needList').replaceChildren(...Object.keys(need.f).map(k=>{const ok=okFile(k);if(!ok)left++;return fileLi(ok?'✓':'●',ok?'ok':'ng',need.f[k].n,KIND[k].n+'：'+(ok?'読み込み済み':have(k)?'別のファイルが読み込まれています':'まだ読み込まれていません'))}));
+  $('needList').replaceChildren(...Object.keys(need.f).map(k=>{const ok=okFile(k);if(!ok)left++;return fileLi(ok?'✓':'●',ok?'ok':'ng',need.f[k].n,KIND[k].n+'：'+(ok?'読み込み済み':k==='log'&&raw.log?'別のファイルが読み込まれています':'まだ読み込まれていません'))}));
   $('needMsg').textContent=left?'②と③で、手元にある同じファイルを選んでください。名前が変わっていても、中身が同じなら使えます。':'すべてそろいました。「閉じる」を押すと見られます。'}
 function applyShare(d){
   const k='sync_'+d.y+'_'+d.f.log.h;LS.set(k,d.o.toFixed(3));memOff[k]=d.o.toFixed(3);setNeed(d);
+  ownPick=false;if(raw.log){try{rebuild()}catch(e){}names()}
   const u='https://youtu.be/'+d.y;$('url').value=u;LS.set('logUrl',u);$('err').textContent='';closeAsk();run=false;
   if(vidId!==d.y)loadVideo({id:d.y,t:0});else{loadOffset();if(synced())P.seek(L.laps[0].s+offset)}
   if(Object.keys(d.f).every(okFile)){if($('dlg').open)$('dlg').close();msg('共有された動画と同期を読み込みました。')}else if(!$('dlg').open)$('dlg').showModal()}
@@ -374,12 +372,9 @@ $('shCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('shText'
 if(navigator.share){$('shSend').hidden=false;$('shSend').onclick=()=>navigator.share({title:'Log Player',url:$('shText').value}).catch(()=>{})}
 
 (async()=>{
-  const [a,c]=await Promise.all([dbGet('log'),dbGet('crs')]);
-  try{if(a){raw.log=parseLog(a.b);raw.logName=a.name}
-    if(c){raw.crs=c.c;if(c.name)for(const k of ['pth','cln'])if(raw.crs[k]&&!raw.crs[k+'Name']){const m=c.name.split('、').find(n=>extOf(n)===k);if(m)raw.crs[k+'Name']=m} // 旧版の保存形式
-     if(raw.log&&raw.crs.cln&&awayFrom(raw.log,clnPts(raw.crs.cln))>FAR&&!raw.crs.clnName)raw.crs.cln=null} // 以前の版で誤って読み込んだ計測線を外す
-    if(raw.log)rebuild()}catch(e){}
+  await courses.load();const a=await dbGet('log');
   try{need=checkShare(JSON.parse(LS.get('logNeed')||'null'))}catch(e){}
+  try{if(a){raw={log:parseLog(a.b),logName:a.name,saved:true};rebuild()}}catch(e){}
   names();const u=LS.get('logUrl');if(u){$('url').value=u;const v=ytId(u);if(v)loadVideo(v)}ui();requestAnimationFrame(frame);fromHash()})();
 saveOffline('log.html');
 if(!/^https?:/.test(location.protocol))msg('ファイルを直接開いています。YouTube側の制限で動画が再生できないことがあります。');

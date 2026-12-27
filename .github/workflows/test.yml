@@ -1,0 +1,26 @@
+# main に push するたびに、3つのページを自動で操作して確かめる（tests/run.py）。
+# 架空のコースとログ、模擬のYouTubeを使う。失敗すると GitHub から通知が届く。
+name: Test
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [VERSION, '**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - run: python tests/run.py

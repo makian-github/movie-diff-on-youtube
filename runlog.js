@@ -3,9 +3,12 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // ===== 端末内の保存 =====
-const db=new Promise(r=>{try{const q=indexedDB.open('runlog',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
-const dbGet=async k=>{const d=await db;return d&&new Promise(r=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})};
-const dbSet=async(k,v)=>{const d=await db;if(!d)return;try{const s=d.transaction('f','readwrite').objectStore('f');v==null?s.delete(k):s.put(v,k)}catch(e){}};
+// 端末が接続を切ることがあるので、失敗したら1回だけつなぎ直す
+const dbOpen=()=>new Promise(r=>{try{const q=indexedDB.open('runlog',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+let db=dbOpen();
+const dbDo=async(mode,f)=>{for(let i=0;i<2;i++){const d=await db,z=d&&await new Promise(r=>{try{const t=d.transaction('f',mode),q=f(t.objectStore('f'));t.oncomplete=()=>r({v:q.result});t.onerror=t.onabort=()=>r(null)}catch(e){r(null)}});if(z)return z;db=dbOpen()}return null};
+const dbGet=async k=>{const z=await dbDo('readonly',s=>s.get(k));return z?z.v:null};
+const dbSet=async(k,v)=>!!await dbDo('readwrite',s=>v==null?s.delete(k):s.put(v,k)); // 保存できたら true
 
 // ===== ログの読み取り（.bon4：先頭8バイト＋26バイト×記録数） =====
 function parseLog(buf){

@@ -10,16 +10,16 @@
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 /* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
 *{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 main{max-width:640px;margin:0 auto;padding:0 10px 32px}
-button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
-button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#1a0a07);font-weight:700}
-button:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
+button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:grid;gap:8px}
 .pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pk>div{display:grid;gap:2px}.pk span.lb{font-size:13px;color:var(--mute)}
@@ -67,6 +67,8 @@ dialog h2{font-size:19px;margin:0 0 12px}dialog h3{font-size:16px;margin:0}
 dialog section{display:grid;gap:6px;margin-bottom:18px}
 dialog input{width:100%;font-size:16px}
 .st{font-size:15px;overflow-wrap:anywhere;margin:0}
+.crsPick{display:grid;gap:2px;font-size:14px;color:var(--mute)}.crsPick select{width:100%;font-size:16px}
+.crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
 #err{color:var(--acc);margin:0 0 10px;font-weight:600}#err:empty{display:none}
 a{color:var(--b)}
 #edge{display:none}
@@ -97,7 +99,7 @@ a{color:var(--b)}
   <p id="err" role="alert"></p>
   <section><h3>今日のログ（.bon4）</h3><p class="st" id="sNow"></p><input type="file" id="fNow" aria-label="今日のログ"><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
   <section><h3>過去のログ（.bon4）</h3><p class="st" id="sPast"></p><input type="file" id="fPast" aria-label="過去のログ"></section>
-  <section><h3>コース図（.pth と .cln、任意）</h3><p class="st" id="sCrs"></p><input type="file" id="fCrs" multiple aria-label="コース図"></section>
+  <section><h3>コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
   <p class="small">ファイルはこの端末に保存され、どこにも送信されません。</p>
   <p class="small" id="offMsg" hidden></p>
   <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">Log Player</a><button class="pri" id="done">閉じる</button></div>
@@ -111,9 +113,11 @@ a{color:var(--b)}
 </dialog>
 <script src="common.js"></script>
 <script src="runlog.js"></script>
+<script src="courses.js"></script>
 <script>
 {
-const raw={past:null,now:null,crs:null}; // past, now は {name,log}
+const raw={past:null,now:null}; // {name, log, saved:端末に保存できたか}
+let crs=null; // 使うコース図（courses.resolve の結果）
 let O={past:null,now:null},base=null,cs=[],open=-1,A=null,B=null,rows=[];
 const JP={past:'過去',now:'今日'};
 const day=w=>{const d=new Date(w);return d.getMonth()+1+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -314,39 +318,38 @@ document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode=b.datas
 
 // ===== 読み込み =====
 function rebuild(){
-  O={past:null,now:null};A=B=base=null;$('err').textContent='';
+  O={past:null,now:null};A=B=base=crs=null;$('err').textContent='';
   const first=raw.past||raw.now;if(first){
-    try{base=build(first.log,raw.crs);O[raw.past?'past':'now']=base;cs=corners(base)}catch(e){base=null;$('err').textContent=typeof e==='string'?e:'ログを解析できませんでした'}
+    try{crs=courses.resolve(first.log);base=build(first.log,crs.crs);O[raw.past?'past':'now']=base;cs=corners(base)}catch(e){base=null;$('err').textContent=typeof e==='string'?e:'ログを解析できませんでした'}
     if(base&&raw.past&&raw.now){
       if(raw.past.log.key===raw.now.log.key)$('err').textContent='過去と今日に、同じログが入っています。';
       else if(awayFrom(raw.past.log,raw.now.log.lo.filter((_,i)=>i%50===0).map((x,i)=>[x,raw.now.log.la[i*50]]))>FAR)$('err').textContent='過去と今日で、コースが違うようです。今日のログは使っていません。';
-      else try{O.now=build(raw.now.log,raw.crs,base)}catch(e){$('err').textContent='今日のログ：'+(typeof e==='string'?e:'解析できませんでした')}
+      else try{O.now=build(raw.now.log,crs.crs,base)}catch(e){$('err').textContent='今日のログ：'+(typeof e==='string'?e:'解析できませんでした')}
       if(raw.now.log.when<raw.past.log.when)$('err').textContent+=' 「今日」のほうが古いログです。入れ違いかもしれません。'}}
-  for(const [k,i] of [['past','sPast'],['now','sNow']])$(i).textContent=raw[k]?'✓ '+raw[k].name+'（'+day(raw[k].log.when)+(O[k]?'、'+O[k].laps.length+'周、ベスト '+O[k].best.T.toFixed(2):'')+'）':'まだ選んでいません';
-  const c=raw.crs||{};$('sCrs').textContent='コース図：'+(c.pth?'✓ '+(c.pthName||'読み込み済み'):'なし')+'　計測線：'+(c.cln?'✓ '+(c.clnName||'読み込み済み')+(base&&base.auto?'（ログと合わないため未使用）':''):'なし（仮の位置）');
-  $('toPast').hidden=!raw.now;
+  status();
   base?fill():draw()}
+function status(){
+  for(const [k,i] of [['past','sPast'],['now','sNow']])$(i).textContent=raw[k]?(raw[k].saved?'✓ ':'⚠ 保存できていません：')+raw[k].name+'（'+day(raw[k].log.when)+(O[k]?'、'+O[k].laps.length+'周、ベスト '+O[k].best.T.toFixed(2):'')+'）':'まだ選んでいません';
+  courses.show($('crsBox'),crs,base&&base.auto,rebuild);$('toPast').hidden=!raw.now}
 const say=t=>{$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})};
 for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   const r=await inspect(f).catch(()=>({}));if(r.kind!=='log'){say('「'+f.name+'」は走行ログ（.bon4）として読み取れません'+(r.kind?'。'+KIND[r.kind].n+'のファイルのようです。':'。'));return}
-  raw[k]={name:f.name,log:r.data};dbSet(k==='now'?'dayNow':'dayPast',{name:f.name,b:r.buf});rebuild()};
-$('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const c={...(raw.crs||{})},ng=[];let ok=false;
-  for(const f of fs){const r=await inspect(f).catch(()=>({}));const lg=(raw.past||raw.now||{}).log;
-    if((r.kind!=='pth'&&r.kind!=='cln')||r.x!==KIND[r.kind].x){ng.push('「'+f.name+'」はコース図（.pth）や計測線（.cln）ではありません。');continue}
-    if(lg){const m=awayFrom(lg,r.kind==='pth'?r.data.flat():clnPts(r.data));if(m>FAR){ng.push('「'+f.name+'」はログの場所から'+farTxt(m)+'離れています。別のコースのファイルなので使いません。');continue}}
-    c[r.kind]=r.data;c[r.kind+'Name']=f.name;ok=true}
-  if(ok){raw.crs=c;dbSet('crs',{c});rebuild()}if(ng.length)say(ng.join(' '))};
-$('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;if(d)dbSet('dayPast',d);dbSet('dayNow',null);rebuild()};
-document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('dlg').showModal());
+  const q=raw[k]={name:f.name,log:r.data,saved:true};rebuild();
+  if(!await dbSet(k==='now'?'dayNow':'dayPast',{name:f.name,b:r.buf})){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED)}};
+$('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';
+  const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
+$('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;rebuild();
+  if(raw.past.saved&&d&&await dbSet('dayPast',d))dbSet('dayNow',null);else{raw.past.saved=false;status();say('入れ替えを'+NOT_SAVED)}};
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('crsNote').textContent='';$('dlg').showModal()});
 $('done').onclick=()=>$('dlg').close();
 let rt=0;addEventListener('resize',()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{if(A)paint()})});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw());
 
 (async()=>{
-  const [p,n,c,l]=await Promise.all(['dayPast','dayNow','crs','log'].map(dbGet));
-  const get=d=>{try{return d?{name:d.name,log:parseLog(d.b)}:null}catch(e){return null}};
+  await courses.load();const [p,n,l]=await Promise.all(['dayPast','dayNow','log'].map(dbGet));
+  const get=d=>{try{return d?{name:d.name,log:parseLog(d.b),saved:true}:null}catch(e){return null}};
   raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
-  if(c&&c.c)raw.crs=c.c;rebuild()})();
+  rebuild()})();
 saveOffline('day.html');
 }
 </script>

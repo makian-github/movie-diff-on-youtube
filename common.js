@@ -6,6 +6,7 @@ const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 // 切り替えボタンのうち、data-<key> が val のものだけを押した状態にする
 const press=(q,key,val)=>document.querySelectorAll(q).forEach(b=>b.setAttribute('aria-pressed',b.dataset[key]===val));
+const NOT_SAVED='この端末に保存できませんでした。今は使えますが、閉じると消えます。端末の空き容量を確認してください。';
 // 共有リンク用の文字列変換
 const b64e=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=c=>new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),q=>q.charCodeAt(0)));
@@ -32,10 +33,18 @@ function ytPlayer(box,v,tag,giveUp){
   box.querySelectorAll('iframe').forEach(e=>e.remove());
   const f=el('iframe');f.src='https://www.youtube.com/embed/'+v.id+'?enablejsapi=1&playsinline=1&rel=0&start='+v.t+(/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'');
   f.title='YouTubeの動画';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;box.append(f);
-  const p={f,t:v.t,ts:performance.now(),state:-1,rate:1,alive:false,
+  const p={f,t:v.t,ts:performance.now(),state:-1,rate:1,alive:false,reports:0,hold:0,sent:0,pend:null, // reports：再生状態が変わってから届いた時刻の数
     send(o){try{f.contentWindow.postMessage(JSON.stringify(o),'*')}catch(e){}},cmd(func,args=[]){this.send({event:'command',func,args})},
     now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},
-    seek(s){s=Math.max(0,s);this.cmd('seekTo',[s,true]);this.t=s;this.ts=performance.now()}};
+    mark(){this.t=this.now();this.ts=performance.now()}, // 時計を今の時刻で打ち直す
+    setState(s){if(s===this.state)return;this.mark();this.state=s;this.reports=0},
+    setRate(r){this.mark();this.rate=r;this.cmd('setPlaybackRate',[r])},
+    // 頭出し。続けて呼ばれたら指示を間引く。直後に届く古い時刻は使わない
+    seek(s){s=Math.max(0,s);this.t=s;this.ts=performance.now();this.hold=this.ts+500;this.reports=0;clearTimeout(this.pend);
+      const go=()=>{this.sent=performance.now();this.cmd('seekTo',[s,true])},w=180-(performance.now()-this.sent);w>0?this.pend=setTimeout(go,w):go()},
+    // 動画から届いた知らせ（ytMessage の結果）を取り込む
+    take(d){this.alive=true;const n=d.now;if(typeof n.currentTime==='number'&&performance.now()>this.hold){this.t=n.currentTime;this.ts=performance.now();this.reports++}
+      if(d.state!=null)this.setState(d.state);if(typeof n.playbackRate==='number'&&n.playbackRate!==this.rate){this.mark();this.rate=n.playbackRate}}};
   // 返事が来るまで呼びかける
   const hi=()=>p.send({event:'listening',id:tag,channel:'widget'});let tries=0;
   const h=setInterval(()=>{if(p.alive||!f.isConnected){clearInterval(h);return}if(giveUp&&document.visibilityState==='visible'&&++tries>45){clearInterval(h);giveUp();return}hi()},400);

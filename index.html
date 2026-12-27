@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#eee);--mute:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--acc:#e8452c;--b:#2f6fe0}
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
 *{box-sizing:border-box;min-width:0}
 /* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
 html,body,header,main,.pane,.sync,.row,.marks,.lapbar,dialog,button,select,label{touch-action:manipulation}
@@ -21,7 +21,7 @@ header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-w
 h1{font-size:18px;margin:0 auto 0 0}
 button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
 button{cursor:pointer}button:active{transform:translateY(1px)}
-button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
 main{max-width:1900px;margin:0 auto;padding:12px}
 .grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .grid.v{grid-template-columns:minmax(0,1fr);max-width:1100px;margin:0 auto}
@@ -65,7 +65,7 @@ main{max-width:1900px;margin:0 auto;padding:12px}
 .closed .ctl{display:none}
 .lapbar{display:flex;gap:4px;overflow-x:auto;align-items:center}
 .lapbar button{flex:none;min-height:34px;padding:4px 10px;font-size:14px;font-variant-numeric:tabular-nums}
-.lapbar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.lapbar button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
 .only-c{display:none}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(560px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -225,23 +225,20 @@ const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 
 function selectMark(k,i){
   if(!marks[k][i])return;
-  active[k]=i; seek(k,marks[k][i].t); render(k);
+  stopAlign(); active[k]=i; seek(k,marks[k][i].t); render(k);
   if($('link').checked){
     const o=other[k];
-    if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o)}
+    if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o);alignPlaying()}
     else info(o+'にはL'+(i+1)+'がありません');
   }
 }
 
 addEventListener('message',e=>{
   const d=ytMessage(e),k=d&&KS.find(k=>P[k]&&P[k].f.contentWindow===e.source); if(!k)return;
-  const p=P[k],n=d.now; p.alive=true;
-  if(d.event==='onReady')p.cmd('setPlaybackRate',[+rate.value]);
+  const p=P[k]; p.take(d);
+  if(d.event==='onReady')p.setRate(+rate.value);
   if(d.event==='onError')info(k+'：再生できません（埋め込み禁止の動画など／エラー'+d.info+'）');
-  if(typeof n.currentTime==='number'){p.t=n.currentTime;p.ts=performance.now()}
-  if(d.state!=null)p.state=d.state;
-  if(typeof n.playbackRate==='number')p.rate=n.playbackRate;
-  if(typeof n.muted==='boolean')showMute(k,n.muted);
+  if(typeof d.now.muted==='boolean')showMute(k,d.now.muted);
 });
 const showMute=(k,on)=>{P[k].muted=on;$('mute'+k).textContent=on?'消音中':'音'};
 
@@ -251,7 +248,7 @@ const seek=(k,s)=>{if(P[k])P[k].seek(s)};
 function load(k){
   const raw=$('url'+k).value, v=ytId(raw);
   if(!v){info(k+'：URLを読み取れませんでした');return}
-  LS.set('url'+k,raw);
+  stopAlign(); LS.set('url'+k,raw);
   vidOf[k]=v.id; loadMarks(k); render(k);
   P[k]=ytPlayer($('pl'+k),v,k);
 }
@@ -259,7 +256,7 @@ function load(k){
 for(const k of KS){
   $('load'+k).onclick=()=>load(k);
   $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};
-  $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
+  $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;stopAlign();p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
   $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.cmd(p.muted?'unMute':'mute');showMute(k,!p.muted)};
   $('add'+k).onclick=()=>{
     if(!P[k]){info(k+'：先に動画を読み込んでください');return}
@@ -285,23 +282,45 @@ for(const k of KS){
   render(k);
   const s=LS.get('url'+k);if(s){$('url'+k).value=s;load(k)}
 }
-document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
-document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;stopAlign();seek(k,ct(k)+ +b.dataset.d)});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const g=al?al.want:gap();stopAlign();for(const k of KS)seek(k,ct(k)+ +b.dataset.s);alignPlaying(g)});
 
 const both=f=>{for(const k of KS)if(P[k])f(P[k])};
 const rate=$('rate');
+
+// ===== 2本の動き出しのずれを直す =====
+// 再生や頭出しを指示してから実際に動き出すまでの時間は、動画ごとに違う。そこで、2本とも動き出してから差を測り、
+// 進んでいるほうを少しの間だけ遅くしてそろえる（止めて待つと、端末によっては再生が再開しないため）
+const RATES=[.25,.5,.75,1,1.25,1.5,2];let al=null;
+const gap=()=>ct('B')-ct('A');
+// そろえたい差（Bの時刻−Aの時刻）。基準点を両方で選んでいればそれに、なければ今の差にする
+const wantGap=()=>{const a=mk('A'),b=mk('B');return a!=null&&b!=null?b-a:gap()};
+function stopAlign(){if(!al)return;clearInterval(al.h);const s=al.slow;al=null;if(s&&P[s.k])P[s.k].setRate(+rate.value)}
+function align(want){
+  stopAlign();if(!P.A||!P.B)return;
+  const a=al={want,slow:null,n:0,d:[],wait:performance.now()+600,end:performance.now()+20000};
+  a.h=setInterval(()=>{const t=performance.now(),r=+rate.value;
+    if(a.slow){if(t>=a.slow.until){P[a.slow.k].setRate(r);a.slow=null;a.d=[];a.wait=t+500}return}
+    if(t>a.end){stopAlign();return}
+    if(t<a.wait||KS.some(k=>P[k].state!==1||P[k].reports<2)){a.d=[];return} // まだ動き出していない
+    a.d.push(gap()-want);if(a.d.length<6)return;
+    const d=a.d.reduce((x,y)=>x+y)/a.d.length;a.d=[];
+    if(Math.abs(d)<.05||Math.abs(d)>3||++a.n>3){stopAlign();return} // そろった／広告などで大きく違う／何度やってもそろわない
+    const ahead=d>0?'B':'A',low=RATES.filter(x=>x<=r/2).pop(),k=low?ahead:other[ahead],q=low||RATES.find(x=>x>=r*2); // 一番遅い速度のときは、遅れているほうを速くする
+    P[k].setRate(q);a.slow={k,until:t+Math.abs(d)/Math.abs(r-q)*1000}},100);
+}
+const alignPlaying=(want=wantGap())=>{if(P.A&&P.B&&P.A.state===1&&P.B.state===1)align(want)};
 $('bothPlay').onclick=()=>{
-  const a=mk('A'),b=mk('B');
-  if(a!=null&&b!=null&&P.A&&P.B) seek('B',b+(ct('A')-a));
-  both(p=>p.cmd('playVideo'));
+  const want=wantGap();
+  if(P.A&&P.B&&Math.abs(gap()-want)>.02) seek('B',ct('A')+want);
+  both(p=>p.cmd('playVideo'));align(want);
 };
-$('bothPause').onclick=()=>both(p=>p.cmd('pauseVideo'));
+$('bothPause').onclick=()=>{stopAlign();both(p=>p.cmd('pauseVideo'))};
 $('resync').onclick=()=>{
-  const a=mk('A'),b=mk('B');
-  if(a==null||b==null){info('再同期するには、AとBそれぞれで基準点を選んでください');return}
-  seek('B',b+(ct('A')-a));
+  if(mk('A')==null||mk('B')==null){info('再同期するには、AとBそれぞれで基準点を選んでください');return}
+  stopAlign();seek('B',ct('A')+wantGap());alignPlaying();
 };
-rate.onchange=()=>both(p=>{p.cmd('setPlaybackRate',[+rate.value]);p.rate=+rate.value});
+rate.onchange=()=>{const g=al&&al.want;stopAlign();both(p=>p.setRate(+rate.value));if(g!=null)alignPlaying(g)};
 
 // 操作ボタンの折りたたみ（A・B共通、状態を保存）
 function setCtl(open){
