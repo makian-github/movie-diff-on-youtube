@@ -150,7 +150,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
   <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
   <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。</p>
   <p class="small" id="offMsg" hidden></p>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><span class="row"><a href="./">比較プレイヤー</a><a href="day.html">当日用</a></span><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><span class="row"><a href="./">Diff Player</a><a href="day.html">ログ比較</a></span><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
 </dialog>
 <dialog id="shDlg">
   <h2>共有</h2>
@@ -176,7 +176,7 @@ const sgn=(v,d)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
 
 let L=null; // 解析済みログ
 
-// ===== YouTube（比較プレイヤーと同じ postMessage 方式） =====
+// ===== YouTube（Diff Player と同じ postMessage 方式） =====
 let P=null,vidId=null,offset=null; // 動画の時刻 = ログの時刻 + offset
 function vidOf(u){u=u.trim();if(/^[\w-]{11}$/.test(u))return {id:u,t:0};
   try{const x=new URL(u);let id='';if(x.hostname.includes('youtu.be'))id=x.pathname.slice(1,12);else if(x.searchParams.get('v'))id=x.searchParams.get('v');else{const m=x.pathname.match(/\/(shorts|live|embed)\/([\w-]{11})/);if(m)id=m[2]}

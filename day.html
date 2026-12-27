@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>走行会 当日用</title>
+<title>ログ比較</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<meta name="apple-mobile-web-app-title" content="当日用">
+<meta name="apple-mobile-web-app-title" content="ログ比較">
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
 <style>
@@ -21,9 +21,17 @@ button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);c
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:grid;gap:8px}
 .pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pk label{display:grid;font-size:13px;color:var(--mute);gap:2px}
-.pk select{width:100%;font-size:16px;padding:6px 4px;border-width:2px}
-#selA{border-color:var(--b)}#selB{border-color:var(--acc)}
+.pk>div{display:grid;gap:2px}.pk span.lb{font-size:13px;color:var(--mute)}
+.pk button{width:100%;padding:6px 8px;border-width:2px;text-align:left;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+#pkA{border-color:var(--b)}#pkB{border-color:var(--acc)}
+#pl{padding:0;max-height:80dvh;overflow:hidden;width:min(400px,92vw)}#pl[open]{display:flex;flex-direction:column}
+#plH{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line);font-weight:700}
+#plL{overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+#plL h3{font-size:14px;color:var(--mute);padding:12px 16px 4px}
+#plL button{display:grid;grid-template-columns:1.4em 4em 5.6em 1fr;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 16px;font-size:18px;font-variant-numeric:tabular-nums;align-items:center}
+#plL button span:nth-child(2),#plL button span:nth-child(3){text-align:right}#plL button span:nth-child(4){padding-left:16px;color:var(--mute);font-size:16px}
+#plL button[aria-pressed=true]{background:light-dark(#e6ecf8,#2b3447);font-weight:700}
+nav{display:flex;gap:8px;padding-top:8px}nav a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
 #map{position:relative;height:clamp(200px,36dvh,340px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
@@ -58,9 +66,11 @@ a{color:var(--b)}
 <body>
 <div id="edge" aria-hidden="true"></div>
 <main>
+<nav aria-label="ほかのページ"><a href="./">‹ Diff Player</a><a href="log.html">動画＋走行ログ</a></nav>
 <div id="mode" role="group" aria-label="比べ方" hidden><button data-m="x">Best</button><button data-m="now">Today</button></div>
 <div class="top" id="top" hidden>
-  <div class="pk"><label>基準（青）<select id="selA"></select></label><label>比べる周（赤）<select id="selB"></select></label></div>
+  <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
+  <select id="selA" hidden></select><select id="selB" hidden></select>
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><button id="all" hidden>全体</button></div>
 </div>
 <div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
@@ -81,6 +91,7 @@ a{color:var(--b)}
   <p class="small" id="offMsg" hidden></p>
   <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">動画＋走行ログ</a><button class="pri" id="done">閉じる</button></div>
 </dialog>
+<dialog id="pl" aria-labelledby="plT"><div id="plH"><span id="plT"></span><button id="plX">閉じる</button></div><div id="plL"></div></dialog>
 <dialog id="nm">
   <h2 id="nmT">コーナーの名前</h2>
   <input type="text" id="nmI" maxlength="20" autocomplete="off" aria-labelledby="nmT">
@@ -190,13 +201,25 @@ function fill(){
   const both=O.past&&O.now,ks=!both?[O.now?'now':'past']:mode==='x'?['now','past']:[mode];
   $('mode').hidden=!both;document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   for(const id of ['selA','selB']){const s=$(id);s.replaceChildren();if(id==='selB')s.append(new Option('なし',''));
-    for(const k of ks){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';const rk=[...O[k].laps].sort((a,b)=>a.T-b.T);O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+q.T.toFixed(2)+(RANK[rk.indexOf(q)]||''),k+':'+q.n)));s.append(g)}}
+    for(const k of ks){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';const rk=[...O[k].laps].sort((a,b)=>a.T-b.T);O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+tm(q.T)+(RANK[rk.indexOf(q)]||''),k+':'+q.n)));s.append(g)}}
   const top=k=>[...O[k].laps].sort((a,b)=>a.T-b.T);
   if(ks.length>1){$('selA').value='past:'+O.past.best.n;$('selB').value='now:'+O.now.best.n}
   else{const k=ks[0],t=top(k);$('selA').value=k+':'+t[0].n;$('selB').value=t[1]?k+':'+t[1].n:''}
   sel()}
-function sel(){A=find($('selA').value);B=$('selB').value?find($('selB').value):null;if(B&&B.k===A.k&&B.q===A.q)B=null;open=-1;draw()}
-$('selA').onchange=$('selB').onchange=sel;
+// iPhoneの標準の選択リストは書体を変えられず桁がそろわないため、リストは自前で出す（値は隠した select が持つ）
+const tm=t=>t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
+let plFor='A';
+function pickList(w){
+  plFor=w;const s=$('sel'+w),L=$('plL');$('plT').textContent=w==='A'?'基準（青）':'比べる周（赤）';L.replaceChildren();
+  const add=(v,c)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',v===s.value);['',...c].forEach((t,i)=>{const e=document.createElement('span');e.textContent=i?t:v===s.value?'✓':'';b.append(e)});b.onclick=()=>{s.value=v;$('pl').close();sel()};L.append(b)};
+  if(w==='B')add('',['なし','','']);
+  for(const g of s.querySelectorAll('optgroup')){const h=document.createElement('h3');h.textContent=g.label;L.append(h);const k=g.children[0].value.split(':')[0],rk=[...O[k].laps].sort((a,b)=>a.T-b.T);
+    O[k].laps.forEach(q=>add(k+':'+q.n,[q.n+'周',tm(q.T),(RANK[rk.indexOf(q)]||'').trim()]))}
+  $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c){L.scrollTop=c.offsetTop-L.offsetTop-L.clientHeight/2+c.offsetHeight/2;c.focus({preventScroll:true})}}
+$('pkA').onclick=()=>pickList('A');$('pkB').onclick=()=>pickList('B');$('plX').onclick=()=>$('pl').close();
+$('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
+function sel(){for(const w of 'AB'){const o=$('sel'+w).selectedOptions[0];$('pk'+w).textContent=o?o.text:'なし'}
+  A=find($('selA').value);B=$('selB').value?find($('selB').value):null;if(B&&B.k===A.k&&B.q===A.q)B=null;open=-1;draw()}
 document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;fill()});
 
 // ===== 読み込み =====

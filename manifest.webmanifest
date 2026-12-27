@@ -1,6 +1,6 @@
 {
-  "name": "走行動画 比較プレイヤー",
-  "short_name": "走行比較",
+  "name": "Diff Player",
+  "short_name": "Diff Player",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#141414",
