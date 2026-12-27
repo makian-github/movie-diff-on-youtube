@@ -37,6 +37,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 #all{position:absolute;right:8px;top:8px;min-height:40px;padding:4px 12px;font-size:15px}
 #mode{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}#mode [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px}#zoom button{border:0;background:transparent;width:46px;padding:0;font-size:22px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.2em;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
 h1{font-size:17px;margin:12px 0 6px}
 .item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
 .item.on{border:2px solid var(--ink)}
@@ -70,7 +71,7 @@ a{color:var(--b)}
 <div class="top" id="top" hidden>
   <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
   <select id="selA" hidden></select><select id="selB" hidden></select>
-  <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><button id="all" hidden>全体</button></div>
+  <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><button id="all" hidden>全体</button><div id="zoom" role="group" aria-label="表示倍率" hidden><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
 </div>
 <div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
 <div id="body" hidden>
@@ -154,14 +155,21 @@ function compare(){
 function ctx(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return null;c.width=Math.round(w*r);c.height=Math.round(h*r);const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.lineJoin=g.lineCap='round';return {g,w,h}}
 const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
 const col=k=>{probe.style.color='var(--'+k+')';return getComputedStyle(probe).color};
+const ZOOMS=[50,75,100,150,200];let zi=ZOOMS.indexOf(+LS.get('diffZoom'));if(zi<0)zi=2;
+const setZoom=d=>{zi=clamp(zi+d,0,ZOOMS.length-1);LS.set('diffZoom',ZOOMS[zi]);drawMap()};
+$('zOut').onclick=()=>setZoom(-1);$('zIn').onclick=()=>setZoom(1);
 function drawMap(){
+  $('zoom').hidden=open<0;$('zVal').textContent=ZOOMS[zi]+'%';$('zOut').disabled=zi===0;$('zIn').disabled=zi===ZOOMS.length-1;
   const q=ctx($('mc'));if(!q||!A)return;const {g,w,h}=q,E=base.edges.length?base.edges.flat():base.best.p.map(p=>[p.x,p.y]);
   const xs=E.map(p=>p[0]),ys=E.map(p=>p[1]),bb=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],rot=(bb[3]-bb[2]>bb[1]-bb[0])===(w>h);
   const R=(x,y)=>rot?[y,x]:[x,-y];let P=E.map(p=>R(p[0],p[1]));
   const sel=rows.find(r=>r.i===open);
   if(sel){const f=Math.max(sel.c.a,sel.a.low.m-60),t=Math.min(sel.c.b,sel.a.low.m+60);P=sel.a.r.filter(p=>p.m>=f&&p.m<=t).map(p=>R(p.x,p.y))}
   const X0=Math.min(...P.map(p=>p[0])),X1=Math.max(...P.map(p=>p[0])),Y0=Math.min(...P.map(p=>p[1])),Y1=Math.max(...P.map(p=>p[1])),pad=sel?26:20;
-  const k=Math.min((w-2*pad)/(X1-X0||1),(h-2*pad)/(Y1-Y0||1)),T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-(X0+X1)/2)*k,h/2+(b-(Y0+Y1)/2)*k]};
+  const z=sel?ZOOMS[zi]/100:1,k=Math.min((w-2*pad)/(X1-X0||1),(h-2*pad)/(Y1-Y0||1))*z;let cx=(X0+X1)/2,cy=(Y0+Y1)/2;
+  // 縮小では一番遅い所（2周の真ん中）の画面上の位置を保ち、拡大するほど真ん中に寄せる
+  if(sel){const a=R(sel.a.low.x,sel.a.low.y),b=sel.b?R(sel.b.low.x,sel.b.low.y):a,px=(a[0]+b[0])/2,py=(a[1]+b[1])/2;f=z>1?clamp(2-z,0,1)/z:1/z;cx=px+(cx-px)*f;cy=py+(cy-py)*f}
+  const T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-cx)*k,h/2+(b-cy)*k]};
   const path=(p,c,lw,z)=>{g.beginPath();p.forEach((a,i)=>{const [x,y]=T(a.x??a[0],a.y??a[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(z)g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
   const mute=col('mute'),ink=col('ink'),card=col('card');
   base.edges.forEach(p=>path(p,mute,1.2,p.length>20));path(base.cl,ink,3);
