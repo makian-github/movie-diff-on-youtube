@@ -28,6 +28,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 #all{position:absolute;right:8px;top:8px;min-height:40px;padding:4px 12px;font-size:15px}
+#mode{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}#mode [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 h1{font-size:17px;margin:12px 0 6px}
 .item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
 .item.on{border:2px solid var(--ink)}
@@ -57,6 +58,7 @@ a{color:var(--b)}
 <body>
 <div id="edge" aria-hidden="true"></div>
 <main>
+<div id="mode" role="group" aria-label="比べ方" hidden><button data-m="x">過去と今日</button><button data-m="now">今日の中で</button><button data-m="past">過去の中で</button></div>
 <div class="top" id="top" hidden>
   <div class="pk"><label>基準（青）<select id="selA"></select></label><label>比べる周（赤）<select id="selB"></select></label></div>
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><button id="all" hidden>全体</button></div>
@@ -159,7 +161,7 @@ function drawChart(cv,r){
   g.textAlign='center';const sm=r.c.b-r.c.a>240?100:50;for(let m=Math.ceil((r.c.a+8)/sm)*sm;m<r.c.b-10;m+=sm)g.fillText(m+'m',X(m),h-4);
   const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a.m),Y(a.v)):g.moveTo(X(a.m),Y(a.v)));g.strokeStyle=c;g.lineWidth=2.5;g.stroke()};ln(r.a.r,col('b'));if(r.b)ln(r.b.r,col('acc'))}
 function draw(){
-  const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has)return;
+  const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has){$('mode').hidden=true;return}
   compare();$('all').hidden=open<0;
   $('sum').textContent=B?sg(B.q.T-A.q.T,2):A.q.T.toFixed(2);$('sum').className=B?(B.q.T-A.q.T>0?'bad':'good'):'';$('sum').hidden=open>=0;
   $('lh').textContent=B?'タイム差が大きい順（秒）':'コーナーごとの一番遅い車速';
@@ -182,15 +184,19 @@ $('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=names().filter(n=>!near(n
 
 // ===== 周の選択 =====
 const find=v=>{const [k,n]=v.split(':');const q=O[k]&&O[k].laps[n-1];return q?{k,q}:null};
+let mode='x';
 function fill(){
+  const both=O.past&&O.now,ks=!both?[O.now?'now':'past']:mode==='x'?['now','past']:[mode];
+  $('mode').hidden=!both;document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   for(const id of ['selA','selB']){const s=$(id);s.replaceChildren();if(id==='selB')s.append(new Option('なし',''));
-    for(const k of ['now','past'])if(O[k]){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+q.T.toFixed(2)+(q===O[k].best?' ★':''),k+':'+q.n)));s.append(g)}}
+    for(const k of ks){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+q.T.toFixed(2)+(q===O[k].best?' ★':''),k+':'+q.n)));s.append(g)}}
   const top=k=>[...O[k].laps].sort((a,b)=>a.T-b.T);
-  if(O.past&&O.now){$('selA').value='past:'+O.past.best.n;$('selB').value='now:'+O.now.best.n}
-  else{const k=O.now?'now':'past',t=top(k);$('selA').value=k+':'+t[0].n;$('selB').value=t[1]?k+':'+t[1].n:''}
+  if(ks.length>1){$('selA').value='past:'+O.past.best.n;$('selB').value='now:'+O.now.best.n}
+  else{const k=ks[0],t=top(k);$('selA').value=k+':'+t[0].n;$('selB').value=t[1]?k+':'+t[1].n:''}
   sel()}
 function sel(){A=find($('selA').value);B=$('selB').value?find($('selB').value):null;if(B&&B.k===A.k&&B.q===A.q)B=null;open=-1;draw()}
 $('selA').onchange=$('selB').onchange=sel;
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;fill()});
 
 // ===== 読み込み =====
 function rebuild(){
