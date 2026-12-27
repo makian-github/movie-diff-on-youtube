@@ -28,7 +28,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 #all{position:absolute;right:8px;top:8px;min-height:40px;padding:4px 12px;font-size:15px}
-#mode{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}#mode [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+#mode{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}#mode [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 h1{font-size:17px;margin:12px 0 6px}
 .item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
 .item.on{border:2px solid var(--ink)}
@@ -58,7 +58,7 @@ a{color:var(--b)}
 <body>
 <div id="edge" aria-hidden="true"></div>
 <main>
-<div id="mode" role="group" aria-label="比べ方" hidden><button data-m="x">過去と今日</button><button data-m="now">今日の中で</button><button data-m="past">過去の中で</button></div>
+<div id="mode" role="group" aria-label="比べ方" hidden><button data-m="x">BEST</button><button data-m="now">Today</button></div>
 <div class="top" id="top" hidden>
   <div class="pk"><label>基準（青）<select id="selA"></select></label><label>比べる周（赤）<select id="selB"></select></label></div>
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><button id="all" hidden>全体</button></div>
