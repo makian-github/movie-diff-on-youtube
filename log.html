@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>動画＋走行ログ</title>
+<title>Log Player</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <meta name="theme-color" content="#141414">
@@ -93,6 +93,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 @container(min-width:341px) and (max-width:520px){.gauges{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px}.picks{order:-1}}
 @container(max-width:340px){.picks{grid-column:1/-1}}
 @container(max-width:230px){.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
+nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
 /* iOS 26以降のホーム画面アプリは、画面上端の内容にぼかしをかける。
    上端に固定の不透明な帯（幅90%以上・高さ11px以上）があるとかからないため、帯を置いて内容をその下から始める */
 #edge{display:none}
@@ -136,6 +137,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
     <button id="share" hidden>共有</button><button id="resync" hidden>同期をやり直す</button><button data-open>読み込み</button>
   </div>
   <p class="small" id="msg" role="status"></p>
+  <nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="day.html">Log Diff</a></nav>
 </div>
 </main>
 <dialog id="dlg">
@@ -150,7 +152,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
   <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
   <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。</p>
   <p class="small" id="offMsg" hidden></p>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><span class="row"><a href="./">Diff Player</a><a href="day.html">ログ比較</a></span><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><span></span><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
 </dialog>
 <dialog id="shDlg">
   <h2>共有</h2>
@@ -387,7 +389,7 @@ $('share').onclick=()=>{$('shText').value=shareLink();$('shMsg').textContent='';
   $('shList').replaceChildren(...['log','pth','cln'].filter(have).map(k=>{const li=document.createElement('li'),m=document.createElement('span'),t=document.createElement('span'),s=document.createElement('small');m.textContent='・';t.textContent=fileName(k);s.textContent=KIND[k].n;t.append(s);li.append(m,t);return li}));$('shDlg').showModal()};
 $('shClose').onclick=()=>$('shDlg').close();
 $('shCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('shText').value);$('shMsg').textContent='コピーしました'}catch(e){$('shText').select();$('shMsg').textContent='選択したので、手動でコピーしてください'}};
-if(navigator.share){$('shSend').hidden=false;$('shSend').onclick=()=>navigator.share({title:'動画＋走行ログ',url:$('shText').value}).catch(()=>{})}
+if(navigator.share){$('shSend').hidden=false;$('shSend').onclick=()=>navigator.share({title:'Log Player',url:$('shText').value}).catch(()=>{})}
 
 (async()=>{
   const [a,c]=await Promise.all([dbGet('log'),dbGet('crs')]);

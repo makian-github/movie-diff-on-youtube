@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ログ比較</title>
+<title>Log Diff</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<meta name="apple-mobile-web-app-title" content="ログ比較">
+<meta name="apple-mobile-web-app-title" content="Log Diff">
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
 <style>
@@ -31,7 +31,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #plL button{display:grid;grid-template-columns:1.4em 4em 5.6em 1fr;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 16px;font-size:18px;font-variant-numeric:tabular-nums;align-items:center}
 #plL button span:nth-child(2),#plL button span:nth-child(3){text-align:right}#plL button span:nth-child(4){padding-left:16px;color:var(--mute);font-size:16px}
 #plL button[aria-pressed=true]{background:light-dark(#e6ecf8,#2b3447);font-weight:700}
-nav{display:flex;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}nav a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
 #map{position:relative;height:clamp(200px,36dvh,340px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
@@ -79,7 +79,7 @@ a{color:var(--b)}
   <p class="small" id="note"></p>
   <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
 </div>
-<nav aria-label="ほかのページ"><a href="./">‹ Diff Player</a><a href="log.html">動画＋走行ログ</a></nav>
+<nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a></nav>
 </main>
 <dialog id="dlg">
   <h2>ログの読み込み</h2>
@@ -89,7 +89,7 @@ a{color:var(--b)}
   <section><h3>コース図（.pth と .cln、任意）</h3><p class="st" id="sCrs"></p><input type="file" id="fCrs" multiple aria-label="コース図"></section>
   <p class="small">ファイルはこの端末に保存され、どこにも送信されません。</p>
   <p class="small" id="offMsg" hidden></p>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">動画＋走行ログ</a><button class="pri" id="done">閉じる</button></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">Log Player</a><button class="pri" id="done">閉じる</button></div>
 </dialog>
 <dialog id="pl" aria-labelledby="plT"><div id="plH"><span id="plT"></span><button id="plX">閉じる</button></div><div id="plL"></div></dialog>
 <dialog id="nm">
@@ -260,7 +260,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
 (async()=>{
   const [p,n,c,l]=await Promise.all(['dayPast','dayNow','crs','log'].map(dbGet));
   const get=d=>{try{return d?{name:d.name,log:parseLog(d.b)}:null}catch(e){return null}};
-  raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「動画＋走行ログ」のログを過去として使う
+  raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
   if(c&&c.c)raw.crs=c.c;rebuild()})();
 if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(async()=>{
   await navigator.serviceWorker.ready;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
