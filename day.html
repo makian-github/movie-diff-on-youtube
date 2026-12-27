@@ -109,17 +109,22 @@ const JP={past:'過去',now:'今日'};
 const day=w=>{const d=new Date(w);return d.getMonth()+1+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 const sg=(v,n)=>(v<0?'−':'+')+Math.abs(v).toFixed(n);
 
-// ===== コーナーの自動検出：速い周の平均車速で、一番遅い所を目印に分ける =====
+// ===== コーナーの自動検出：速い周の平均の「曲がり方」で分ける =====
+// 車速の落ち込みで分けると、同じコースでもログによって数が変わるため、形で決める
 function corners(o){
-  const F=o.laps.filter(q=>q.T<o.best.T*1.04),N=Math.floor(o.len/2),V=[],S=[],DROP=3;
-  for(let i=0;i<=N;i++)V.push(F.reduce((a,q)=>a+pick(q.p,'m',i*2).v,0)/F.length);
-  for(let i=0;i<=N;i++){let a=0,n=0;for(let j=Math.max(0,i-3);j<=Math.min(N,i+3);j++){a+=V[j];n++}S.push(a/n)}
-  const mins=[],maxs=[];let d=-1,e=0;
-  for(let i=1;i<=N;i++){if(d<0){if(S[i]<S[e])e=i;else if(S[i]>S[e]+DROP){mins.push(e*2);d=1;e=i}}else if(S[i]>S[e])e=i;else if(S[i]<S[e]-DROP){maxs.push(e*2);d=-1;e=i}}
-  // 計測線の直後が加速の途中なら、先頭の「一番遅い所」はコーナーではない
-  if(mins[0]===0){mins.shift();maxs.shift()}
-  if(!mins.length)return [{a:0,b:o.len,m:o.len/2}];
-  return mins.map((m,i)=>({m,a:i?maxs[i-1]:0,b:i<mins.length-1?maxs[i]:o.len}))}
+  const F=o.laps.filter(q=>q.T<o.best.T*1.04),N=Math.floor(o.len/2),V=[],K=[],W=8;
+  for(let i=0;i<=N;i++){const m=clamp(i*2,W,o.len-W);let v=0,k=0;
+    for(const q of F){v+=pick(q.p,'m',i*2).v;const a=pick(q.p,'m',m-W),b=pick(q.p,'m',m),c=pick(q.p,'m',m+W),h=Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(b.y-a.y,b.x-a.x);k+=Math.atan2(Math.sin(h),Math.cos(h))/W}
+    V.push(v/F.length);K.push(k/F.length)}
+  const S=K.map((_,i)=>{let a=0,n=0;for(let j=Math.max(0,i-3);j<=Math.min(N,i+3);j++){a+=K[j];n++}return a/n});
+  // 半径200mよりきつく曲がり続ける範囲を1つのコーナーとし、向きが同じで30m以内なら1つにまとめる
+  let L=[];for(let i=0;i<=N;i++){const d=Math.abs(S[i])>.005?Math.sign(S[i]):0,l=L[L.length-1];if(!d)continue;if(l&&l.d===d&&i-l.e<=15)l.e=i;else L.push({d,s:i,e:i})}
+  L=L.filter(l=>{let a=0;for(let i=l.s;i<=l.e;i++)a+=Math.abs(S[i])*2;l.top=l.s;for(let i=l.s;i<=l.e;i++)if(Math.abs(S[i])>Math.abs(S[l.top]))l.top=i;return a>.26}); // 向きが15度以上変わるものだけ
+  if(!L.length)return [{a:0,b:o.len,m:o.len/2,s:0,e:o.len,dip:false}];
+  // 区間の境目：間に直線があれば一番速い所、続けて曲がるなら切り返しの真ん中
+  const cut=[0];for(let i=1;i<L.length;i++){const p=L[i-1].e,q=L[i].s;let c=Math.round((p+q)/2);if(q-p>15){c=p;for(let j=p;j<=q;j++)if(V[j]>V[c])c=j}cut.push(c*2)}cut.push(o.len);
+  return L.map((l,i)=>{let n=l.s;for(let j=l.s;j<=l.e;j++)if(V[j]<V[n])n=j;const dip=n-l.s>3&&l.e-n>3; // 中で車速が底になるか。ならないなら一番きつく曲がる所で比べる
+    return {a:cut[i],b:cut[i+1],s:l.s*2,e:l.e*2,m:(dip?n:l.top)*2,dip}})}
 const names=()=>{try{return JSON.parse(LS.get('corners')||'[]')}catch(e){return []}};
 const cPos=c=>{const p=pick(base.best.p,'m',c.m);return [base.lo0+p.x/base.kx,base.la0+p.y/base.ky]};
 const near=(n,c)=>{const [lo,la]=cPos(c);return Math.hypot((n.lo-lo)*base.kx,(n.la-la)*base.ky)<40};
@@ -128,7 +133,7 @@ const cName=i=>{const n=names().find(n=>near(n,cs[i]));return (i+1)+'コーナ�
 // ===== 区間の比較 =====
 function part(q,c){ // 1周の、ある区間の中身（2mごと）
   const r=[];for(let m=c.a;m<=c.b;m+=2)r.push({...pick(q.p,'m',m),m});
-  const lim=c.m+Math.min(60,(c.b-c.m)*.6),low=r.filter(p=>p.m>=c.m-60&&p.m<=lim).reduce((a,p)=>p.v<a.v?p:a);
+  const low=c.dip?r.filter(p=>p.m>=c.s&&p.m<=c.e).reduce((a,p)=>p.v<a.v?p:a):{...pick(q.p,'m',c.m),m:c.m};
   // 減速の始まり：一番強く減速している所からさかのぼり、減速が0.25Gを下回る地点
   const V=m=>pick(q.p,'m',clamp(m,0,base.len)).v/3.6,G=m=>(V(m+5)**2-V(m-5)**2)/20/9.81;
   let hard=null,brk=null;for(let m=Math.max(c.a,8);m<low.m;m+=2){const g=G(m);if(!hard||g<hard.g)hard={g,m}}
@@ -139,7 +144,7 @@ function compare(){
     const b=part(B.q,c),d=b.t-a.t,why=[],bad=d>0;
     let w=null;a.r.forEach((p,k)=>{const g=b.r[k].v-p.v;if(!w||(bad?g<w.g:g>w.g))w={g,m:p.m,a:p.v,b:b.r[k].v}});
     if(a.brk!=null&&b.brk!=null&&(bad?a.brk-b.brk:b.brk-a.brk)>=5)why.push('減速が約'+Math.abs(b.brk-a.brk)+'m'+(bad?'早い':'遅い'));
-    const dl=b.low.v-a.low.v;if(bad?dl<=-1.5:dl>=1.5)why.push('一番遅い所が '+a.low.v.toFixed(0)+'→'+b.low.v.toFixed(0)+'km/h');
+    const dl=b.low.v-a.low.v;if(bad?dl<=-1.5:dl>=1.5)why.push((c.dip?'一番遅い所が ':'曲がりの中ほどが ')+a.low.v.toFixed(0)+'→'+b.low.v.toFixed(0)+'km/h');
     if(why.length<2&&Math.abs(w.g)>=3&&Math.abs(w.m-a.low.m)>25)why.push((w.m>a.low.m?(w.m>base.len-60?'計測線の手前で ':w.m-a.low.m>120?'その先の'+w.m+'mで ':'立ち上がりで '):'進入で ')+w.a.toFixed(0)+'→'+w.b.toFixed(0)+'km/h');
     if(!why.length)why.push(Math.abs(d)<.03?'ほぼ同じ':bad?'全体に少しずつ遅い':'全体に少しずつ速い');
     return Object.assign(o,{b,d,why:why.join('、'),w})});
@@ -175,7 +180,7 @@ function draw(){
   const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has){$('mode').hidden=true;return}
   compare();$('all').hidden=open<0;
   $('sum').textContent=B?sg(B.q.T-A.q.T,2):A.q.T.toFixed(2);$('sum').className=B?(B.q.T-A.q.T>0?'bad':'good'):'';$('sum').hidden=open>=0;
-  $('lh').textContent=B?'タイム差が大きい順（秒）':'コーナーごとの一番遅い車速';
+  $('lh').textContent=B?'タイム差が大きい順（秒）':'コーナーごとの車速';
   const mx=B?Math.max(.05,...rows.map(r=>Math.abs(r.d))):1;
   $('list').replaceChildren(...rows.map(r=>{
     const it=document.createElement('div'),h=document.createElement('button'),n=document.createElement('b'),d=document.createElement('span');it.className='item'+(r.i===open?' on':'');h.type='button';h.className='hd';h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);n.textContent=cName(r.i);h.append(n,d);
