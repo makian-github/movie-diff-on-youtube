@@ -2,8 +2,9 @@
 // 電波があるときは必ずサイトの最新版を取りにいき、取れないときだけ保存した版を出す。
 // ファイルを増やしたら FILES に足す。
 const CACHE='runlog-pages';
-const FILES=['./','index.html','log.html','day.html','runlog.js','manifest.webmanifest','apple-touch-icon.png','favicon.png','icon-512.png'];
+const FILES=['./','index.html','log.html','day.html','common.js','runlog.js','manifest.webmanifest','apple-touch-icon.png','favicon.png','icon-512.png'];
 const WAIT=4000; // 電波が弱いとき、最新版を待つ時間（ミリ秒）
+let savedUntil=0; // 保存した版のページを出した直後は、部品も保存した版でそろえる（待ち時間が重ならず、版も混ざらない）
 
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(CACHE);
@@ -23,5 +24,9 @@ self.addEventListener('fetch',e=>{
   e.respondWith((async()=>{
     const saved=await(await caches.open(CACHE)).match(key);
     if(!saved)return net;
+    const page=e.request.mode==='navigate';
+    if(!page&&Date.now()<savedUntil)return saved;
     const late=new Promise(r=>setTimeout(()=>r(null),WAIT));
-    try{const r=await Promise.race([net,late]);return r&&r.ok?r:saved}catch(x){return saved}})())});
+    const r=await Promise.race([net,late]).catch(()=>null);if(r&&r.ok)return r;
+    if(page)savedUntil=Date.now()+10000;
+    return saved})())});

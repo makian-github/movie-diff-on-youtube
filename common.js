@@ -1,0 +1,54 @@
+// 3つのページ（index.html・log.html・day.html）で共通に使う小さな部品。
+'use strict';
+const $=i=>document.getElementById(i);
+// 端末内の小さな記録。使えない環境（プライベートブラウズなど）でも止まらないようにする
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+// 切り替えボタンのうち、data-<key> が val のものだけを押した状態にする
+const press=(q,key,val)=>document.querySelectorAll(q).forEach(b=>b.setAttribute('aria-pressed',b.dataset[key]===val));
+// 共有リンク用の文字列変換
+const b64e=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=c=>new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),q=>q.charCodeAt(0)));
+
+// ===== 描画 =====
+function canvas2d(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight,W=Math.round(w*r),H=Math.round(h*r);if(!w||!h)return null;
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return {g,w,h}}
+// CSSの色（--ink など）を、描画に使える値で取り出す
+const probe=el('i');probe.hidden=true;document.body.append(probe);
+const col=k=>{probe.style.color='var(--'+k+')';return getComputedStyle(probe).color};
+// 折れ線。T は点を画面の [x,y] に直す関数
+function poly(g,pts,T,color,width,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=T(p);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath();g.strokeStyle=color;g.lineWidth=width;g.stroke()}
+// グラフの横の目盛り線と数字（v0から、v1未満まで）
+function gridY(g,left,right,Y,v0,v1,step,line,mute){g.font='12px system-ui,sans-serif';g.fillStyle=mute;g.strokeStyle=line;g.lineWidth=1;g.textAlign='right';
+  for(let v=v0;v<v1;v+=step){g.beginPath();g.moveTo(left,Y(v));g.lineTo(right,Y(v));g.stroke();g.fillText(v,left-5,Y(v)+4)}}
+
+// ===== YouTube（埋め込みを postMessage で直接操作する。外部スクリプトは使わない） =====
+// URLか動画IDから {id, t:開始秒} を取り出す
+function ytId(u){u=u.trim();if(/^[\w-]{11}$/.test(u))return {id:u,t:0};
+  try{const x=new URL(u);let id='';if(x.hostname.includes('youtu.be'))id=x.pathname.slice(1,12);else if(x.searchParams.get('v'))id=x.searchParams.get('v');else{const m=x.pathname.match(/\/(shorts|live|embed)\/([\w-]{11})/);if(m)id=m[2]}
+    const m=(x.searchParams.get('t')||x.searchParams.get('start')||'0').match(/^(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?$/);return /^[\w-]{11}$/.test(id)?{id,t:m?(+(m[1]||0))*3600+(+(m[2]||0))*60+(+(m[3]||0)):0}:null}catch(e){return null}}
+// box の中に動画を出す。giveUp：約18秒つながらないときに呼ぶ（省略可）
+function ytPlayer(box,v,tag,giveUp){
+  box.querySelectorAll('iframe').forEach(e=>e.remove());
+  const f=el('iframe');f.src='https://www.youtube.com/embed/'+v.id+'?enablejsapi=1&playsinline=1&rel=0&start='+v.t+(/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'');
+  f.title='YouTubeの動画';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;box.append(f);
+  const p={f,t:v.t,ts:performance.now(),state:-1,rate:1,alive:false,
+    send(o){try{f.contentWindow.postMessage(JSON.stringify(o),'*')}catch(e){}},cmd(func,args=[]){this.send({event:'command',func,args})},
+    now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},
+    seek(s){s=Math.max(0,s);this.cmd('seekTo',[s,true]);this.t=s;this.ts=performance.now()}};
+  // 返事が来るまで呼びかける
+  const hi=()=>p.send({event:'listening',id:tag,channel:'widget'});let tries=0;
+  const h=setInterval(()=>{if(p.alive||!f.isConnected){clearInterval(h);return}if(giveUp&&document.visibilityState==='visible'&&++tries>45){clearInterval(h);giveUp();return}hi()},400);
+  f.addEventListener('load',hi);return p}
+// 動画から届いた知らせを読む。event：種類、info：中身、state：再生状態、now：いまの状態の一覧
+function ytMessage(e){let host='',d;try{host=new URL(e.origin).hostname;if(!/(^|\.)youtube(-nocookie)?\.com$/.test(host))return null;d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(_){return null}
+  if(!d)return null;const num=v=>typeof v==='number'?v:null,now=d.event==='infoDelivery'&&d.info&&typeof d.info==='object'?d.info:{};
+  return {event:d.event,info:d.info,now,state:num(d.event==='onStateChange'?d.info:now.playerState)}}
+
+// ===== 圏外でも開けるように、ページを端末に保存 =====
+// page を渡すと、保存できたことを #offMsg に出す
+function saveOffline(page){
+  if(!('serviceWorker'in navigator)||!/^https?:/.test(location.protocol))return;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(async()=>{if(!page)return;
+    await navigator.serviceWorker.ready;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    if(await caches.match(new URL(page,location.href).href)){$('offMsg').hidden=false;$('offMsg').textContent='✓ このページは端末に保存済みで、圏外でも開けます。'}}).catch(()=>{})}

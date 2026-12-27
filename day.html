@@ -17,9 +17,9 @@
 *{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 main{max-width:640px;margin:0 auto;padding:0 10px 32px}
-button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
 button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#1a0a07);font-weight:700}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:grid;gap:8px}
 .pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pk>div{display:grid;gap:2px}.pk span.lb{font-size:13px;color:var(--mute)}
@@ -36,15 +36,17 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 #map{position:relative;height:clamp(190px,31dvh,320px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
-#mt{position:absolute;right:8px;top:8px;display:flex;gap:6px}#tv{min-height:42px;padding:4px 10px;font-size:15px}#tv[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-#views{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}#views button{border:0;border-radius:0;min-height:40px;padding:4px 11px;font-size:15px}#views [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#mt{position:absolute;right:8px;top:8px;display:flex;gap:6px}#tv{min-height:42px;padding:4px 10px;font-size:15px}
+#views{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}#views button{border:0;border-radius:0;min-height:40px;padding:4px 11px;font-size:15px}
+/* 切り替えボタンの、押してある側 */
+:is(#tv,#mode button,#views button,.al button)[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 #spd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 6px 2px}#spd canvas{width:100%;height:92px;display:block;touch-action:pan-y;cursor:ew-resize}
 #spd.off canvas{opacity:.55;cursor:default;height:64px}#spd.off .spH{display:none}
 .more canvas{touch-action:pan-y;cursor:ew-resize}
-.spH{display:flex;justify-content:space-between;align-items:center;gap:8px}.al{display:flex;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden}.al button{border:0;border-radius:0;min-height:36px;padding:2px 12px;font-size:14px}.al [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.spH{display:flex;justify-content:space-between;align-items:center;gap:8px}.al{display:flex;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden}.al button{border:0;border-radius:0;min-height:36px;padding:2px 12px;font-size:14px}
 .cur{font-size:14px;display:flex;gap:9px;padding:0 4px;min-height:21px;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}.cur b{font-weight:700}
 @media(max-height:560px){.top{position:static}#map{height:240px}}
-#mode{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}#mode [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+#mode{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}
 #zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px}#zoom button{border:0;background:transparent;width:46px;padding:0;font-size:22px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.2em;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
 h1{font-size:17px;margin:12px 0 6px}
 .item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
@@ -78,7 +80,6 @@ a{color:var(--b)}
 <div id="mode" role="group" aria-label="比べ方" hidden><button data-m="x">Best</button><button data-m="now">Today</button></div>
 <div class="top" id="top" hidden>
   <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
-  <select id="selA" hidden></select><select id="selB" hidden></select>
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="mt"><button id="tv">速度</button><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
   <div id="spd"><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
 </div>
@@ -108,11 +109,10 @@ a{color:var(--b)}
   <p class="small" style="margin:8px 0 14px">この端末に保存され、同じコースなら次からも出ます。空にすると消えます。</p>
   <div class="row" style="justify-content:flex-end"><button id="nmNo">やめる</button><button class="pri" id="nmOk">保存</button></div>
 </dialog>
+<script src="common.js"></script>
 <script src="runlog.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i);
-const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const raw={past:null,now:null,crs:null}; // past, now は {name,log}
 let O={past:null,now:null},base=null,cs=[],open=-1,A=null,B=null,rows=[];
 const JP={past:'過去',now:'今日'};
@@ -161,9 +161,7 @@ function compare(){
   if(B)rows.sort((x,y)=>y.d-x.d)}
 
 // ===== 描画 =====
-function ctx(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return null;c.width=Math.round(w*r);c.height=Math.round(h*r);const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.lineJoin=g.lineCap='round';return {g,w,h}}
-const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
-const col=k=>{probe.style.color='var(--'+k+')';return getComputedStyle(probe).color};
+const ctx=c=>{const q=canvas2d(c);if(q)q.g.lineJoin=q.g.lineCap='round';return q};
 // 表示は 全体 / 車を追う / コーナー（open>=0）の3通り。倍率は別々に持つ
 const ZOOMS={all:[75,100,150,200,300],follow:[50,75,100,150,200],corner:[50,75,100,150,200]};
 const zv={all:100,follow:+LS.get('diffZoomF')||100,corner:+LS.get('diffZoom')||100};
@@ -175,49 +173,53 @@ const syncT=()=>{if(cur!=null)ct=pick(A.q.p,'m',cur).t};
 // コーナーを選んだとき：区間の頭から同時に走り出す（t）か、同じ位置どうし（m）か。tau：区間の頭からの秒数
 let alc=LS.get('diffAlignC')==='m'?'m':'t',tau=0,seek=false; // seek：なぞっている間は、車を真ん中に置く
 const row=()=>rows.find(r=>r.i===open),secT=r=>Math.max(r.a.t,r.b?r.b.t:0),t0=(q,r)=>pick(q.p,'m',r.c.a).t;
-const cars=()=>{if(cur==null)return null;const r=open>=0?row():null;
-  if(r){const f=q=>pick(q.p,'t',Math.min(t0(q,r)+tau,q.T));return alc==='t'?{a:f(A.q),b:B?f(B.q):null}:{a:pick(A.q.p,'m',cur),b:B?pick(B.q.p,'m',cur):null}}
-  const t=byT();return {a:t?pick(A.q.p,'t',Math.min(ct,A.q.T)):pick(A.q.p,'m',cur),b:!B?null:t?pick(B.q.p,'t',Math.min(ct,B.q.T)):pick(B.q.p,'m',cur)}};
-document.querySelectorAll('#al button').forEach(b=>b.onclick=()=>{al=b.dataset.a;LS.set('diffAlign',al);drawMap();drawSpeed()});
+// 2台の今の位置
+const cars=()=>{if(cur==null)return null;const r=row(),t=r?alc==='t':byT(),at=w=>!w?null:t?pick(w.q.p,'t',Math.min(r?t0(w.q,r)+tau:ct,w.q.T)):pick(w.q.p,'m',cur);return {a:at(A),b:at(B)}};
+const paint=()=>{drawMap();drawSpeed();drawCorner()};
+document.querySelectorAll('#al button').forEach(b=>b.onclick=()=>{al=b.dataset.a;LS.set('diffAlign',al);paint()});
 const md=()=>open>=0?'corner':view,zi=()=>{const i=ZOOMS[md()].indexOf(zv[md()]);return i<0?ZOOMS[md()].indexOf(100):i};
 const setZoom=d=>{const m=md(),o=ZOOMS[m][zi()],n=ZOOMS[m][clamp(zi()+d,0,ZOOMS[m].length-1)];zv[m]=n;pan.x*=n/o;pan.y*=n/o;if(m!=='all')LS.set(m==='corner'?'diffZoom':'diffZoomF',n);drawMap()};
 let tags=LS.get('diffSpd')!=='0'; // 車の横に車速を出すか
 $('tv').onclick=()=>{tags=!tags;LS.set('diffSpd',tags?'1':'0');drawMap()};
 $('zOut').onclick=()=>setZoom(-1);$('zIn').onclick=()=>setZoom(1);
 const canPan=()=>md()==='corner'||md()==='all'&&zv.all>100;
-document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{const was=open;view=b.dataset.v;pan={x:0,y:0};if(view==='all')zv.all=100;else if(cur==null){cur=0;syncT()}seek=false;moved=view==='follow';open=-1;was>=0?draw():(drawMap(),drawSpeed())});
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{const was=open;view=b.dataset.v;pan={x:0,y:0};if(view==='all')zv.all=100;else if(cur==null){cur=0;syncT()}seek=false;moved=view==='follow';open=-1;was>=0?draw():paint()});
 { // コース図をドラッグして動かす
   const c=$('mc');let q=null,raf=0;
   c.onpointerdown=e=>{if(!canPan()||!e.isPrimary)return;seek=false;q={x:e.clientX-pan.x,y:e.clientY-pan.y};c.setPointerCapture(e.pointerId)};
   c.onpointermove=e=>{if(!q||!e.isPrimary)return;pan={x:e.clientX-q.x,y:e.clientY-q.y};cancelAnimationFrame(raf);raf=requestAnimationFrame(drawMap)};
   c.onpointerup=c.onpointercancel=()=>{q=null}}
-{ // グラフをなぞって位置を動かす
-  const c=$('sp');let on=false,raf=0;
-  const go=e=>{const r=c.getBoundingClientRect();const f=clamp((e.clientX-r.left-PL)/(r.width-PL-8),0,1);if(byT()){ct=f*tEnd();cur=pick(A.q.p,'t',Math.min(ct,A.q.T)).m}else{cur=f*base.len;syncT()}moved=true;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{drawMap();drawSpeed()})};
-  c.onpointerdown=e=>{if(open>=0)return;on=true;if(e.pointerType==='mouse'){c.setPointerCapture(e.pointerId);go(e)}};
-  c.onpointermove=e=>{if(on&&e.buttons)go(e)};c.onpointerup=e=>{if(on)go(e);on=false};c.onpointercancel=()=>{on=false}}
-const PL=32;
+// グラフをなぞる操作。go には、グラフの左端を0、右端を1とした位置を渡す
+function scrub(c,left,ok,go){let on=false,raf=0;
+  const f=e=>{const r=c.getBoundingClientRect();go(clamp((e.clientX-r.left-left)/(r.width-left-PR),0,1));cancelAnimationFrame(raf);raf=requestAnimationFrame(paint)};
+  c.onpointerdown=e=>{if(!ok())return;on=true;if(e.pointerType==='mouse'){c.setPointerCapture(e.pointerId);f(e)}};
+  c.onpointermove=e=>{if(on&&e.buttons)f(e)};c.onpointerup=e=>{if(on)f(e);on=false};c.onpointercancel=()=>{on=false}}
+const PL=32,CL=30,PR=8; // グラフの余白：1周の左、コーナーの左、右
+scrub($('sp'),PL,()=>open<0,f=>{if(byT()){ct=f*tEnd();cur=pick(A.q.p,'t',Math.min(ct,A.q.T)).m}else{cur=f*base.len;syncT()}moved=true});
+// グラフの上の1行：今の位置（head）、2台の車速、差（gap）
+function readout(e,head,gap){const {a,b}=cars(),add=(t,c)=>{const x=el(c?'b':'span',t);if(c)x.style.color='var(--'+c+')';e.append(x)};
+  add(head);add(a.v.toFixed(0)+(b?'':'km/h'),'b');if(b){add(b.v.toFixed(0)+'km/h','acc');add(gap(a,b))}}
+const ahead=(a,b)=>{const d=Math.round(b.m-a.m);return d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前')};
+const cursor=(g,x,y0,y1)=>poly(g,[[x,y0],[x,y1]],p=>p,col('ink'),2);
 function drawSpeed(){
   $('spd').className=open>=0?'off':'';
-  const q=ctx($('sp'));if(!q||!A)return;const {g,w,h}=q,b=17,tp=13,mx=Math.max(...A.q.p.map(p=>p.v),...(B?B.q.p.map(p=>p.v):[0]))+4,T=byT(),end=T?tEnd():base.len,X=v=>PL+v/end*(w-PL-8),xm=m=>X(T?pick(A.q.p,'m',m).t:m),Y=v=>h-b-v/mx*(h-b-tp),mute=col('mute'),ink=col('ink');
+  const q=ctx($('sp'));if(!q||!A)return;const {g,w,h}=q,b=17,tp=13,mx=Math.max(...A.q.p.map(p=>p.v),...(B?B.q.p.map(p=>p.v):[0]))+4,T=byT(),end=T?tEnd():base.len,X=v=>PL+v/end*(w-PL-PR),xm=m=>X(T?pick(A.q.p,'m',m).t:m),Y=v=>h-b-v/mx*(h-b-tp),mute=col('mute'),ink=col('ink');
   const sel=cs[open];if(sel){g.fillStyle=ink;g.globalAlpha=.12;g.fillRect(xm(sel.a),tp,xm(sel.b)-xm(sel.a),h-b-tp);g.globalAlpha=1}
-  g.font='12px system-ui,sans-serif';g.fillStyle=mute;g.strokeStyle=col('line');g.lineWidth=1;g.textAlign='right';for(let v=0;v<mx;v+=40){g.beginPath();g.moveTo(PL,Y(v));g.lineTo(w-8,Y(v));g.stroke();g.fillText(v,PL-5,Y(v)+4)}
+  gridY(g,PL,w-PR,Y,0,mx,40,col('line'),mute);
   g.textAlign='center';const st=(T?[5,10,20,30,60]:[100,200,500,1000,2000]).find(a=>X(a)-X(0)>=52)||(T?120:5000);for(let m=st;m<end-st*.3;m+=st)g.fillText(m+(T?'秒':'m'),X(m),h-4);
   cs.forEach((c,i)=>{g.fillStyle=i===open?ink:mute;g.font=(i===open?'700 ':'')+'12px system-ui,sans-serif';g.fillText(i+1,xm(c.m),10)});
-  const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(T?a.t:a.m),Y(a.v)):g.moveTo(X(T?a.t:a.m),Y(a.v)));g.strokeStyle=c;g.lineWidth=2;g.stroke()};ln(A.q.p,col('b'));if(B)ln(B.q.p,col('acc'));
-  $('al').hidden=!B;document.querySelectorAll('#al button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===al));
-  const el=$('cur');el.replaceChildren();if(cur==null){el.textContent='グラフをなぞると車速と差が出ます';return}
-  g.strokeStyle=ink;g.lineWidth=2;g.beginPath();const cx=X(T?ct:cur);g.moveTo(cx,tp);g.lineTo(cx,h-b);g.stroke();
-  if(open>=0)return;
-  const add=(t,c)=>{const e=document.createElement(c?'b':'span');e.textContent=t;if(c)e.style.color='var(--'+c+')';el.append(e)},{a,b:z}=cars();add(T?ct.toFixed(1)+'秒':Math.round(cur)+'m');add(a.v.toFixed(0)+(z?'':'km/h'),'b');
-  if(z){add(z.v.toFixed(0)+'km/h','acc');const d=Math.round(z.m-a.m);add(!T?sg(z.t-a.t,2)+'秒':ct>=tEnd()-.01?'ゴール '+sg(B.q.T-A.q.T,2)+'秒':ct>=A.q.T?'青がゴール':ct>=B.q.T?'赤がゴール':d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前'))}}
+  const at=a=>[X(T?a.t:a.m),Y(a.v)];poly(g,A.q.p,at,col('b'),2);if(B)poly(g,B.q.p,at,col('acc'),2);
+  $('al').hidden=!B;press('#al button','a',al);
+  const e=$('cur');e.replaceChildren();if(cur==null){e.textContent='グラフをなぞると車速と差が出ます';return}
+  cursor(g,X(T?ct:cur),tp,h-b);if(open>=0)return;
+  readout(e,T?ct.toFixed(1)+'秒':Math.round(cur)+'m',(a,b)=>!T?sg(b.t-a.t,2)+'秒':ct>=tEnd()-.01?'ゴール '+sg(B.q.T-A.q.T,2)+'秒':ct>=A.q.T?'青がゴール':ct>=B.q.T?'赤がゴール':ahead(a,b))}
 function drawMap(){
   $('tv').setAttribute('aria-pressed',tags);const Z=ZOOMS[md()];$('zVal').textContent=Z[zi()]+'%';$('zOut').disabled=zi()===0;$('zIn').disabled=zi()===Z.length-1;$('mc').style.touchAction=canPan()?'none':'';
-  document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',open<0&&b.dataset.v===view));
+  press('#views button','v',open<0?view:'');
   const q=ctx($('mc'));if(!q||!A)return;const {g,w,h}=q,E=base.edges.length?base.edges.flat():base.best.p.map(p=>[p.x,p.y]);
   const xs=E.map(p=>p[0]),ys=E.map(p=>p[1]),bb=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],rot=(bb[3]-bb[2]>bb[1]-bb[0])===(w>h);
   const R=(x,y)=>rot?[y,x]:[x,-y];let P=E.map(p=>R(p[0],p[1]));
-  const sel=rows.find(r=>r.i===open);
+  const sel=row();
   if(sel){const f=Math.max(sel.c.a,sel.a.low.m-60),t=Math.min(sel.c.b,sel.a.low.m+60);P=sel.a.r.filter(p=>p.m>=f&&p.m<=t).map(p=>R(p.x,p.y))}
   const X0=Math.min(...P.map(p=>p[0])),X1=Math.max(...P.map(p=>p[0])),Y0=Math.min(...P.map(p=>p[1])),Y1=Math.max(...P.map(p=>p[1])),pad=sel?26:20;
   const fol=!sel&&view==='follow'&&cur!=null,z=ZOOMS[md()][zi()]/100;let k=fol?Math.min(w,h)/90*z:Math.min((w-2*pad)/(X1-X0||1),(h-(sel?2*pad:66))/(Y1-Y0||1))*z;const oy=sel||fol?0:16; // 全体表示では上のボタンの分だけ下げる
@@ -232,7 +234,7 @@ function drawMap(){
     const mxd=Math.min(w,h)*.42/k;if((pan.x||pan.y)&&n.d>mxd){nx=n.a+(nx-n.a)*mxd/n.d;ny=n.b+(ny-n.b)*mxd/n.d}pan={x:(cx-nx)*k,y:(cy-ny)*k};cx=nx;cy=ny;
     if(sel&&seek&&mc){[cx,cy]=mc;pan={x:pan.x+(nx-cx)*k,y:pan.y+(ny-cy)*k}}}
   const T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-cx)*k,h/2+oy+(b-cy)*k]};
-  const path=(p,c,lw,z)=>{g.beginPath();p.forEach((a,i)=>{const [x,y]=T(a.x??a[0],a.y??a[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(z)g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
+  const path=(p,c,lw,close)=>poly(g,p,a=>T(a.x??a[0],a.y??a[1]),c,lw,close);
   const mute=col('mute'),ink=col('ink'),card=col('card');
   base.edges.forEach(p=>path(p,mute,1.2,p.length>20));path(base.cl,ink,3);
   const lw=sel||fol?3:2;path(A.q.p,col('b'),lw);if(B)path(B.q.p,col('acc'),lw);
@@ -247,23 +249,19 @@ function drawMap(){
     for(const [p,c,d] of [[cA,'b',-sd],[cB,'acc',sd]])if(p){const [x,y]=T(p.x,p.y),X=x+nx*d*(26+6*Math.abs(nx)),Y=y+ny*d*26;g.lineWidth=5;g.strokeStyle=card;g.strokeText(p.v.toFixed(0),X,Y);g.fillStyle=col(c);g.fillText(p.v.toFixed(0),X,Y)}}}
 function drawCorner(){
   const cv=document.querySelector('.more canvas'),r=row();if(!cv||!r)return;const q=ctx(cv);if(!q)return;
-  const {g,w,h}=q,T=alc==='t'&&!!r.b,l=30,b=18,all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p.v),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
-  const X=v=>l+(v-x0)/(x1-x0)*(w-l-8),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),mute=col('mute');g.font='12px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle=col('line');g.fillStyle=mute;g.textAlign='right';
-  const st=hi-lo>60?40:20;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){g.beginPath();g.moveTo(l,Y(v));g.lineTo(w-8,Y(v));g.stroke();g.fillText(v,l-5,Y(v)+4)}
+  const {g,w,h}=q,T=alc==='t'&&!!r.b,b=18,all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p.v),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
+  const X=v=>CL+(v-x0)/(x1-x0)*(w-CL-PR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),st=hi-lo>60?40:20;
+  gridY(g,CL,w-PR,Y,Math.ceil(lo/st)*st,hi+1,st,col('line'),col('mute'));
   g.textAlign='center';const sm=T?[1,2,5,10,20].find(a=>X(a)-X(0)>=44)||60:r.c.b-r.c.a>240?100:50;for(let m=Math.ceil((x0+(T?.01:8))/sm)*sm;m<x1-(T?sm*.2:10);m+=sm)g.fillText(m+(T?'秒':'m'),X(m),h-4);
-  const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>{const x=X(T?a.t-p[0].t:a.m);i?g.lineTo(x,Y(a.v)):g.moveTo(x,Y(a.v))});g.strokeStyle=c;g.lineWidth=2.5;g.stroke()};ln(r.a.r,col('b'));if(r.b)ln(r.b.r,col('acc'));
-  const el=document.querySelector('.more .cur');el.replaceChildren();document.querySelectorAll('.more .al button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===alc));
-  if(!moved){el.textContent=r.b&&T?'なぞると2台が同時に走り出します':'なぞると車の位置が動きます';return}
-  const x=X(T?tau:cur);g.strokeStyle=col('ink');g.lineWidth=2;g.beginPath();g.moveTo(x,4);g.lineTo(x,h-b);g.stroke();
-  const add=(t,c)=>{const e=document.createElement(c?'b':'span');e.textContent=t;if(c)e.style.color='var(--'+c+')';el.append(e)},{a,b:z}=cars();
-  add(T?tau.toFixed(1)+'秒':Math.round(cur)+'m');add(a.v.toFixed(0)+(z?'':'km/h'),'b');
-  if(z){add(z.v.toFixed(0)+'km/h','acc');const d=Math.round(z.m-a.m);add(!T?sg((z.t-t0(B.q,r))-(a.t-t0(A.q,r)),2)+'秒':tau>=secT(r)-.01?'差 '+sg(r.d,2)+'秒':d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前'))}}
-function cornerSeek(cv,r){let on=false,raf=0;
-  const paint=()=>{drawMap();drawSpeed();drawCorner()};
-  const go=e=>{const q=cv.getBoundingClientRect(),f=clamp((e.clientX-q.left-30)/(q.width-38),0,1);if(alc==='t'&&!!r.b)tau=f*secT(r);else{cur=r.c.a+f*(r.c.b-r.c.a);tau=pick(A.q.p,'m',cur).t-t0(A.q,r)}
-    moved=seek=true;const c=cars().a;cur=c.m;ct=c.t;cancelAnimationFrame(raf);raf=requestAnimationFrame(paint)};
-  cv.onpointerdown=e=>{on=true;if(e.pointerType==='mouse'){cv.setPointerCapture(e.pointerId);go(e)}};cv.onpointermove=e=>{if(on&&e.buttons)go(e)};cv.onpointerup=e=>{if(on)go(e);on=false};cv.onpointercancel=()=>{on=false};
-  document.querySelectorAll('.more .al button').forEach(b=>b.onclick=()=>{alc=b.dataset.a;LS.set('diffAlignC',alc);if(moved){cur=clamp(cur,r.c.a,r.c.b);tau=pick(A.q.p,'m',cur).t-t0(A.q,r)}paint()})}
+  for(const [q,c] of [[r.a,'b'],[r.b,'acc']])if(q)poly(g,q.r,a=>[X(T?a.t-q.r[0].t:a.m),Y(a.v)],col(c),2.5);
+  const e=document.querySelector('.more .cur');e.replaceChildren();press('.more .al button','a',alc);
+  if(!moved){e.textContent=r.b&&T?'なぞると2台が同時に走り出します':'なぞると車の位置が動きます';return}
+  cursor(g,X(T?tau:cur),4,h-b);
+  readout(e,T?tau.toFixed(1)+'秒':Math.round(cur)+'m',(a,b)=>!T?sg((b.t-t0(B.q,r))-(a.t-t0(A.q,r)),2)+'秒':tau>=secT(r)-.01?'差 '+sg(r.d,2)+'秒':ahead(a,b))}
+// 開いたコーナーのグラフと切り替えボタンを使えるようにする
+function cornerSeek(cv,r){const syncTau=()=>{tau=pick(A.q.p,'m',cur).t-t0(A.q,r)};
+  scrub(cv,CL,()=>true,f=>{if(alc==='t'&&r.b)tau=f*secT(r);else{cur=r.c.a+f*(r.c.b-r.c.a);syncTau()}moved=seek=true;const c=cars().a;cur=c.m;ct=c.t});
+  document.querySelectorAll('.more .al button').forEach(b=>b.onclick=()=>{alc=b.dataset.a;LS.set('diffAlignC',alc);if(moved){cur=clamp(cur,r.c.a,r.c.b);syncTau()}paint()})}
 function draw(){
   const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has){$('mode').hidden=true;return}
   compare();
@@ -271,14 +269,15 @@ function draw(){
   $('lh').textContent=B?'タイム差が大きい順（秒）':'コーナーごとの車速';
   const mx=B?Math.max(.05,...rows.map(r=>Math.abs(r.d))):1;
   $('list').replaceChildren(...rows.map(r=>{
-    const it=document.createElement('div'),h=document.createElement('button'),n=document.createElement('b'),d=document.createElement('span');it.className='item'+(r.i===open?' on':'');h.type='button';h.className='hd';h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);n.textContent=cName(r.i);h.append(n,d);
-    if(B){const z=Math.abs(r.d)<.005;d.className='d '+(z?'':r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=document.createElement('span'),i=document.createElement('i'),w=document.createElement('span');bar.className='bar';i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);w.className='why';w.textContent=r.why;h.append(bar,w)}
-    else{d.className='d';d.textContent=r.a.low.v.toFixed(0)+'km/h'}
+    const it=el('div','','item'+(r.i===open?' on':'')),h=el('button','','hd'),d=el('span','','d');h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);h.append(el('b',cName(r.i)),d);
+    if(B){if(Math.abs(r.d)>=.005)d.classList.add(r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=el('span','','bar'),i=el('i');i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);h.append(bar,el('span',r.why,'why'))}
+    else d.textContent=r.a.low.v.toFixed(0)+'km/h';
     h.onclick=()=>{open=open===r.i?-1:r.i;pan={x:0,y:0};if(open>=0){cur=r.a.low.m;syncT();tau=0;moved=seek=false}else moved=view==='follow';draw();const e=document.querySelector('.hd[data-i="'+r.i+'"]');e.focus({preventScroll:true});if(open>=0){const t=$('top').getBoundingClientRect().bottom,y=e.getBoundingClientRect().top;scrollBy({top:y-t-8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
     it.append(h);
-    if(r.i===open){const m=document.createElement('div'),H=document.createElement('div'),u=document.createElement('div'),c=document.createElement('canvas'),p=document.createElement('p'),b=document.createElement('button');m.className='more';H.className='spH';u.className='cur';H.append(u);
-      if(B){const z=document.createElement('div');z.className='al';z.setAttribute('role','group');z.setAttribute('aria-label','2周のそろえ方');for(const [k,t] of [['m','位置'],['t','時間']]){const q=document.createElement('button');q.dataset.a=k;q.textContent=t;z.append(q)}H.append(z)}
-      c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速。青が基準、赤が比べる周。左右になぞると位置が動く');p.className='small';p.textContent='車速（km/h）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間';b.textContent='コーナーに名前を付ける';b.onclick=()=>rename(r.i);m.append(H,c,p,b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawCorner()})}
+    if(r.i===open){const m=el('div','','more'),H=el('div','','spH'),c=el('canvas'),b=el('button','コーナーに名前を付ける');H.append(el('div','','cur'));
+      if(B){const z=el('div','','al');z.setAttribute('role','group');z.setAttribute('aria-label','2周のそろえ方');for(const [k,t] of [['m','位置'],['t','時間']]){const q=el('button',t);q.dataset.a=k;z.append(q)}H.append(z)}
+      c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>rename(r.i);
+      m.append(H,c,el('p','車速（km/h）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間','small'),b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawCorner()})}
     return it}));
   const cross=B&&A.k!==B.k;$('note').textContent=(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMap();drawSpeed()}
@@ -288,32 +287,29 @@ $('nmNo').onclick=()=>$('nm').close();
 $('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=names().filter(n=>!near(n,cs[nmi]));if(v){const [lo,la]=cPos(cs[nmi]);l.push({lo,la,n:v})}LS.set('corners',JSON.stringify(l));$('nm').close();draw()};
 
 // ===== 周の選択 =====
-const find=v=>{const [k,n]=v.split(':');const q=O[k]&&O[k].laps[n-1];return q?{k,q}:null};
-let mode='x';
-const RANK=[' ★',' 2nd',' 3rd',' 4th',' 5th']; // ログごとの速い順
-function fill(){
-  const both=O.past&&O.now,ks=!both?[O.now?'now':'past']:mode==='x'?['now','past']:[mode];
-  $('mode').hidden=!both;document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
-  for(const id of ['selA','selB']){const s=$(id);s.replaceChildren();if(id==='selB')s.append(new Option('なし',''));
-    for(const k of ks){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';const rk=[...O[k].laps].sort((a,b)=>a.T-b.T);O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+tm(q.T)+(RANK[rk.indexOf(q)]||''),k+':'+q.n)));s.append(g)}}
-  const top=k=>[...O[k].laps].sort((a,b)=>a.T-b.T);
-  if(ks.length>1){$('selA').value='past:'+O.past.best.n;$('selB').value='now:'+O.now.best.n}
-  else{const k=ks[0],t=top(k);$('selA').value=k+':'+t[0].n;$('selB').value=t[1]?k+':'+t[1].n:''}
-  sel()}
-// iPhoneの標準の選択リストは書体を変えられず桁がそろわないため、リストは自前で出す（値は隠した select が持つ）
+// 選んだ周は '過去か今日:周の番号' で持つ（'past:16'、'now:5'、なしは ''）
+const ch={A:'',B:''};let mode='x',ks=[]; // ks：選べるログ
+const find=v=>{const [k,n]=v.split(':'),q=O[k]&&O[k].laps[n-1];return q?{k,q}:null};
 const tm=t=>t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
-let plFor='A';
+const byTime=k=>[...O[k].laps].sort((a,b)=>a.T-b.T),rank=(k,q)=>['★','2nd','3rd','4th','5th'][byTime(k).indexOf(q)]||''; // ログごとの速い順
+function fill(){
+  const both=O.past&&O.now;ks=!both?[O.now?'now':'past']:mode==='x'?['now','past']:[mode];
+  $('mode').hidden=!both;press('#mode button','m',mode);
+  if(ks.length>1){ch.A='past:'+O.past.best.n;ch.B='now:'+O.now.best.n}
+  else{const [a,b]=byTime(ks[0]);ch.A=ks[0]+':'+a.n;ch.B=b?ks[0]+':'+b.n:''}
+  sel()}
+// iPhoneの標準の選択リストは書体を変えられず桁がそろわないため、リストは自前で出す
 function pickList(w){
-  plFor=w;const s=$('sel'+w),L=$('plL');$('plT').textContent=w==='A'?'基準（青）':'比べる周（赤）';L.replaceChildren();
-  const add=(v,c)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',v===s.value);['',...c].forEach((t,i)=>{const e=document.createElement('span');e.textContent=i?t:v===s.value?'✓':'';b.append(e)});b.onclick=()=>{s.value=v;$('pl').close();sel()};L.append(b)};
+  const L=$('plL');$('plT').textContent=w==='A'?'基準（青）':'比べる周（赤）';L.replaceChildren();
+  const add=(v,c)=>{const b=el('button'),on=v===ch[w];b.setAttribute('aria-pressed',on);b.append(...[on?'✓':'',...c].map(t=>el('span',t)));b.onclick=()=>{ch[w]=v;$('pl').close();sel()};L.append(b)};
   if(w==='B')add('',['なし','','']);
-  for(const g of s.querySelectorAll('optgroup')){const h=document.createElement('h3');h.textContent=g.label;L.append(h);const k=g.children[0].value.split(':')[0],rk=[...O[k].laps].sort((a,b)=>a.T-b.T);
-    O[k].laps.forEach(q=>add(k+':'+q.n,[q.n+'周',tm(q.T),(RANK[rk.indexOf(q)]||'').trim()]))}
+  for(const k of ks){L.append(el('h3',JP[k]+'（'+day(raw[k].log.when)+'）'));O[k].laps.forEach(q=>add(k+':'+q.n,[q.n+'周',tm(q.T),rank(k,q)]))}
   $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c){L.scrollTop=c.offsetTop-L.offsetTop-L.clientHeight/2+c.offsetHeight/2;c.focus({preventScroll:true})}}
 $('pkA').onclick=()=>pickList('A');$('pkB').onclick=()=>pickList('B');$('plX').onclick=()=>$('pl').close();
 $('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
-function sel(){for(const w of 'AB'){const o=$('sel'+w).selectedOptions[0];$('pk'+w).textContent=o?o.text:'なし'}
-  A=find($('selA').value);B=$('selB').value?find($('selB').value):null;if(B&&B.k===A.k&&B.q===A.q)B=null;open=-1;pan={x:0,y:0};if(cur!=null){cur=Math.min(cur,base.len);syncT()}moved=cur!=null;draw()}
+function sel(){A=find(ch.A);B=find(ch.B);
+  for(const [w,o] of [['A',A],['B',B]])$('pk'+w).textContent=o?(JP[o.k]+' '+o.q.n+'周 '+tm(o.q.T)+' '+rank(o.k,o.q)).trim():'なし';
+  if(B&&B.k===A.k&&B.q===A.q)B=null;open=-1;pan={x:0,y:0};if(cur!=null){cur=Math.min(cur,base.len);syncT()}moved=cur!=null;draw()}
 document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;fill()});
 
 // ===== 読み込み =====
@@ -343,7 +339,7 @@ $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';cons
 $('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;if(d)dbSet('dayPast',d);dbSet('dayNow',null);rebuild()};
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('dlg').showModal());
 $('done').onclick=()=>$('dlg').close();
-let rt=0;addEventListener('resize',()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{if(A){drawMap();drawSpeed();drawCorner()}})});
+let rt=0;addEventListener('resize',()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{if(A)paint()})});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw());
 
 (async()=>{
@@ -351,9 +347,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
   const get=d=>{try{return d?{name:d.name,log:parseLog(d.b)}:null}catch(e){return null}};
   raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
   if(c&&c.c)raw.crs=c.c;rebuild()})();
-if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(async()=>{
-  await navigator.serviceWorker.ready;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  if(await caches.match(new URL('day.html',location.href).href)){$('offMsg').hidden=false;$('offMsg').textContent='✓ このページは端末に保存済みで、圏外でも開けます。'}}).catch(()=>{});
+saveOffline('day.html');
 }
 </script>
 </body>

@@ -163,9 +163,9 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <div class="row" style="justify-content:flex-end"><button id="shareClose">閉じる</button></div>
 </dialog>
 
+<script src="common.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i);
 const KS=['A','B'],other={A:'B',B:'A'};
 const panes={A:$('paneA'),B:$('paneB')};
 const P={A:null,B:null},marks={A:[],B:[]},active={A:-1,B:-1},vidOf={A:null,B:null};
@@ -200,25 +200,12 @@ for(const k of KS){
   </div>`;
 }
 
-function vid(u){
-  u=u.trim(); if(/^[\w-]{11}$/.test(u)) return {id:u,t:0};
-  try{
-    const x=new URL(u); let id='';
-    if(x.hostname.includes('youtu.be')) id=x.pathname.slice(1,12);
-    else if(x.searchParams.get('v')) id=x.searchParams.get('v');
-    else { const m=x.pathname.match(/\/(shorts|live|embed)\/([\w-]{11})/); if(m) id=m[2]; }
-    const tt=x.searchParams.get('t')||x.searchParams.get('start')||'0';
-    const m2=tt.match(/^(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?$/);
-    const t=m2?(+(m2[1]||0))*3600+(+(m2[2]||0))*60+(+(m2[3]||0)):0;
-    return id?{id,t}:null;
-  }catch(e){return null}
-}
 const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')};
 const lapFmt=s=>{const m=Math.floor(s/60);return m>0?m+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1)+'秒'};
 
 // 基準点の保存・表示
-function saveMarks(k){if(!vidOf[k])return;try{localStorage.setItem('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)))}catch(e){}}
-function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(localStorage.getItem('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
+function saveMarks(k){if(vidOf[k])LS.set('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)))}
+function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(LS.get('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
 function render(k){
   const ol=$('list'+k);
   ol.innerHTML=marks[k].map((m,i)=>{
@@ -236,66 +223,44 @@ function renderLaps(){
 }
 const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 
-function selectMark(k,i,follow){
+function selectMark(k,i){
   if(!marks[k][i])return;
   active[k]=i; seek(k,marks[k][i].t); render(k);
-  if(follow&&$('link').checked){
+  if($('link').checked){
     const o=other[k];
     if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o)}
     else info(o+'にはL'+(i+1)+'がありません');
   }
 }
 
-// YouTube埋め込みを postMessage で直接操作（外部スクリプト不使用）
-function makePlayer(k,id,start){
-  const box=$('pl'+k); box.textContent='';
-  const f=document.createElement('iframe');
-  let src='https://www.youtube.com/embed/'+id+'?enablejsapi=1&playsinline=1&rel=0&start='+start;
-  if(/^https?:/.test(location.protocol)) src+='&origin='+encodeURIComponent(location.origin);
-  f.src=src; f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen=true;
-  box.appendChild(f);
-  const p={f,t:start,ts:performance.now(),state:-1,rate:1,muted:false,alive:false,
-    send(o){try{f.contentWindow.postMessage(JSON.stringify(o),'*')}catch(e){}},
-    cmd(func,args=[]){this.send({event:'command',func,args})},
-    now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},
-    seek(s){s=Math.max(0,s);this.cmd('seekTo',[s,true]);this.t=s;this.ts=performance.now()}};
-  const hello=setInterval(()=>{if(p.alive||P[k]!==p){clearInterval(hello);return}p.send({event:'listening',id:k,channel:'widget'})},400);
-  f.addEventListener('load',()=>p.send({event:'listening',id:k,channel:'widget'}));
-  return p;
-}
 addEventListener('message',e=>{
-  let host='';try{host=new URL(e.origin).hostname}catch(_){return}
-  if(!/(^|\.)youtube(-nocookie)?\.com$/.test(host))return;
-  let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(_){return}
-  const k=KS.find(k=>P[k]&&P[k].f.contentWindow===e.source); if(!k||!d)return;
-  const p=P[k]; p.alive=true;
-  if(d.event==='onReady'){p.cmd('setPlaybackRate',[+rate.value])}
-  if(d.event==='onError'){info(k+'：再生できません（埋め込み禁止の動画など／エラー'+d.info+'）')}
-  const i=d.info; if(d.event==='infoDelivery'&&i&&typeof i==='object'){
-    if(typeof i.currentTime==='number'){p.t=i.currentTime;p.ts=performance.now()}
-    if(typeof i.playerState==='number'){p.state=i.playerState}
-    if(typeof i.playbackRate==='number')p.rate=i.playbackRate;
-    if(typeof i.muted==='boolean'){p.muted=i.muted;$('mute'+k).textContent=i.muted?'消音中':'音'}
-  }
-  if(d.event==='onStateChange'&&typeof d.info==='number')p.state=d.info;
+  const d=ytMessage(e),k=d&&KS.find(k=>P[k]&&P[k].f.contentWindow===e.source); if(!k)return;
+  const p=P[k],n=d.now; p.alive=true;
+  if(d.event==='onReady')p.cmd('setPlaybackRate',[+rate.value]);
+  if(d.event==='onError')info(k+'：再生できません（埋め込み禁止の動画など／エラー'+d.info+'）');
+  if(typeof n.currentTime==='number'){p.t=n.currentTime;p.ts=performance.now()}
+  if(d.state!=null)p.state=d.state;
+  if(typeof n.playbackRate==='number')p.rate=n.playbackRate;
+  if(typeof n.muted==='boolean')showMute(k,n.muted);
 });
+const showMute=(k,on)=>{P[k].muted=on;$('mute'+k).textContent=on?'消音中':'音'};
 
 const ct=k=>P[k]?P[k].now():0;
 const seek=(k,s)=>{if(P[k])P[k].seek(s)};
 
 function load(k){
-  const raw=$('url'+k).value, v=vid(raw);
+  const raw=$('url'+k).value, v=ytId(raw);
   if(!v){info(k+'：URLを読み取れませんでした');return}
-  try{localStorage.setItem('url'+k,raw)}catch(e){}
+  LS.set('url'+k,raw);
   vidOf[k]=v.id; loadMarks(k); render(k);
-  P[k]=makePlayer(k,v.id,v.t);
+  P[k]=ytPlayer($('pl'+k),v,k);
 }
 
 for(const k of KS){
   $('load'+k).onclick=()=>load(k);
   $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};
   $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
-  $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.muted?p.cmd('unMute'):p.cmd('mute');p.muted=!p.muted;$('mute'+k).textContent=p.muted?'消音中':'音'};
+  $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.cmd(p.muted?'unMute':'mute');showMute(k,!p.muted)};
   $('add'+k).onclick=()=>{
     if(!P[k]){info(k+'：先に動画を読み込んでください');return}
     const t=+ct(k).toFixed(2);
@@ -309,7 +274,7 @@ for(const k of KS){
       marks[k].splice(i,1);
       if(active[k]===i)active[k]=-1; else if(active[k]>i)active[k]--;
       saveMarks(k); render(k);
-    } else selectMark(k,i,true);
+    } else selectMark(k,i);
   };
   $('clr'+k).onclick=()=>{
     if(!marks[k].length)return;
@@ -318,12 +283,12 @@ for(const k of KS){
     else{b.dataset.arm=1;b.textContent='もう一度押すと消去';setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent='すべて消去'}},3000)}
   };
   render(k);
-  try{const s=localStorage.getItem('url'+k);if(s){$('url'+k).value=s;load(k)}}catch(e){}
+  const s=LS.get('url'+k);if(s){$('url'+k).value=s;load(k)}
 }
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});
 
-const both=f=>{for(const k of KS)if(P[k])f(P[k],k)};
+const both=f=>{for(const k of KS)if(P[k])f(P[k])};
 const rate=$('rate');
 $('bothPlay').onclick=()=>{
   const a=mk('A'),b=mk('B');
@@ -341,39 +306,37 @@ rate.onchange=()=>both(p=>{p.cmd('setPlaybackRate',[+rate.value]);p.rate=+rate.v
 // 操作ボタンの折りたたみ（A・B共通、状態を保存）
 function setCtl(open){
   for(const k of KS){panes[k].classList.toggle('closed',!open);const t=$('tog'+k);t.textContent=(open?'▾':'▸')+' 操作';t.setAttribute('aria-expanded',open)}
-  try{localStorage.setItem('ctlOpen',open?'1':'0')}catch(e){}
+  LS.set('ctlOpen',open?'1':'0');
 }
 for(const k of KS)$('tog'+k).onclick=()=>setCtl(panes[k].classList.contains('closed'));
-try{if(localStorage.getItem('ctlOpen')==='0')setCtl(false)}catch(e){}
+if(LS.get('ctlOpen')==='0')setCtl(false);
 
 $('lapbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
-  if(marks.A[i])selectMark('A',i,true);else if(marks.B[i])selectMark('B',i,true)};
+  if(marks.A[i])selectMark('A',i);else if(marks.B[i])selectMark('B',i)};
 function setCompact(on){
   document.body.classList.toggle('compact',on);
-  try{localStorage.setItem('compact',on?'1':'0')}catch(e){}
+  LS.set('compact',on?'1':'0');
 }
 $('logOpen').onclick=()=>{location.href='log.html'};
 $('dayOpen').onclick=()=>{location.href='day.html'};
 $('compactOn').onclick=()=>setCompact(true);
 $('compactOff').onclick=()=>setCompact(false);
-{let c=null;try{c=localStorage.getItem('compact')}catch(e){}
+{const c=LS.get('compact');
  if(c==='1'||(c===null&&matchMedia('(max-width:700px)').matches))setCompact(true);}
 
 // ===== エクスポート／インポート =====
-const b64e=str=>btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const b64d=c=>{c=c.replace(/-/g,'+').replace(/_/g,'/');while(c.length%4)c+='=';return decodeURIComponent(escape(atob(c)))};
 function exportData(){
   const d={v:1};
   for(const k of KS){const u=$('url'+k).value.trim();if(u)d[k]={u,m:marks[k].map(m=>+m.t.toFixed(2))}}
   return d;
 }
-function shareLink(){return location.href.split('#')[0]+'#s='+b64e(JSON.stringify(exportData()))}
+const shareLink=d=>location.href.split('#')[0]+'#s='+b64e(JSON.stringify(d));
 function parseShare(text){
   text=(text||'').trim(); const i=text.indexOf('#s='); const code=i>=0?text.slice(i+3):text;
   const d=JSON.parse(b64d(code));
   if(!d||typeof d!=='object')throw 0;
   const out={};
-  for(const k of KS){const x=d[k];if(x&&typeof x.u==='string'&&vid(x.u))out[k]={u:x.u,m:Array.isArray(x.m)?x.m.filter(n=>typeof n==='number'&&isFinite(n)&&n>=0).sort((a,b)=>a-b):[]}}
+  for(const k of KS){const x=d[k];if(x&&typeof x.u==='string'&&ytId(x.u))out[k]={u:x.u,m:Array.isArray(x.m)?x.m.filter(n=>typeof n==='number'&&isFinite(n)&&n>=0).sort((a,b)=>a-b):[]}}
   if(!out.A&&!out.B)throw 0;
   return out;
 }
@@ -387,13 +350,13 @@ function applyShare(d){
 }
 const dlg=$('shareDlg');
 function openShare(){
-  $('expText').value=exportData().A||exportData().B?shareLink():'';
+  const d=exportData();$('expText').value=d.A||d.B?shareLink(d):'';
   $('expMsg').textContent=$('expText').value?'':'先に動画を読み込んでください';
   $('impText2').value='';$('impMsg').textContent='';
-  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+  dlg.showModal();
 }
 $('shareOpen').onclick=openShare;$('shareOpen2').onclick=openShare;
-$('shareClose').onclick=()=>dlg.close?dlg.close():dlg.removeAttribute('open');
+$('shareClose').onclick=()=>dlg.close();
 $('expCopy').onclick=async()=>{
   const t=$('expText').value;if(!t)return;
   try{await navigator.clipboard.writeText(t);$('expMsg').textContent='コピーしました'}
@@ -402,7 +365,7 @@ $('expCopy').onclick=async()=>{
 if(navigator.share){$('expShare').style.display='';$('expShare').onclick=()=>{const t=$('expText').value;if(t)navigator.share({title:'Diff Player',url:t}).catch(()=>{})}}
 $('impGo').onclick=()=>{
   let d;try{d=parseShare($('impText2').value)}catch(e){$('impMsg').textContent='読み取れませんでした。リンクを丸ごと貼り付けてください';return}
-  applyShare(d);dlg.close?dlg.close():dlg.removeAttribute('open');
+  applyShare(d);dlg.close();
 };
 // リンクで開かれたとき
 if(location.hash.startsWith('#s=')){
@@ -422,8 +385,7 @@ lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contain
 
 setInterval(()=>{for(const k of KS){const t=ct(k),m=mk(k);$('time'+k).textContent=fmt(t)
   +(m!=null?'（L'+(active[k]+1)+'から '+(t-m>=0?'+':'')+(t-m).toFixed(1)+'秒）':'')}},100);
-// 圏外でも開けるようにする
-if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+saveOffline();
 }
 </script>
 </body>
