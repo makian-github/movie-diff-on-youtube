@@ -24,7 +24,9 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 #vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;color:#ccc}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
-#map select{position:absolute;right:6px;bottom:6px;min-height:36px;padding:3px 8px;font-size:16px}
+#mapctl{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:6px}
+#zoom{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px}#zoom button{border:0;background:transparent;width:40px;min-height:38px;padding:0;font-size:20px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.1em;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+#map select{min-height:36px;padding:3px 8px;font-size:16px}
 #map .ph{color:var(--mute)}
 .panel{container-type:inline-size;padding:8px;display:grid;gap:8px;grid-auto-rows:max-content}
 .gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px 16px;align-items:center}
@@ -71,7 +73,7 @@ main{height:100dvh;min-height:0;grid-template-rows:minmax(120px,1fr) auto auto;g
 /* 縦画面：動画を全幅、下を左右に分けて1画面に収める */
 @media(orientation:portrait),(max-width:599px){
 main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minmax(280px,1fr)}
-#map select{top:6px;bottom:auto}
+#mapctl{top:6px;bottom:auto;flex-direction:column}
 #vid{margin:0 -6px;border:0;border-radius:0;aspect-ratio:auto}
 .panel{overflow-y:auto;align-content:start}
 }
@@ -94,7 +96,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 <main>
 <div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div></div>
 <div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と車の位置"></canvas><div class="ph" id="mph">走行ログを読み込むと、コース図が出ます</div>
-<select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select></div>
+<div id="mapctl"><select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select><div id="zoom" role="group" aria-label="表示倍率" hidden><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div></div>
 <div class="sync" id="sync" hidden>
     <p><b>同期：</b>動画を、選んだ周の計測線を通過する瞬間に合わせて「ここで通過」を押します。</p>
     <div class="row">
@@ -252,7 +254,7 @@ function loadOffset(){offset=null;if(P&&L){const s=LS.get(offKey())??memOff[offK
 const playing=()=>P&&(synced()||!L)?P.state===1:P&&!synced()?P.state===1:run;
 function seekLog(s){if(!L)return;T=clamp(s,0,L.t.at(-1));if(synced())P.seek(T+offset)}
 function ui(){
-  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('view').hidden=!L;
+  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('view').hidden=!L;drawZoom();
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
   if(P&&L&&offset==null)seekLog(L.laps[$('syncLap').value-1||0].s)}
 $('play').onclick=()=>{if(P){if(synced()&&T+offset<0)T=Math.max(T,-offset);P.cmd(P.state===1?'pauseVideo':'playVideo')}else if(L){if(T>=L.t.at(-1))T=0;run=!run}else $('dlg').showModal()};
@@ -266,7 +268,12 @@ $('resync').onclick=()=>{redo=true;const c=lapAt(T);if(c)$('syncLap').value=c.n;
 $('syncNo').onclick=()=>{redo=false;ui()};
 $('laps').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(P&&!synced()){$('syncLap').value=b.dataset.i;ui();return}seekLog(L.laps[b.dataset.i-1].s)};
 $('ghost').onchange=()=>{ghostN=+$('ghost').value};
-$('view').value=LS.get('logView')||'all';$('view').onchange=()=>LS.set('logView',$('view').value);
+// 「車を追う」の表示倍率。100%は短いほうの辺が約90m
+const ZOOMS=[50,75,100,150,200];let zi=ZOOMS.indexOf(+LS.get('logZoom'));if(zi<0)zi=2;
+const drawZoom=()=>{$('zoom').hidden=!L||$('view').value!=='follow';$('zVal').textContent=ZOOMS[zi]+'%';$('zOut').disabled=zi===0;$('zIn').disabled=zi===ZOOMS.length-1};
+const setZoom=d=>{zi=clamp(zi+d,0,ZOOMS.length-1);LS.set('logZoom',ZOOMS[zi]);drawZoom()};
+$('zOut').onclick=()=>setZoom(-1);$('zIn').onclick=()=>setZoom(1);
+$('view').value=LS.get('logView')||'all';$('view').onchange=()=>{LS.set('logView',$('view').value);drawZoom()};
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();$('play').click()}const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s)seekLog(T+s)});
 const lapAt=s=>L.laps.find(q=>s>=q.s-1e-6&&s<q.e)||null;
 
@@ -278,7 +285,7 @@ colors();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',col
 function drawMap(now,lap,gh,gp){
   const q=ctx($('mc'));if(!q)return;const {g,w,h}=q,E=L.edges.length?L.edges.flat():L.best.p.map(p=>[p.x,p.y]);
   let k,cx,cy;
-  if($('view').value==='follow'){k=Math.min(w,h)/90;cx=now.x;cy=now.y}
+  if($('view').value==='follow'){k=Math.min(w,h)/90*ZOOMS[zi]/100;cx=now.x;cy=now.y}
   else{if(!L.bb){const a=E.map(p=>p[0]),b=E.map(p=>p[1]);L.bb=[Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b)]}
     const z=L.bb;L.rot=w/h>1.15&&(z[3]-z[2])>(z[1]-z[0])*1.2; // 横長の枠では、縦長のコースを90度回す
     const W=L.rot?z[3]-z[2]:z[1]-z[0],H=L.rot?z[1]-z[0]:z[3]-z[2];k=Math.min((w-28)/W,(h-28)/H);cx=(z[0]+z[1])/2;cy=(z[2]+z[3])/2}
