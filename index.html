@@ -108,6 +108,7 @@ label.chk input{min-height:auto;width:18px;height:18px}
 <header>
 <h1>走行動画 比較プレイヤー</h1>
 <button id="logOpen">動画＋走行ログ</button>
+<button id="dayOpen">当日用</button>
 <button id="shareOpen">共有</button>
 <button id="compactOn">スマホ用コンパクト表示</button>
 <button id="layout">縦に並べる</button>
@@ -349,6 +350,7 @@ function setCompact(on){
   try{localStorage.setItem('compact',on?'1':'0')}catch(e){}
 }
 $('logOpen').onclick=()=>{location.href='log.html'};
+$('dayOpen').onclick=()=>{location.href='day.html'};
 $('compactOn').onclick=()=>setCompact(true);
 $('compactOff').onclick=()=>setCompact(false);
 {let c=null;try{c=localStorage.getItem('compact')}catch(e){}

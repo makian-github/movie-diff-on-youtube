@@ -2,7 +2,7 @@
 // 電波があるときは必ずサイトの最新版を取りにいき、取れないときだけ保存した版を出す。
 // ファイルを増やしたら FILES に足す。
 const CACHE='runlog-pages';
-const FILES=['./','index.html','log.html','manifest.webmanifest','apple-touch-icon.png','favicon.png','icon-512.png'];
+const FILES=['./','index.html','log.html','day.html','runlog.js','manifest.webmanifest','apple-touch-icon.png','favicon.png','icon-512.png'];
 const WAIT=4000; // 電波が弱いとき、最新版を待つ時間（ミリ秒）
 
 self.addEventListener('install',e=>e.waitUntil((async()=>{

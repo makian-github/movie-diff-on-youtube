@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>走行会 当日用</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-title" content="当日用">
+<meta name="theme-color" content="#141414">
+<script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body,main,.top,.row,dialog,button,select,label,canvas{touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:640px;margin:0 auto;padding:0 10px 32px}
+button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#1a0a07);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:grid;gap:8px}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pk label{display:grid;font-size:13px;color:var(--mute);gap:2px}
+.pk select{width:100%;font-size:16px;padding:6px 8px;border-width:2px}
+#selA{border-color:var(--b)}#selB{border-color:var(--acc)}
+#map{position:relative;height:clamp(200px,36dvh,340px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+#sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+#all{position:absolute;right:8px;top:8px;min-height:40px;padding:4px 12px;font-size:15px}
+h1{font-size:17px;margin:12px 0 6px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.item.on{border:2px solid var(--ink)}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:12px;align-items:baseline}
+.hd b{font-size:18px;overflow-wrap:anywhere}.hd .d{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;height:7px;border-radius:4px;background:var(--line)}.bar i{display:block;height:7px;border-radius:4px}
+.why{grid-column:1/-1;font-size:16px;color:var(--ink)}
+.bad{color:var(--acc)}.good{color:var(--good)}
+.more{padding:0 12px 12px;display:grid;gap:8px}.more canvas{width:100%;height:130px;display:block}
+.small{font-size:14px;color:var(--mute);margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.empty{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 16px;display:grid;gap:14px;justify-items:start;margin-top:12px}
+.empty p{margin:0}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{font-size:19px;margin:0 0 12px}dialog h3{font-size:16px;margin:0}
+dialog section{display:grid;gap:6px;margin-bottom:18px}
+dialog input{width:100%;font-size:16px}
+.st{font-size:15px;overflow-wrap:anywhere;margin:0}
+#err{color:var(--acc);margin:0 0 10px;font-weight:600}#err:empty{display:none}
+a{color:var(--b)}
+#edge{display:none}
+.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
+.app main{padding-top:12px}.app .top{top:12px}
+</style>
+</head>
+<body>
+<div id="edge" aria-hidden="true"></div>
+<main>
+<div class="top" id="top" hidden>
+  <div class="pk"><label>基準（青）<select id="selA"></select></label><label>比べる周（赤）<select id="selB"></select></label></div>
+  <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><button id="all" hidden>全体</button></div>
+</div>
+<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
+<div id="body" hidden>
+  <h1 id="lh">差が大きい順</h1>
+  <div id="list"></div>
+  <p class="small" id="note"></p>
+  <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
+</div>
+</main>
+<dialog id="dlg">
+  <h2>ログの読み込み</h2>
+  <p id="err" role="alert"></p>
+  <section><h3>今日のログ（.bon4）</h3><p class="st" id="sNow"></p><input type="file" id="fNow" aria-label="今日のログ"><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
+  <section><h3>過去のログ（.bon4）</h3><p class="st" id="sPast"></p><input type="file" id="fPast" aria-label="過去のログ"></section>
+  <section><h3>コース図（.pth と .cln、任意）</h3><p class="st" id="sCrs"></p><input type="file" id="fCrs" multiple aria-label="コース図"></section>
+  <p class="small">ファイルはこの端末に保存され、どこにも送信されません。</p>
+  <p class="small" id="offMsg" hidden></p>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">動画＋走行ログ</a><button class="pri" id="done">閉じる</button></div>
+</dialog>
+<dialog id="nm">
+  <h2 id="nmT">コーナーの名前</h2>
+  <input type="text" id="nmI" maxlength="20" autocomplete="off" aria-labelledby="nmT">
+  <p class="small" style="margin:8px 0 14px">この端末に保存され、同じコースなら次からも出ます。空にすると消えます。</p>
+  <div class="row" style="justify-content:flex-end"><button id="nmNo">やめる</button><button class="pri" id="nmOk">保存</button></div>
+</dialog>
+<script src="runlog.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const raw={past:null,now:null,crs:null}; // past, now は {name,log}
+let O={past:null,now:null},base=null,cs=[],open=-1,A=null,B=null,rows=[];
+const JP={past:'過去',now:'今日'};
+const day=w=>{const d=new Date(w);return d.getMonth()+1+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+const sg=(v,n)=>(v<0?'−':'+')+Math.abs(v).toFixed(n);
+
+// ===== コーナーの自動検出：速い周の平均車速で、一番遅い所を目印に分ける =====
+function corners(o){
+  const F=o.laps.filter(q=>q.T<o.best.T*1.04),N=Math.floor(o.len/2),V=[],S=[],DROP=3;
+  for(let i=0;i<=N;i++)V.push(F.reduce((a,q)=>a+pick(q.p,'m',i*2).v,0)/F.length);
+  for(let i=0;i<=N;i++){let a=0,n=0;for(let j=Math.max(0,i-3);j<=Math.min(N,i+3);j++){a+=V[j];n++}S.push(a/n)}
+  const mins=[],maxs=[];let d=-1,e=0;
+  for(let i=1;i<=N;i++){if(d<0){if(S[i]<S[e])e=i;else if(S[i]>S[e]+DROP){mins.push(e*2);d=1;e=i}}else if(S[i]>S[e])e=i;else if(S[i]<S[e]-DROP){maxs.push(e*2);d=-1;e=i}}
+  // 計測線の直後が加速の途中なら、先頭の「一番遅い所」はコーナーではない
+  if(mins[0]===0){mins.shift();maxs.shift()}
+  if(!mins.length)return [{a:0,b:o.len,m:o.len/2}];
+  return mins.map((m,i)=>({m,a:i?maxs[i-1]:0,b:i<mins.length-1?maxs[i]:o.len}))}
+const names=()=>{try{return JSON.parse(LS.get('corners')||'[]')}catch(e){return []}};
+const cPos=c=>{const p=pick(base.best.p,'m',c.m);return [base.lo0+p.x/base.kx,base.la0+p.y/base.ky]};
+const near=(n,c)=>{const [lo,la]=cPos(c);return Math.hypot((n.lo-lo)*base.kx,(n.la-la)*base.ky)<40};
+const cName=i=>{const n=names().find(n=>near(n,cs[i]));return (i+1)+'コーナー'+(n?'（'+n.n+'）':'')};
+
+// ===== 区間の比較 =====
+function part(q,c){ // 1周の、ある区間の中身（2mごと）
+  const r=[];for(let m=c.a;m<=c.b;m+=2)r.push({...pick(q.p,'m',m),m});
+  const lim=c.m+Math.min(60,(c.b-c.m)*.6),low=r.filter(p=>p.m>=c.m-60&&p.m<=lim).reduce((a,p)=>p.v<a.v?p:a);
+  // 減速の始まり：一番強く減速している所からさかのぼり、減速が0.25Gを下回る地点
+  const V=m=>pick(q.p,'m',clamp(m,0,base.len)).v/3.6,G=m=>(V(m+5)**2-V(m-5)**2)/20/9.81;
+  let hard=null,brk=null;for(let m=Math.max(c.a,8);m<low.m;m+=2){const g=G(m);if(!hard||g<hard.g)hard={g,m}}
+  if(hard&&hard.g<-.35){let m=hard.m;while(m>Math.max(c.a-40,8)&&G(m)<-.25)m-=1;if(m>10)brk=m}
+  return {r,low,brk,t:pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t}}
+function compare(){
+  rows=cs.map((c,i)=>{const a=part(A.q,c),o={i,c,a};if(!B)return o;
+    const b=part(B.q,c),d=b.t-a.t,why=[],bad=d>0;
+    let w=null;a.r.forEach((p,k)=>{const g=b.r[k].v-p.v;if(!w||(bad?g<w.g:g>w.g))w={g,m:p.m,a:p.v,b:b.r[k].v}});
+    if(a.brk!=null&&b.brk!=null&&(bad?a.brk-b.brk:b.brk-a.brk)>=5)why.push('減速が約'+Math.abs(b.brk-a.brk)+'m'+(bad?'早い':'遅い'));
+    const dl=b.low.v-a.low.v;if(bad?dl<=-1.5:dl>=1.5)why.push('一番遅い所が '+a.low.v.toFixed(0)+'→'+b.low.v.toFixed(0)+'km/h');
+    if(why.length<2&&Math.abs(w.g)>=3&&Math.abs(w.m-a.low.m)>25)why.push((w.m>a.low.m?(w.m>base.len-60?'計測線の手前で ':w.m-a.low.m>120?'その先の'+w.m+'mで ':'立ち上がりで '):'進入で ')+w.a.toFixed(0)+'→'+w.b.toFixed(0)+'km/h');
+    if(!why.length)why.push(Math.abs(d)<.03?'ほぼ同じ':bad?'全体に少しずつ遅い':'全体に少しずつ速い');
+    return Object.assign(o,{b,d,why:why.join('、'),w})});
+  if(B)rows.sort((x,y)=>y.d-x.d)}
+
+// ===== 描画 =====
+function ctx(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return null;c.width=Math.round(w*r);c.height=Math.round(h*r);const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.lineJoin=g.lineCap='round';return {g,w,h}}
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+const col=k=>{probe.style.color='var(--'+k+')';return getComputedStyle(probe).color};
+function drawMap(){
+  const q=ctx($('mc'));if(!q||!A)return;const {g,w,h}=q,E=base.edges.length?base.edges.flat():base.best.p.map(p=>[p.x,p.y]);
+  const xs=E.map(p=>p[0]),ys=E.map(p=>p[1]),bb=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],rot=(bb[3]-bb[2]>bb[1]-bb[0])===(w>h);
+  const R=(x,y)=>rot?[y,x]:[x,-y];let P=E.map(p=>R(p[0],p[1]));
+  const sel=rows.find(r=>r.i===open);
+  if(sel){const f=Math.max(sel.c.a,sel.a.low.m-60),t=Math.min(sel.c.b,sel.a.low.m+60);P=sel.a.r.filter(p=>p.m>=f&&p.m<=t).map(p=>R(p.x,p.y))}
+  const X0=Math.min(...P.map(p=>p[0])),X1=Math.max(...P.map(p=>p[0])),Y0=Math.min(...P.map(p=>p[1])),Y1=Math.max(...P.map(p=>p[1])),pad=sel?26:20;
+  const k=Math.min((w-2*pad)/(X1-X0||1),(h-2*pad)/(Y1-Y0||1)),T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-(X0+X1)/2)*k,h/2+(b-(Y0+Y1)/2)*k]};
+  const path=(p,c,lw,z)=>{g.beginPath();p.forEach((a,i)=>{const [x,y]=T(a.x??a[0],a.y??a[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(z)g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
+  const mute=col('mute'),ink=col('ink'),card=col('card');
+  base.edges.forEach(p=>path(p,mute,1.2,p.length>20));path(base.cl,ink,3);
+  path(A.q.p,col('b'),sel?3:2);if(B)path(B.q.p,col('acc'),sel?3:2);
+  g.font='700 15px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  if(sel){[[sel.a,'b',-1],B&&[sel.b,'acc',1]].filter(Boolean).forEach(([s,c,d])=>{const [x,y]=T(s.low.x,s.low.y);g.beginPath();g.arc(x,y,7,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=card;g.lineWidth=2;g.stroke();
+    const t=s.low.v.toFixed(0),l=x+d*24;g.lineWidth=5;g.strokeStyle=card;g.strokeText(t,l,y);g.fillStyle=col(c);g.fillText(t,l,y)})}
+  else for(const r of rows){const p=r.a.low,[x,y]=T(p.x,p.y);g.beginPath();g.arc(x,y,12,0,7);g.fillStyle=!B||Math.abs(r.d)<.03?mute:r.d>0?col('acc'):col('good');g.fill();g.fillStyle=card;g.fillText(r.i+1,x,y+.5)}}
+function drawChart(cv,r){
+  const q=ctx(cv);if(!q)return;const {g,w,h}=q,l=30,b=18,all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p.v),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+2)/10)*10;
+  const X=m=>l+(m-r.c.a)/(r.c.b-r.c.a)*(w-l-8),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),mute=col('mute');g.font='12px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle=col('line');g.fillStyle=mute;g.textAlign='right';
+  const st=hi-lo>60?40:20;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){g.beginPath();g.moveTo(l,Y(v));g.lineTo(w-8,Y(v));g.stroke();g.fillText(v,l-5,Y(v)+4)}
+  g.textAlign='center';const sm=r.c.b-r.c.a>240?100:50;for(let m=Math.ceil((r.c.a+8)/sm)*sm;m<r.c.b-10;m+=sm)g.fillText(m+'m',X(m),h-4);
+  const ln=(p,c)=>{g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a.m),Y(a.v)):g.moveTo(X(a.m),Y(a.v)));g.strokeStyle=c;g.lineWidth=2.5;g.stroke()};ln(r.a.r,col('b'));if(r.b)ln(r.b.r,col('acc'))}
+function draw(){
+  const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has)return;
+  compare();$('all').hidden=open<0;
+  $('sum').textContent=B?sg(B.q.T-A.q.T,2):A.q.T.toFixed(2);$('sum').className=B?(B.q.T-A.q.T>0?'bad':'good'):'';$('sum').hidden=open>=0;
+  $('lh').textContent=B?'タイム差が大きい順（秒）':'コーナーごとの一番遅い車速';
+  const mx=B?Math.max(.05,...rows.map(r=>Math.abs(r.d))):1;
+  $('list').replaceChildren(...rows.map(r=>{
+    const it=document.createElement('div'),h=document.createElement('button'),n=document.createElement('b'),d=document.createElement('span');it.className='item'+(r.i===open?' on':'');h.type='button';h.className='hd';h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);n.textContent=cName(r.i);h.append(n,d);
+    if(B){const z=Math.abs(r.d)<.005;d.className='d '+(z?'':r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=document.createElement('span'),i=document.createElement('i'),w=document.createElement('span');bar.className='bar';i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);w.className='why';w.textContent=r.why;h.append(bar,w)}
+    else{d.className='d';d.textContent=r.a.low.v.toFixed(0)+'km/h'}
+    h.onclick=()=>{open=open===r.i?-1:r.i;draw();const e=document.querySelector('.hd[data-i="'+r.i+'"]');e.focus({preventScroll:true});if(open>=0){const t=$('top').getBoundingClientRect().bottom,y=e.getBoundingClientRect().top;scrollBy({top:y-t-8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
+    it.append(h);
+    if(r.i===open){const m=document.createElement('div'),c=document.createElement('canvas'),p=document.createElement('p'),b=document.createElement('button');m.className='more';c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速。青が基準、赤が比べる周');p.className='small';p.textContent='車速（km/h）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間';b.textContent='コーナーに名前を付ける';b.onclick=()=>rename(r.i);m.append(p,c,b);it.append(m);requestAnimationFrame(()=>drawChart(c,r))}
+    return it}));
+  const cross=B&&A.k!==B.k;$('note').textContent=(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+'混雑で詰まった周でも差は出ます。';
+  drawMap()}
+$('all').onclick=()=>{open=-1;draw();scrollTo({top:0})};
+let nmi=-1;
+function rename(i){nmi=i;$('nmT').textContent=(i+1)+'コーナーの名前';const n=names().find(n=>near(n,cs[i]));$('nmI').value=n?n.n:'';$('nm').showModal()}
+$('nmNo').onclick=()=>$('nm').close();
+$('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=names().filter(n=>!near(n,cs[nmi]));if(v){const [lo,la]=cPos(cs[nmi]);l.push({lo,la,n:v})}LS.set('corners',JSON.stringify(l));$('nm').close();draw()};
+
+// ===== 周の選択 =====
+const find=v=>{const [k,n]=v.split(':');const q=O[k]&&O[k].laps[n-1];return q?{k,q}:null};
+function fill(){
+  for(const id of ['selA','selB']){const s=$(id);s.replaceChildren();if(id==='selB')s.append(new Option('なし',''));
+    for(const k of ['now','past'])if(O[k]){const g=document.createElement('optgroup');g.label=JP[k]+'（'+day(raw[k].log.when)+'）';O[k].laps.forEach(q=>g.append(new Option(JP[k]+' '+q.n+'周 '+q.T.toFixed(2)+(q===O[k].best?' ★':''),k+':'+q.n)));s.append(g)}}
+  const top=k=>[...O[k].laps].sort((a,b)=>a.T-b.T);
+  if(O.past&&O.now){$('selA').value='past:'+O.past.best.n;$('selB').value='now:'+O.now.best.n}
+  else{const k=O.now?'now':'past',t=top(k);$('selA').value=k+':'+t[0].n;$('selB').value=t[1]?k+':'+t[1].n:''}
+  sel()}
+function sel(){A=find($('selA').value);B=$('selB').value?find($('selB').value):null;if(B&&B.k===A.k&&B.q===A.q)B=null;open=-1;draw()}
+$('selA').onchange=$('selB').onchange=sel;
+
+// ===== 読み込み =====
+function rebuild(){
+  O={past:null,now:null};A=B=base=null;$('err').textContent='';
+  const first=raw.past||raw.now;if(first){
+    try{base=build(first.log,raw.crs);O[raw.past?'past':'now']=base;cs=corners(base)}catch(e){base=null;$('err').textContent=typeof e==='string'?e:'ログを解析できませんでした'}
+    if(base&&raw.past&&raw.now){
+      if(raw.past.log.key===raw.now.log.key)$('err').textContent='過去と今日に、同じログが入っています。';
+      else if(awayFrom(raw.past.log,raw.now.log.lo.filter((_,i)=>i%50===0).map((x,i)=>[x,raw.now.log.la[i*50]]))>FAR)$('err').textContent='過去と今日で、コースが違うようです。今日のログは使っていません。';
+      else try{O.now=build(raw.now.log,raw.crs,base)}catch(e){$('err').textContent='今日のログ：'+(typeof e==='string'?e:'解析できませんでした')}
+      if(raw.now.log.when<raw.past.log.when)$('err').textContent+=' 「今日」のほうが古いログです。入れ違いかもしれません。'}}
+  for(const [k,i] of [['past','sPast'],['now','sNow']])$(i).textContent=raw[k]?'✓ '+raw[k].name+'（'+day(raw[k].log.when)+(O[k]?'、'+O[k].laps.length+'周、ベスト '+O[k].best.T.toFixed(2):'')+'）':'まだ選んでいません';
+  const c=raw.crs||{};$('sCrs').textContent='コース図：'+(c.pth?'✓ '+(c.pthName||'読み込み済み'):'なし')+'　計測線：'+(c.cln?'✓ '+(c.clnName||'読み込み済み')+(base&&base.auto?'（ログと合わないため未使用）':''):'なし（仮の位置）');
+  $('toPast').hidden=!raw.now;
+  base?fill():draw()}
+const say=t=>{$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})};
+for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=await inspect(f).catch(()=>({}));if(r.kind!=='log'){say('「'+f.name+'」は走行ログ（.bon4）として読み取れません'+(r.kind?'。'+KIND[r.kind].n+'のファイルのようです。':'。'));return}
+  raw[k]={name:f.name,log:r.data};dbSet(k==='now'?'dayNow':'dayPast',{name:f.name,b:r.buf});rebuild()};
+$('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const c={...(raw.crs||{})},ng=[];let ok=false;
+  for(const f of fs){const r=await inspect(f).catch(()=>({}));const lg=(raw.past||raw.now||{}).log;
+    if((r.kind!=='pth'&&r.kind!=='cln')||r.x!==KIND[r.kind].x){ng.push('「'+f.name+'」はコース図（.pth）や計測線（.cln）ではありません。');continue}
+    if(lg){const m=awayFrom(lg,r.kind==='pth'?r.data.flat():clnPts(r.data));if(m>FAR){ng.push('「'+f.name+'」はログの場所から'+farTxt(m)+'離れています。別のコースのファイルなので使いません。');continue}}
+    c[r.kind]=r.data;c[r.kind+'Name']=f.name;ok=true}
+  if(ok){raw.crs=c;dbSet('crs',{c});rebuild()}if(ng.length)say(ng.join(' '))};
+$('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;if(d)dbSet('dayPast',d);dbSet('dayNow',null);rebuild()};
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('dlg').showModal());
+$('done').onclick=()=>$('dlg').close();
+let rt=0;addEventListener('resize',()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{if(A){drawMap();const c=document.querySelector('.more canvas'),r=rows.find(r=>r.i===open);if(c&&r)drawChart(c,r)}})});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw());
+
+(async()=>{
+  const [p,n,c,l]=await Promise.all(['dayPast','dayNow','crs','log'].map(dbGet));
+  const get=d=>{try{return d?{name:d.name,log:parseLog(d.b)}:null}catch(e){return null}};
+  raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「動画＋走行ログ」のログを過去として使う
+  if(c&&c.c)raw.crs=c.c;rebuild()})();
+if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(async()=>{
+  await navigator.serviceWorker.ready;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  if(await caches.match(new URL('day.html',location.href).href)){$('offMsg').hidden=false;$('offMsg').textContent='✓ このページは端末に保存済みで、圏外でも開けます。'}}).catch(()=>{});
+}
+</script>
+</body>
+</html>
