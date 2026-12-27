@@ -31,7 +31,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #plL button{display:grid;grid-template-columns:1.4em 4em 5.6em 1fr;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 16px;font-size:18px;font-variant-numeric:tabular-nums;align-items:center}
 #plL button span:nth-child(2),#plL button span:nth-child(3){text-align:right}#plL button span:nth-child(4){padding-left:16px;color:var(--mute);font-size:16px}
 #plL button[aria-pressed=true]{background:light-dark(#e6ecf8,#2b3447);font-weight:700}
-nav{display:flex;gap:8px;padding-top:8px}nav a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+nav{display:flex;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}nav a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
 #map{position:relative;height:clamp(200px,36dvh,340px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
@@ -66,7 +66,6 @@ a{color:var(--b)}
 <body>
 <div id="edge" aria-hidden="true"></div>
 <main>
-<nav aria-label="ほかのページ"><a href="./">‹ Diff Player</a><a href="log.html">動画＋走行ログ</a></nav>
 <div id="mode" role="group" aria-label="比べ方" hidden><button data-m="x">Best</button><button data-m="now">Today</button></div>
 <div class="top" id="top" hidden>
   <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
@@ -80,6 +79,7 @@ a{color:var(--b)}
   <p class="small" id="note"></p>
   <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
 </div>
+<nav aria-label="ほかのページ"><a href="./">‹ Diff Player</a><a href="log.html">動画＋走行ログ</a></nav>
 </main>
 <dialog id="dlg">
   <h2>ログの読み込み</h2>
