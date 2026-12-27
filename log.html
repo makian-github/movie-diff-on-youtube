@@ -27,7 +27,8 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 #map select{position:absolute;right:6px;bottom:6px;min-height:36px;padding:3px 8px;font-size:16px}
 #map .ph{color:var(--mute)}
 .panel{container-type:inline-size;padding:8px;display:grid;gap:8px;grid-auto-rows:max-content}
-.gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px 16px;align-items:center}
+.gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.picks{order:1;display:grid;gap:6px}.picks label{display:grid;font-size:12px;color:var(--mute)}.picks select{width:100%;padding:4px 6px}
 .spd{font-size:44px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.9ch;text-align:right}
 .spd+small{display:block;text-align:right;color:var(--mute)}
 #gm{width:112px;height:112px;display:block}
@@ -64,7 +65,7 @@ main{height:100dvh;min-height:0;grid-template-rows:minmax(120px,1fr) auto auto;g
 .panel{max-height:62dvh;overflow-y:auto}
 }
 @media(orientation:landscape) and (max-height:520px){
-#chart{display:none}.spd{font-size:32px}#gm{width:58px;height:58px}.panel{gap:4px;padding:5px}
+#chart{display:none}.picks{grid-auto-flow:column}.spd{font-size:32px}#gm{width:58px;height:58px}.panel{gap:4px;padding:5px}
 .scroll button small{display:inline;margin-left:4px}.scroll button,button{min-height:34px}
 }
 /* 縦画面：動画を全幅、下を左右に分けて1画面に収める */
@@ -80,10 +81,12 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 .nums div{font-size:16px}
 .seek{grid-template-columns:auto 1fr}.seek input{grid-column:1/-1;order:-1}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.tools>*{padding:4px 2px;font-size:14px;width:100%}.tools select{font-size:16px;grid-column:span 4;padding:4px 8px}.tools [data-open],.tools #resync,.tools #share{grid-column:span 4}
+.tools>*{padding:4px 2px;font-size:14px;width:100%}.tools [data-open],.tools #resync,.tools #share{grid-column:span 4}
 }
-@container(min-width:300px) and (max-width:520px){.tools #rate{grid-column:span 2}.tools #ghost{grid-column:span 2}.tools [data-open],.tools #resync{grid-column:span 2}}
-@container(min-width:231px) and (max-width:520px){#gm{width:156px;height:156px}.spd{font-size:60px}}
+@container(min-width:300px) and (max-width:520px){.tools [data-open],.tools #resync{grid-column:span 2}}
+@container(min-width:231px) and (max-width:520px){#gm{width:140px;height:140px}.spd{font-size:56px}}
+@container(min-width:341px) and (max-width:520px){.gauges{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px}.picks{order:-1}}
+@container(max-width:340px){.picks{grid-column:1/-1}}
 @container(max-width:230px){.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
 </style>
 </head>
@@ -102,6 +105,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
   </div>
 <div class="box panel">
   <div class="gauges">
+    <div class="picks"><label>比較する周<select id="ghost"></select></label><label>再生速度<select id="rate"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select></label></div>
     <div><div class="spd" id="spd">–</div><small>km/h</small></div>
     <canvas id="gm" role="img" aria-label="前後と左右のG。点は直前2.5秒の軌跡"></canvas>
     <div class="nums">
@@ -116,8 +120,6 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
   <div class="scroll" id="laps"></div>
   <div class="row tools">
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
-    <select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select>
-    <select id="ghost" aria-label="基準の周"></select>
     <button id="share" hidden>共有</button><button id="resync" hidden>同期をやり直す</button><button data-open>読み込み</button>
   </div>
   <p class="small" id="msg" role="status"></p>
@@ -329,7 +331,7 @@ function rebuild(){
   L=build(raw.log,raw.crs);shown=null;run=false;ghostN=L.best.n;
   $('laps').replaceChildren(...L.laps.map(q=>{const b=document.createElement('button'),s=document.createElement('small');b.dataset.i=q.n;b.textContent=q.n+'周';s.textContent=q.T.toFixed(2);b.append(s);if(q===L.best)b.className='fast';return b}));
   $('syncLap').replaceChildren(...L.laps.map(q=>new Option(q.n+'周目の開始',q.n)));
-  $('ghost').replaceChildren(new Option('基準なし',0),...L.laps.map(q=>new Option('基準 '+q.n+'周 '+q.T.toFixed(2),q.n)));$('ghost').value=ghostN;
+  $('ghost').replaceChildren(new Option('なし',0),...L.laps.map(q=>new Option(q.n+'周 '+q.T.toFixed(2),q.n)));$('ghost').value=ghostN;
   T=L.laps[0].s;msg(raw.crs&&raw.crs.cln&&L.auto?'コース図の計測線がこのログと合わないため、仮の計測線を使っています。':L.auto?'計測線はストレート上の仮の位置です。':'');loadOffset()}
 const names=()=>{const c=raw.crs||{};$('nLog').textContent=raw.log?'読み込み済み：'+raw.logName:'';
   $('nPth').textContent='コース図（.pth）：'+(c.pth?c.pthName||'読み込み済み':'未選択');
