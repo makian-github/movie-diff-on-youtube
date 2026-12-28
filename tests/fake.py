@@ -1,5 +1,5 @@
 """テスト用の架空のコースとログを作る。実際の走行ログやコース図は、公開リポジトリに入れないこと。"""
-import math, struct, datetime
+import datetime, io, json, math, struct, zipfile
 
 LA0, LO0 = 10.0, 150.0  # 太平洋の真ん中
 KY = 111320.0
@@ -80,6 +80,36 @@ def bon4(line, grips, start, la0=LA0, lo0=LO0):
     return b''.join(out), [b - a for a, b in zip(cross, cross[1:])]
 
 
+def racechrono(b, clock=0.5, seed=0):
+    """.bon4 と同じ走行を RaceChrono で記録したもの。位置は1秒に1回、車のデータは約0.7秒に1回。スマホの時計は clock 秒遅れている。
+    アクセルは加速中が開、回転数は車速に比例。(rczの中身, CSVの中身) を返す"""
+    R = [struct.unpack('<HHiiHHHHBBBBBB', b[i:i + 26]) for i in range(8, len(b) - 25, 26)]
+    T = [datetime.datetime(*r[7:13], tzinfo=datetime.timezone.utc).timestamp() + r[13] / 100 for r in R]
+    n = len(R); at = lambda t: min(n - 1, max(0, round((t - T[0]) * 20)))
+    gt = [float(t) for t in range(math.ceil(T[0]), int(T[-1]))]
+    ot = [T[0] + 1 + i * .73 for i in range(int((T[-1] - T[0] - 2) / .73))]
+    spd = [R[at(t)][1] / 100 for t in ot]
+    thr = [7 + 85 * (R[at(t + .2)][1] > R[at(t - .2)][1] + 20) for t in ot]
+    ms = lambda a: struct.pack(f'<{len(a)}q', *(round((t - clock) * 1000) for t in a))
+    dbl = lambda a: struct.pack(f'<{len(a)}d', *a)
+    f = {'session.json': b'{}', 'channel_1_100_0_1_1': ms(gt),
+         'channel_1_100_0_3_1': b''.join(struct.pack('<ii', round(R[at(t)][2] / 1e7 * 6e6), round(R[at(t)][3] / 1e7 * 6e6)) for t in gt),
+         'channel_1_100_0_4_0': b''.join(struct.pack('<i', R[at(t)][1] * 10) for t in gt)}
+    for i, v in ((4, spd), (10024, [s * 200 + 900 for s in spd]), (10025, thr)):
+        f[f'channel_5_200_{i}_1_1'] = ms(ot); f[f'channel2_5_200_{i}_{i}_3'] = dbl(v)
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as q:
+        for k, v in f.items(): q.writestr(k, v)
+    out = ['This file is created using RaceChrono Pro ( http://racechrono.com/ ).', 'Format,3', 'Session title,"Test"', '',
+           'timestamp,lap_number,device_update_rate,latitude,longitude,speed,rpm,speed,throttle_pos', 'unix time,,Hz,deg,deg,m/s,rpm,m/s,%', ',,100: gps,100: gps,100: gps,100: gps,200: obd,200: obd,200: obd']
+    for i in range((len(gt) - 1) * 20):
+        t = gt[0] + i / 20; k = i // 20; w = i % 20 / 20; p, q = R[at(gt[k])], R[at(gt[k + 1])]; j = int((t - ot[0]) // .73)
+        obd = ['', '', '']
+        if 0 <= j < len(ot) - 1: u = (t - ot[j]) / .73; s = spd[j] + (spd[j + 1] - spd[j]) * u; obd = [f'{s * 200 + 900:.3f}', f'{s:.5f}', f'{thr[j] + (thr[j + 1] - thr[j]) * u:.4f}']
+        out.append(','.join([f'{t - clock:.3f}', '', '1.0', f'{(p[2] + (q[2] - p[2]) * w) / 1e7:.7f}', f'{(p[3] + (q[3] - p[3]) * w) / 1e7:.7f}', f'{p[1] / 100:.3f}', *obd]))
+    return z.getvalue(), '\n'.join(out).encode()
+
+
 def pth(line, half=5.0, la0=LA0, lo0=LO0):
     """コースの両端の線"""
     n, s = len(line), ''
@@ -105,7 +135,8 @@ def write(d):
     new, t_new = bon4(SHORT, [6.5, 7.5, 9.2, 8.5], (2030, 5, 1, 1, 0, 0))
     long, t_long = bon4(LONG, [8, 9, 10], (2030, 6, 1, 1, 0, 0))
     away, t_away = bon4(SHORT, [8, 9, 10], (2030, 7, 1, 1, 0, 0), **far)
-    for name, b in {'old.bon4': old, 'new.bon4': new, 'long.bon4': long, 'away.bon4': away,
+    rcz, csv = racechrono(new); rcz2, _ = racechrono(old)
+    for name, b in {'new.rcz': rcz, 'new.csv': csv, 'old.rcz': rcz2, 'old.bon4': old, 'new.bon4': new, 'long.bon4': long, 'away.bon4': away,
                     'short.pth': pth(SHORT), 'long.pth': pth(LONG), 'away.pth': pth(SHORT, **far),
                     'line.cln': cln(), 'away.cln': cln(**far), 'sector.sci': b'1.0,2.0\n3.0,4.0\n', 'short.txt': pth(SHORT)}.items():
         (d / name).write_bytes(b)

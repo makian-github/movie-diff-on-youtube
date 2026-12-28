@@ -46,7 +46,7 @@ const courses={
   async take(files){
     const ok=[],notes=[];
     for(const f of files){const r=await inspect(f).catch(()=>({x:extOf(f.name)})),q='「'+f.name+'」';
-      if(r.kind==='log')notes.push(q+'は走行ログです。走行ログの欄で選んでください。');
+      if(r.kind==='log'||r.kind==='rc')notes.push(q+'は走行ログです。走行ログの欄で選んでください。');
       else if(!r.kind)notes.push(q+(['pth','cln'].includes(r.x)?'は .'+r.x+' ですが、中身を'+KIND[r.x].n+'として読み取れません。壊れているか、別の形式かもしれません。':'は'+extTxt(r.x)+'です。'+(r.x==='sci'?'セクタデータのようです。':'')+'ここで選ぶのは、コース図の .pth と計測線の .cln です。'));
       else{ok.push({kind:r.kind,name:f.name,data:r.data});if(r.x!==KIND[r.kind].x)notes.push(q+'は'+extTxt(r.x)+'ですが、中身から'+KIND[r.kind].n+'として保存しました。')}}
     if(ok.length&&!await this.add(ok))notes.push('コース図を'+NOT_SAVED);

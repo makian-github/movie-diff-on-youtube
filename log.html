@@ -39,6 +39,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 #gm{width:112px;height:112px;display:block}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px 12px;font-variant-numeric:tabular-nums}
 .nums div{font-size:17px;font-weight:600;white-space:nowrap}.nums small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.al{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.al button{flex:1;border:0;border-radius:0;min-height:36px;padding:2px 0;font-size:13px}.al [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 #chart{width:100%;height:110px;display:block;touch-action:pan-y;cursor:pointer}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .seek{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
@@ -72,7 +73,7 @@ main{height:100dvh;min-height:0;grid-template-rows:minmax(120px,1fr) auto auto;g
 .panel{max-height:62dvh;overflow-y:auto}
 }
 @media(orientation:landscape) and (max-height:520px){
-#chart{display:none}.picks{grid-auto-flow:column}.spd{font-size:32px}#gm{width:58px;height:58px}.panel{gap:4px;padding:5px}
+#chart,.ms{display:none}.picks{grid-auto-flow:column}.spd{font-size:32px}#gm{width:58px;height:58px}.panel{gap:4px;padding:5px}
 .scroll button small{display:inline;margin-left:4px}.scroll button,button{min-height:34px}
 }
 /* 縦画面：動画を全幅、下を左右に分けて1画面に収める */
@@ -127,11 +128,14 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
     <div class="nums">
       <div><small>前後G</small><span id="gx">–</span></div>
       <div><small>左右G</small><span id="gy">–</span></div>
+      <div id="thrB" hidden><small>アクセル</small><span id="thr">–</span></div>
+      <div id="rpmB" hidden><small>回転数</small><span id="rpm">–</span></div>
       <div><small id="lapL">ラップ</small><span id="lapT">–</span></div>
       <div><small id="dl">基準との差</small><span id="dt">–</span></div>
     </div>
   </div>
-  <canvas id="chart" role="img" aria-label="距離ごとの速度。赤が今の周、青が基準の周"></canvas>
+  <div class="al ms" role="group" aria-label="グラフの値" hidden><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div>
+  <canvas id="chart" role="img" aria-label="距離ごとの車速・アクセル・回転数。赤が今の周、青が基準の周"></canvas>
   <div class="seek"><button class="pri" id="play">再生</button><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="再生位置"><span id="now">0:00.0</span></div>
   <div class="scroll" id="laps"></div>
   <div class="row tools">
@@ -146,7 +150,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <h2>動画とログの読み込み</h2>
   <section id="needBox" hidden><h3>共有された動画を見るのに必要なファイル</h3><ul class="need" id="needList"></ul><p class="small" id="needMsg"></p></section>
   <section><h3>① YouTubeの動画</h3><input type="text" id="url" placeholder="YouTubeのURLか、共有リンクを貼り付け" autocomplete="off" aria-label="YouTubeのURL"></section>
-  <section><h3>② 走行ログ（.bon4）</h3><input type="file" id="fLog" aria-label="走行ログ"><p class="small" id="nLog"></p>
+  <section><h3>② 走行ログ（.bon4、RaceChronoの .rcz / .csv）</h3><input type="file" id="fLog" multiple aria-label="走行ログ"><p class="small" id="nLog"></p><p class="small">同じ走行の .bon4 と RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
   <div class="ask" id="askLog" role="alert" hidden></div></section>
   <section><h3>③ コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p>
   <p class="small">なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
@@ -171,6 +175,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 </dialog>
 <script src="common.js"></script>
 <script src="runlog.js"></script>
+<script src="racechrono.js"></script>
 <script src="courses.js"></script>
 <script>
 {
@@ -206,7 +211,7 @@ function loadOffset(){offset=null;if(P&&L){const s=LS.get(offKey())??memOff[offK
 const playing=()=>P?P.state===1:run;
 function seekLog(s){if(!L)return;T=clamp(s,0,L.t.at(-1));if(synced())P.seek(T+offset)}
 function ui(){
-  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('view').hidden=!L;drawZoom();
+  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('view').hidden=!L;drawZoom();drawMs();
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
   if(P&&L&&offset==null)seekLog(L.laps[$('syncLap').value-1||0].s)}
 $('play').onclick=()=>{if(P){if(synced()&&T+offset<0)T=Math.max(T,-offset);P.cmd(P.state===1?'pauseVideo':'playVideo')}else if(L){if(T>=L.t.at(-1))T=0;run=!run}else $('dlg').showModal()};
@@ -257,10 +262,14 @@ function drawG(p,now){const q=canvas2d($('gm'));if(!q)return;const {g,w,h}=q,R=M
   const r=big?2.2:1.6,k1=Math.floor(now*10+1e-6),k0=Math.max(0,Math.ceil((now-TRAIL)*10));g.fillStyle=C.ink;
   for(let k=k0;k<=k1;k++){const [x,y]=pos(L.at(k/10));g.globalAlpha=.25+.75*clamp(1-(now-k/10)/TRAIL,0,1);g.beginPath();g.arc(x,y,r,0,7);g.fill()}
   g.globalAlpha=1;const [x,y]=pos(p);g.beginPath();g.arc(x,y,big?7:6,0,7);g.fillStyle=C.acc;g.fill();g.strokeStyle=C.ink;g.lineWidth=1.5;g.stroke()}
-function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const {g,w,h}=q,l=30,b=16,mx=Math.ceil(Math.max(...L.best.p.map(p=>p.v))/20)*20+10,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
-  gridY(g,l,w-6,Y,0,mx,40,C.line,C.mute);
+// グラフに出す値。選んだ値がこのログになければ車速
+let mt=LS.get('logCh')||'v';const mk=()=>L&&L.more.includes(mt)?mt:'v';
+document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mt=b.dataset.mt;LS.set('logCh',mt);drawn='';drawMs()});
+const drawMs=()=>{document.querySelector('.ms').hidden=!L||!L.more.length;press('[data-mt]','mt',mk());for(const k of ['thr','rpm']){const on=!!L&&L.more.includes(k);$(k+'B').hidden=!on;document.querySelector('[data-mt='+k+']').hidden=!on}};
+function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M=mk(),mm=METRIC[M],top=o=>o?o.p.reduce((a,p)=>p[M]>a?p[M]:a,0):0;const {g,w,h}=q,l=30,b=16,mx=M==='v'?Math.ceil(top(L.best)/20)*20+10:M==='thr'?104:Math.max(top(L.best),top(lap),top(gh))/1000+.3,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
+  gridY(g,l,w-6,Y,0,mx,mm.st,C.line,C.mute);
   g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',X(m),h-3);
-  const at=a=>[X(a.m),Y(a.v)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}}
+  const at=a=>[X(a.m),Y(a[M]/mm.k)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}}
 {let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t))};
 c.onpointerdown=e=>{q=L&&!(P&&!synced())?lapAt(T):null;if(q&&e.pointerType==='mouse')c.setPointerCapture(e.pointerId);if(e.pointerType==='mouse')go(e)};
 c.onpointermove=e=>{if(q&&e.buttons)go(e)};c.onpointerup=e=>{go(e);q=null};c.onpointercancel=()=>{q=null}}
@@ -280,14 +289,14 @@ function frame(ts){
 function show(){
   const now=L.at(T),lap=lapAt(T),gh=L.laps[ghostN-1]||null,cur=lap?pick(lap.p,'t',T-lap.s):null,gp=lap&&gh&&gh!==lap?pick(gh.p,'t',Math.min(T-lap.s,gh.T)):null;
   drawMap(now,lap,gh===lap?null:gh,gp);drawG(now,T);drawChart(lap,gh===lap?null:gh,cur);
-  $('spd').textContent=now.v.toFixed(0);$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'左 ':'右 ')+Math.abs(now.ay).toFixed(2);
+  $('spd').textContent=now.v.toFixed(0);if(L.more.length){$('thr').textContent=mText('thr',now)+'%';$('rpm').textContent=mText('rpm',now)}$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'左 ':'右 ')+Math.abs(now.ay).toFixed(2);
   $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
   $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
   if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);
   const n=lap?lap.n:0;if(n!==shown){shown=n;$('laps').querySelectorAll('button').forEach(b=>{const on=+b.dataset.i===n;b.classList.toggle('on',on);if(on){const s=$('laps');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}}
 
 // ===== 読み込み =====
-const empty=()=>({log:null,logName:'',saved:true});let raw=empty(),crs=null,ownPick=false; // crs：このログに使うコース図（courses.resolve の結果）、ownPick：共有の指定より自分の選択を使う
+const empty=()=>({rec:null,log:null,logName:'',saved:true});let raw=empty(),crs=null,ownPick=false; // crs：このログに使うコース図（courses.resolve の結果）、ownPick：共有の指定より自分の選択を使う
 function rebuild(){
   if(!raw.log){L=crs=null;ui();return}
   const f=need&&!ownPick&&need.f.log.h===raw.log.key?need.f:{};
@@ -296,17 +305,18 @@ function rebuild(){
   $('syncLap').replaceChildren(...L.laps.map(q=>new Option(q.n+'周目の開始',q.n)));
   $('ghost').replaceChildren(new Option('なし',0),...L.laps.map(q=>new Option(q.n+'周 '+q.T.toFixed(2),q.n)));$('ghost').value=ghostN;
   T=L.laps[0].s;msg(crs.crs.cln&&L.auto?'コース図の計測線がこのログと合わないため、仮の計測線を使っています。':L.auto?'計測線はストレート上の仮の位置です。':'');loadOffset()}
-const names=()=>{$('nLog').textContent=raw.log?'読み込み済み：'+raw.logName+(raw.saved?'':'　⚠ '+NOT_SAVED):'';courses.show($('crsBox'),crs,L&&L.auto,()=>{ownPick=true;rebuild();names()});drawNeed()};
+const names=()=>{$('nLog').textContent=raw.log?'読み込み済み：'+raw.logName+(raw.log.info?'　'+raw.log.info:'')+(raw.saved?'':'　⚠ '+NOT_SAVED):'';courses.show($('crsBox'),crs,L&&L.auto,()=>{ownPick=true;rebuild();names()});drawNeed()};
 const fail=e=>{$('err').textContent=typeof e==='string'?e:'読み込めませんでした'};
 
 function closeAsk(){$('askLog').hidden=true;$('askLog').replaceChildren()}
 async function choose(files){ // 走行ログの欄
   $('err').textContent='';closeAsk();if(!files.length)return;
   const ok=[],warn=[],bad=[];
-  for(const f of files){let r;try{r=await inspect(f)}catch(e){r={f,x:extOf(f.name),kind:null}}
+  for(const f of files){let r;try{r=await inspect(f)}catch(e){r={f,x:extOf(f.name),kind:null,why:typeof e==='string'?e:''}}
     const q='「'+f.name+'」';
-    if(!r.kind)bad.push(r.x==='bon4'?q+'は .bon4 ですが、中身を走行ログとして読み取れません。壊れているか、別の形式かもしれません。':q+'は'+extTxt(r.x)+'です。ここで選ぶのは、走行ログの .bon4 です。');
+    if(!r.kind)bad.push(r.why?q+'：'+r.why:r.x==='bon4'?q+'は .bon4 ですが、中身を走行ログとして読み取れません。壊れているか、別の形式かもしれません。':q+'は'+extTxt(r.x)+'です。ここで選ぶのは、走行ログの .bon4 か、RaceChronoの .rcz / .csv です。');
     else{ok.push(r);
+      if(r.kind==='rc')continue;
       if(r.kind!=='log')warn.push(q+'の中身は'+KIND[r.kind].n+'のようです。ここは走行ログの欄です。読み込む場合は、'+KIND[r.kind].n+'として扱います。');
       else if(r.x!=='bon4')warn.push(q+'は'+extTxt(r.x)+'です。走行ログは .bon4 のはずです。')}}
   // 共有されたものと違うファイル
@@ -319,11 +329,11 @@ async function choose(files){ // 走行ログの欄
   const h=el('p','');h.append(el('b',ok.length?'このファイルで合っていますか？':'読み込めないファイルです'));
   box.replaceChildren(h,...[...warn,...bad].map(t=>el('p',t)),row);box.hidden=false;box.scrollIntoView({block:'nearest'})}
 async function apply(list){
-  const lg=list.find(r=>r.kind==='log'),cs=list.filter(r=>r.kind!=='log');
+  const lg=list.filter(r=>r.kind==='log'||r.kind==='rc'),cs=list.filter(r=>!lg.includes(r));
   if(cs.length&&!await courses.add(cs.map(r=>({kind:r.kind,name:r.f.name,data:r.data}))))fail('コース図を'+NOT_SAVED);
-  const old=raw;if(lg){raw={log:lg.data,logName:lg.f.name,saved:true};ownPick=false}
-  try{rebuild()}catch(x){raw=old;try{rebuild()}catch(_){}fail(x);names();return}
-  names();if(lg&&!await dbSet('log',{name:lg.f.name,b:lg.buf})){raw.saved=false;fail('走行ログを'+NOT_SAVED);names()}}
+  const old=raw;
+  try{if(lg.length){const rec=addAll(raw.rec,lg),o=openRec(rec);raw={rec,log:o.log,logName:o.name,saved:true};ownPick=false}rebuild()}catch(x){raw=old;try{rebuild()}catch(_){}fail(x);names();return}
+  names();if(lg.length&&!await dbSet('log',raw.rec)){raw.saved=false;fail('走行ログを'+NOT_SAVED);names()}}
 $('fLog').onchange=async e=>{const fs=[...e.target.files];await choose(fs);e.target.value=''};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('err').textContent='';$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length){ownPick=false;try{rebuild()}catch(x){fail(x)}names()}$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
@@ -374,7 +384,7 @@ if(navigator.share){$('shSend').hidden=false;$('shSend').onclick=()=>navigator.s
 (async()=>{
   await courses.load();const a=await dbGet('log');
   try{need=checkShare(JSON.parse(LS.get('logNeed')||'null'))}catch(e){}
-  try{if(a){raw={log:parseLog(a.b),logName:a.name,saved:true};rebuild()}}catch(e){}
+  try{if(a){const o=openRec(a);raw={rec:a,log:o.log,logName:o.name,saved:true};rebuild()}}catch(e){}
   names();const u=LS.get('logUrl');if(u){$('url').value=u;const v=ytId(u);if(v)loadVideo(v)}ui();requestAnimationFrame(frame);fromHash()})();
 saveOffline('log.html');
 if(!/^https?:/.test(location.protocol))msg('ファイルを直接開いています。YouTube側の制限で動画が再生できないことがあります。');

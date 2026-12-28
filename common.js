@@ -17,8 +17,8 @@ function canvas2d(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeigh
 // CSSの色（--ink など）を、描画に使える値で取り出す
 const probe=el('i');probe.hidden=true;document.body.append(probe);
 const col=k=>{probe.style.color='var(--'+k+')';return getComputedStyle(probe).color};
-// 折れ線。T は点を画面の [x,y] に直す関数
-function poly(g,pts,T,color,width,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=T(p);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath();g.strokeStyle=color;g.lineWidth=width;g.stroke()}
+// 折れ線。T は点を画面の [x,y] に直す関数。値のない所は線を切る
+function poly(g,pts,T,color,width,close){g.beginPath();let on=false;for(const p of pts){const [x,y]=T(p);if(!isFinite(y)){on=false;continue}on?g.lineTo(x,y):g.moveTo(x,y);on=true};if(close)g.closePath();g.strokeStyle=color;g.lineWidth=width;g.stroke()}
 // グラフの横の目盛り線と数字（v0から、v1未満まで）
 function gridY(g,left,right,Y,v0,v1,step,line,mute){g.font='12px system-ui,sans-serif';g.fillStyle=mute;g.strokeStyle=line;g.lineWidth=1;g.textAlign='right';
   for(let v=v0;v<v1;v+=step){g.beginPath();g.moveTo(left,Y(v));g.lineTo(right,Y(v));g.stroke();g.fillText(v,left-5,Y(v)+4)}}

@@ -197,6 +197,42 @@ def コーナーの差の合計がタイム差になる(e):
     eq(g.evaluate('document.documentElement.scrollWidth-innerWidth'), 0, '横はみ出し')
 
 
+# ===== RaceChrono =====
+@test
+def RaceChronoの時刻を自動で合わせる(e):
+    for f in ('new.rcz', 'new.csv'):
+        g = log_player(e, 'new.bon4'); assert not g.is_visible('.ms'); g.set_input_files('#fLog', F(f)); g.wait_for_timeout(1200)
+        off = float(re.search(r'ずれ \+([\d.]+)秒', g.inner_text('#nLog'))[1]); assert abs(off - .5) <= .06, (f, off)
+        close_to(laps(g), [round(t, 2) for t in TRUE['new']]); g.click('#done'); g.click('#laps button[data-i="2"]'); g.click('[data-s="5"]'); g.wait_for_timeout(300)
+        v, r = int(g.inner_text('#spd')), int(g.inner_text('#rpm').replace(',', '')); assert abs(r - (v / 3.6 * 200 + 900)) < 250, (v, r)
+        g.click('[data-mt=thr]'); g.reload(); g.wait_for_timeout(700); eq(g.get_attribute('[data-mt=thr]', 'aria-pressed'), 'true', '開き直しても残る')
+
+
+@test
+def bon4とRaceChronoは順番を問わず組になる(e):
+    for fs in ([['new.rcz'], ['new.bon4']], [['new.bon4', 'new.rcz']]):
+        g = log_player(e, log=None)
+        for f in fs: g.set_input_files('#fLog', F(*f)); g.wait_for_timeout(1000)
+        assert 'new.bon4' in g.inner_text('#nLog') and '＋ new.rcz' in g.inner_text('#nLog'), g.inner_text('#nLog')
+    g.set_input_files('#fLog', F('old.bon4')); g.wait_for_timeout(600); assert 'rcz' not in g.inner_text('#nLog'), '別の走行のデータは外れる'
+
+
+@test
+def RaceChronoだけでも使える(e):
+    g = log_player(e, 'new.rcz'); assert '誤差があります' in g.inner_text('#nLog'); close_to(laps(g), TRUE['new'], .5)
+
+
+@test
+def アクセルと回転数を比べる(e):
+    g = log_diff(e); assert not g.is_visible('#spd .ms'); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); g.set_input_files('#fPast', F('old.rcz')); g.wait_for_timeout(900)
+    assert '＋ new.rcz' in g.inner_text('#sNow') and '＋ old.rcz' in g.inner_text('#sPast'); g.click('#done')
+    g.locator('.hd').first.click(); g.wait_for_timeout(500); a = lambda k: g.get_attribute(f'.more [data-a={k}]', 'aria-pressed')
+    eq((a('m'), a('t')), ('false', 'true')); g.click('.more [data-mt=rpm]'); g.wait_for_timeout(200); eq((a('m'), a('t')), ('false', 'true'), '値を切り替えても、そろえ方は変わらない')
+    q = g.locator('.more canvas').bounding_box(); g.mouse.move(q['x'] + 90, q['y'] + 50); g.mouse.down(); g.mouse.move(q['x'] + 160, q['y'] + 50); g.mouse.up(); g.wait_for_timeout(200)
+    assert re.search(r'\d,\d{3}\s+\d,\d{3}', g.inner_text('.more .cur')), g.inner_text('.more .cur'); assert '回転数' in g.inner_text('.more .small')
+    g.reload(); g.wait_for_timeout(800); eq(g.get_attribute('#spd [data-mt=rpm]', 'aria-pressed'), 'true')
+
+
 # ===== Diff Player =====
 def drift(g): return [g.frame_locator(f'#pl{k} iframe').locator('#o').evaluate('()=>{tick();return t}') for k in 'AB']
 

@@ -41,7 +41,8 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 /* 切り替えボタンの、押してある側 */
 :is(#tv,#mode button,#views button,.al button)[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 #spd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 6px 2px}#spd canvas{width:100%;height:92px;display:block;touch-action:pan-y;cursor:ew-resize}
-#spd.off canvas{opacity:.55;cursor:default;height:64px}#spd.off .spH{display:none}
+#spd.off canvas{opacity:.55;cursor:default;height:64px}#spd.off .spH,#spd.off .ms{display:none}
+.ms{margin:2px 0 4px}.ms button{flex:1;padding:2px 4px}
 .more canvas{touch-action:pan-y;cursor:ew-resize}
 .spH{display:flex;justify-content:space-between;align-items:center;gap:8px}.al{display:flex;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden}.al button{border:0;border-radius:0;min-height:36px;padding:2px 12px;font-size:14px}
 .cur{font-size:14px;display:flex;gap:9px;padding:0 4px;min-height:21px;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}.cur b{font-weight:700}
@@ -83,9 +84,9 @@ a{color:var(--b)}
 <div class="top" id="top" hidden>
   <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="mt"><button id="tv">速度</button><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
-  <div id="spd"><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
+  <div id="spd"><div class="al ms" role="group" aria-label="グラフの値" hidden><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
 </div>
-<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
+<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
 <div id="body" hidden>
   <h1 id="lh">差が大きい順</h1>
   <div id="list"></div>
@@ -97,8 +98,9 @@ a{color:var(--b)}
 <dialog id="dlg">
   <h2>ログの読み込み</h2>
   <p id="err" role="alert"></p>
-  <section><h3>今日のログ（.bon4）</h3><p class="st" id="sNow"></p><input type="file" id="fNow" aria-label="今日のログ"><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
-  <section><h3>過去のログ（.bon4）</h3><p class="st" id="sPast"></p><input type="file" id="fPast" aria-label="過去のログ"></section>
+  <p class="small" style="margin-bottom:14px">.bon4 か、RaceChronoの .rcz / .csv を選びます。同じ走行の .bon4 と RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
+  <section><h3>今日のログ</h3><p class="st" id="sNow"></p><input type="file" id="fNow" multiple aria-label="今日のログ"><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
+  <section><h3>過去のログ</h3><p class="st" id="sPast"></p><input type="file" id="fPast" multiple aria-label="過去のログ"></section>
   <section><h3>コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
   <p class="small">ファイルはこの端末に保存され、どこにも送信されません。</p>
   <p class="small" id="offMsg" hidden></p>
@@ -113,6 +115,7 @@ a{color:var(--b)}
 </dialog>
 <script src="common.js"></script>
 <script src="runlog.js"></script>
+<script src="racechrono.js"></script>
 <script src="courses.js"></script>
 <script>
 {
@@ -179,7 +182,11 @@ let alc=LS.get('diffAlignC')==='m'?'m':'t',tau=0,seek=false; // seek：なぞっ
 const row=()=>rows.find(r=>r.i===open),secT=r=>Math.max(r.a.t,r.b?r.b.t:0),t0=(q,r)=>pick(q.p,'m',r.c.a).t;
 // 2台の今の位置
 const cars=()=>{if(cur==null)return null;const r=row(),t=r?alc==='t':byT(),at=w=>!w?null:t?pick(w.q.p,'t',Math.min(r?t0(w.q,r)+tau:ct,w.q.T)):pick(w.q.p,'m',cur);return {a:at(A),b:at(B)}};
-const paint=()=>{drawMap();drawSpeed();drawCorner()};
+// グラフに出す値（車速・アクセル・回転数）。選んだ値がどちらの周にもなければ車速
+let mt=LS.get('diffCh')||'v';const has=k=>[A,B].some(w=>w&&O[w.k].more.includes(k)),mk=()=>mt!=='v'&&has(mt)?mt:'v';
+const drawMs=()=>{document.querySelectorAll('.ms').forEach(e=>{e.hidden=!has('thr')&&!has('rpm');for(const k of ['thr','rpm'])e.querySelector('[data-mt='+k+']').hidden=!has(k)});press('[data-mt]','mt',mk())};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(b){mt=b.dataset.mt;LS.set('diffCh',mt);paint()}});
+const paint=()=>{drawMs();drawMap();drawSpeed();drawCorner()};
 document.querySelectorAll('#al button').forEach(b=>b.onclick=()=>{al=b.dataset.a;LS.set('diffAlign',al);paint()});
 const md=()=>open>=0?'corner':view,zi=()=>{const i=ZOOMS[md()].indexOf(zv[md()]);return i<0?ZOOMS[md()].indexOf(100):i};
 const setZoom=d=>{const m=md(),o=ZOOMS[m][zi()],n=ZOOMS[m][clamp(zi()+d,0,ZOOMS[m].length-1)];zv[m]=n;pan.x*=n/o;pan.y*=n/o;if(m!=='all')LS.set(m==='corner'?'diffZoom':'diffZoomF',n);drawMap()};
@@ -202,19 +209,19 @@ const PL=32,CL=30,PR=8; // グラフの余白：1周の左、コーナーの左�
 scrub($('sp'),PL,()=>open<0,f=>{if(byT()){ct=f*tEnd();cur=pick(A.q.p,'t',Math.min(ct,A.q.T)).m}else{cur=f*base.len;syncT()}moved=true});
 // グラフの上の1行：今の位置（head）、2台の車速、差（gap）
 function readout(e,head,gap){const {a,b}=cars(),add=(t,c)=>{const x=el(c?'b':'span',t);if(c)x.style.color='var(--'+c+')';e.append(x)};
-  add(head);add(a.v.toFixed(0)+(b?'':'km/h'),'b');if(b){add(b.v.toFixed(0)+'km/h','acc');add(gap(a,b))}}
+  add(head);const M=mk(),u=M==='rpm'?'':METRIC[M].u;add(mText(M,a)+(b?'':u),'b');if(b){add(mText(M,b)+u,'acc');add(gap(a,b))}}
 const ahead=(a,b)=>{const d=Math.round(b.m-a.m);return d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前')};
 const cursor=(g,x,y0,y1)=>poly(g,[[x,y0],[x,y1]],p=>p,col('ink'),2);
 function drawSpeed(){
   $('spd').className=open>=0?'off':'';
-  const q=ctx($('sp'));if(!q||!A)return;const {g,w,h}=q,b=17,tp=13,mx=Math.max(...A.q.p.map(p=>p.v),...(B?B.q.p.map(p=>p.v):[0]))+4,T=byT(),end=T?tEnd():base.len,X=v=>PL+v/end*(w-PL-PR),xm=m=>X(T?pick(A.q.p,'m',m).t:m),Y=v=>h-b-v/mx*(h-b-tp),mute=col('mute'),ink=col('ink');
+  const q=ctx($('sp'));if(!q||!A)return;const {g,w,h}=q,M=mk(),mm=METRIC[M],b=17,tp=13,all=[...A.q.p,...(B?B.q.p:[])].map(p=>p[M]/mm.k).filter(isFinite),mx=M==='thr'?104:Math.max(1,...all)+(M==='v'?4:.3),T=byT(),end=T?tEnd():base.len,X=v=>PL+v/end*(w-PL-PR),xm=m=>X(T?pick(A.q.p,'m',m).t:m),Y=v=>h-b-v/mx*(h-b-tp),mute=col('mute'),ink=col('ink');
   const sel=cs[open];if(sel){g.fillStyle=ink;g.globalAlpha=.12;g.fillRect(xm(sel.a),tp,xm(sel.b)-xm(sel.a),h-b-tp);g.globalAlpha=1}
-  gridY(g,PL,w-PR,Y,0,mx,40,col('line'),mute);
+  gridY(g,PL,w-PR,Y,0,mx,M==='rpm'&&h<80?4:mm.st,col('line'),mute);
   g.textAlign='center';const st=(T?[5,10,20,30,60]:[100,200,500,1000,2000]).find(a=>X(a)-X(0)>=52)||(T?120:5000);for(let m=st;m<end-st*.3;m+=st)g.fillText(m+(T?'秒':'m'),X(m),h-4);
   cs.forEach((c,i)=>{g.fillStyle=i===open?ink:mute;g.font=(i===open?'700 ':'')+'12px system-ui,sans-serif';g.fillText(i+1,xm(c.m),10)});
-  const at=a=>[X(T?a.t:a.m),Y(a.v)];poly(g,A.q.p,at,col('b'),2);if(B)poly(g,B.q.p,at,col('acc'),2);
+  const at=a=>[X(T?a.t:a.m),Y(a[M]/mm.k)];poly(g,A.q.p,at,col('b'),2);if(B)poly(g,B.q.p,at,col('acc'),2);
   $('al').hidden=!B;press('#al button','a',al);
-  const e=$('cur');e.replaceChildren();if(cur==null){e.textContent='グラフをなぞると車速と差が出ます';return}
+  const e=$('cur');e.replaceChildren();if(cur==null){e.textContent='グラフをなぞると値と差が出ます';return}
   cursor(g,X(T?ct:cur),tp,h-b);if(open>=0)return;
   readout(e,T?ct.toFixed(1)+'秒':Math.round(cur)+'m',(a,b)=>!T?sg(b.t-a.t,2)+'秒':ct>=tEnd()-.01?'ゴール '+sg(B.q.T-A.q.T,2)+'秒':ct>=A.q.T?'青がゴール':ct>=B.q.T?'赤がゴール':ahead(a,b))}
 function drawMap(){
@@ -253,19 +260,20 @@ function drawMap(){
     for(const [p,c,d] of [[cA,'b',-sd],[cB,'acc',sd]])if(p){const [x,y]=T(p.x,p.y),X=x+nx*d*(26+6*Math.abs(nx)),Y=y+ny*d*26;g.lineWidth=5;g.strokeStyle=card;g.strokeText(p.v.toFixed(0),X,Y);g.fillStyle=col(c);g.fillText(p.v.toFixed(0),X,Y)}}}
 function drawCorner(){
   const cv=document.querySelector('.more canvas'),r=row();if(!cv||!r)return;const q=ctx(cv);if(!q)return;
-  const {g,w,h}=q,T=alc==='t'&&!!r.b,b=18,all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p.v),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
-  const X=v=>CL+(v-x0)/(x1-x0)*(w-CL-PR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),st=hi-lo>60?40:20;
-  gridY(g,CL,w-PR,Y,Math.ceil(lo/st)*st,hi+1,st,col('line'),col('mute'));
+  const {g,w,h}=q,T=alc==='t'&&!!r.b,b=18,M=mk(),mm=METRIC[M],all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p[M]/mm.k).filter(isFinite),mn=Math.min(...all),mx=Math.max(...all),lo=M==='thr'?-4:M==='rpm'?Math.floor(mn-.1):Math.floor((mn-4)/10)*10,hi=M==='thr'?104:M==='rpm'?Math.ceil(mx+.1):Math.ceil((mx+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
+  const X=v=>CL+(v-x0)/(x1-x0)*(w-CL-PR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),st=M==='thr'?50:M==='rpm'?(hi-lo>4?2:1):hi-lo>60?40:20;
+  gridY(g,CL,w-PR,Y,Math.ceil(lo/st)*st+0,hi+(M==='v'?1:.01),st,col('line'),col('mute'));
   g.textAlign='center';const sm=T?[1,2,5,10,20].find(a=>X(a)-X(0)>=44)||60:r.c.b-r.c.a>240?100:50;for(let m=Math.ceil((x0+(T?.01:8))/sm)*sm;m<x1-(T?sm*.2:10);m+=sm)g.fillText(m+(T?'秒':'m'),X(m),h-4);
-  for(const [q,c] of [[r.a,'b'],[r.b,'acc']])if(q)poly(g,q.r,a=>[X(T?a.t-q.r[0].t:a.m),Y(a.v)],col(c),2.5);
-  const e=document.querySelector('.more .cur');e.replaceChildren();press('.more .al button','a',alc);
+  for(const [q,c] of [[r.a,'b'],[r.b,'acc']])if(q)poly(g,q.r,a=>[X(T?a.t-q.r[0].t:a.m),Y(a[M]/mm.k)],col(c),2.5);
+  document.querySelector('.more .small').textContent=mm.n+'（'+(M==='rpm'?'×1000 ':'')+mm.u+'）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間';
+  const e=document.querySelector('.more .cur');e.replaceChildren();press('.more [data-a]','a',alc);
   if(!moved){e.textContent=r.b&&T?'なぞると2台が同時に走り出します':'なぞると車の位置が動きます';return}
   cursor(g,X(T?tau:cur),4,h-b);
   readout(e,T?tau.toFixed(1)+'秒':Math.round(cur)+'m',(a,b)=>!T?sg((b.t-t0(B.q,r))-(a.t-t0(A.q,r)),2)+'秒':tau>=secT(r)-.01?'差 '+sg(r.d,2)+'秒':ahead(a,b))}
 // 開いたコーナーのグラフと切り替えボタンを使えるようにする
 function cornerSeek(cv,r){const syncTau=()=>{tau=pick(A.q.p,'m',cur).t-t0(A.q,r)};
   scrub(cv,CL,()=>true,f=>{if(alc==='t'&&r.b)tau=f*secT(r);else{cur=r.c.a+f*(r.c.b-r.c.a);syncTau()}moved=seek=true;const c=cars().a;cur=c.m;ct=c.t});
-  document.querySelectorAll('.more .al button').forEach(b=>b.onclick=()=>{alc=b.dataset.a;LS.set('diffAlignC',alc);if(moved){cur=clamp(cur,r.c.a,r.c.b);syncTau()}paint()})}
+  document.querySelectorAll('.more [data-a]').forEach(b=>b.onclick=()=>{alc=b.dataset.a;LS.set('diffAlignC',alc);if(moved){cur=clamp(cur,r.c.a,r.c.b);syncTau()}paint()})}
 function draw(){
   const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has){$('mode').hidden=true;return}
   compare();
@@ -280,11 +288,11 @@ function draw(){
     it.append(h);
     if(r.i===open){const m=el('div','','more'),H=el('div','','spH'),c=el('canvas'),b=el('button','コーナーに名前を付ける');H.append(el('div','','cur'));
       if(B){const z=el('div','','al');z.setAttribute('role','group');z.setAttribute('aria-label','2周のそろえ方');for(const [k,t] of [['m','位置'],['t','時間']]){const q=el('button',t);q.dataset.a=k;z.append(q)}H.append(z)}
-      c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>rename(r.i);
-      m.append(H,c,el('p','車速（km/h）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間','small'),b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawCorner()})}
+      c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>rename(r.i);
+      const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'),b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
     return it}));
-  const cross=B&&A.k!==B.k;$('note').textContent=(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+'混雑で詰まった周でも差は出ます。';
-  drawMap();drawSpeed()}
+  const cross=B&&A.k!==B.k;$('note').textContent=(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
+  drawMs();drawMap();drawSpeed()}
 let nmi=-1;
 function rename(i){nmi=i;$('nmT').textContent=(i+1)+'コーナーの名前';const n=names().find(n=>near(n,cs[i]));$('nmI').value=n?n.n:'';$('nm').showModal()}
 $('nmNo').onclick=()=>$('nm').close();
@@ -329,13 +337,14 @@ function rebuild(){
   status();
   base?fill():draw()}
 function status(){
-  for(const [k,i] of [['past','sPast'],['now','sNow']])$(i).textContent=raw[k]?(raw[k].saved?'✓ ':'⚠ 保存できていません：')+raw[k].name+'（'+day(raw[k].log.when)+(O[k]?'、'+O[k].laps.length+'周、ベスト '+O[k].best.T.toFixed(2):'')+'）':'まだ選んでいません';
+  for(const [k,i] of [['past','sPast'],['now','sNow']])$(i).textContent=raw[k]?(raw[k].saved?'✓ ':'⚠ 保存できていません：')+raw[k].name+'（'+day(raw[k].log.when)+(O[k]?'、'+O[k].laps.length+'周、ベスト '+O[k].best.T.toFixed(2):'')+'）'+(raw[k].log.info?'　'+raw[k].log.info:''):'まだ選んでいません';
   courses.show($('crsBox'),crs,base&&base.auto,rebuild);$('toPast').hidden=!raw.now}
 const say=t=>{$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})};
-for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  const r=await inspect(f).catch(()=>({}));if(r.kind!=='log'){say('「'+f.name+'」は走行ログ（.bon4）として読み取れません'+(r.kind?'。'+KIND[r.kind].n+'のファイルのようです。':'。'));return}
-  const q=raw[k]={name:f.name,log:r.data,saved:true};rebuild();
-  if(!await dbSet(k==='now'?'dayNow':'dayPast',{name:f.name,b:r.buf})){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED)}};
+for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  const list=[];for(const f of fs){let why='';const r=await inspect(f).catch(x=>{why=typeof x==='string'?x:'';return {}});
+    if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.rcz、.csv）として読み取れません。'+(why||(r.kind?KIND[r.kind].n+'のファイルのようです。':'')));return}list.push(r)}
+  let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true}}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();
+  if(!await dbSet(k==='now'?'dayNow':'dayPast',q.rec)){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED)}};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
 $('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;rebuild();
@@ -347,7 +356,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
 
 (async()=>{
   await courses.load();const [p,n,l]=await Promise.all(['dayPast','dayNow','log'].map(dbGet));
-  const get=d=>{try{return d?{name:d.name,log:parseLog(d.b),saved:true}:null}catch(e){return null}};
+  const get=d=>{try{return d?{rec:d,...openRec(d),saved:true}:null}catch(e){return null}};
   raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
   rebuild()})();
 saveOffline('day.html');

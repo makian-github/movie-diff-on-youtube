@@ -2,7 +2,7 @@
 // 電波があるときは必ずサイトの最新版を取りにいき、取れないときだけ保存した版を出す。
 // ファイルを増やしたら FILES に足す。
 const CACHE='runlog-pages';
-const FILES=['./','index.html','log.html','day.html','common.js','runlog.js','courses.js','manifest.webmanifest','apple-touch-icon.png','favicon.png','icon-512.png'];
+const FILES=['./','index.html','log.html','day.html','common.js','runlog.js','racechrono.js','courses.js','manifest.webmanifest','apple-touch-icon.png','favicon.png','icon-512.png'];
 const WAIT=4000; // 電波が弱いとき、最新版を待つ時間（ミリ秒）
 let savedUntil=0; // 保存した版のページを出した直後は、部品も保存した版でそろえる（待ち時間が重ならず、版も混ざらない）
 
