@@ -107,7 +107,7 @@ for(const k of KS){
   const hd=el('div','','hd');s.pk=b('','pk',()=>pickLap(k),name+'の周');s.pk.setAttribute('aria-haspopup','dialog');s.ab=b('同期','',()=>{s.adj=!s.adj;ui()},name+'の同期');s.mb=b('音','',()=>{setMute(s,!s.mute)},name+'の音');hd.append(s.pk,s.ab,s.mb);
   s.box=el('div','','vid');s.ph=el('div','','ph');s.ph.append(s.phT=el('span'),b('動画とログを読み込む','',()=>openDlg()));s.box.append(s.ph);
   s.ad=el('div','','adj');$('s'+k).append(hd,s.box,s.ad);
-  const x=el('section');x.append(el('h3',name));s.url=el('input');s.url.type='text';s.url.placeholder='YouTubeのURL';s.url.autocomplete='off';s.url.setAttribute('aria-label',name+'のYouTubeのURL');s.url.onchange=()=>setUrl(k);
+  const x=el('section');x.append(el('h3',name));s.url=el('input');s.url.type='text';s.url.placeholder='YouTubeのURL';s.url.autocomplete='off';s.url.setAttribute('aria-label',name+'のYouTubeのURL');s.url.onchange=()=>{s.auto=false;setUrl(k)};
   s.st=el('p','','st');s.file=el('input');s.file.type='file';s.file.multiple=true;s.file.setAttribute('aria-label',name+'の走行ログ');s.file.onchange=async()=>{const f=[...s.file.files];s.file.value='';if(f.length)await takeLog(k,f)};
   s.src=el('select');s.src.setAttribute('aria-label',name+'に保存済みのログを使う');s.src.onchange=()=>useSaved(k,s.src.value);x.append(s.url,s.st,s.file,s.src);$('dS').append(x)}
 
@@ -130,6 +130,9 @@ const both=l=>l.length===2&&l.every(s=>s.O);
 const clock=()=>({sim:true,state:2,t:0,ts:performance.now(),rate:+$('rate').value,now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},mark(){this.t=this.now();this.ts=performance.now()},seek(s){this.t=Math.max(0,s);this.ts=performance.now()},setRate(r){this.mark();this.rate=r},cmd(f){this.mark();if(f==='playVideo')this.state=1;if(f==='pauseVideo')this.state=2}});
 const offKey=s=>'sync_'+s.vid+'_'+s.log.key; // Log Player と共通
 function loadOff(s){s.off=null;if(!s.O)return;if(s.P&&s.P.sim){s.off=0;return}const v=s.vid?LS.get(offKey(s)):null;if(v!=null&&v!==''&&isFinite(+v))s.off=+v}
+// このログと同期したことのある動画。今の動画が当てはまればそれを、複数あれば最後に同期したものを返す
+function videoFor(key,now){let l=[];try{l=Object.keys(localStorage).filter(k=>k.startsWith('sync_')&&k.slice(16)==='_'+key).map(k=>k.slice(5,16))}catch(e){}
+  const last=LS.get('logVid_'+key),lp=ytId(LS.get('logUrl')||'');return l.includes(now)?now:l.includes(last)?last:lp&&l.includes(lp.id)?lp.id:l[l.length-1]||null}
 function loadMarks(s){s.marks=[];if(!s.vid)return;try{s.marks=JSON.parse(LS.get('marks_'+s.vid)||'[]').filter(t=>typeof t==='number').sort((a,b)=>a-b)}catch(e){}} // Diff Player の基準点と共通
 const saveMarks=s=>LS.set('marks_'+s.vid,JSON.stringify(s.marks));
 function setVideo(k,v){
@@ -176,7 +179,7 @@ function adjust(s){
   const pp=b('再生／停止','',()=>s.P.cmd(s.P.state===1?'pauseVideo':'playVideo'));
   if(s.O){const q=el('select');q.setAttribute('aria-label','合わせる周');q.append(...s.O.laps.map(l=>new Option(l.n+'周目の開始',l.n)));q.value=s.sl||s.n;q.onchange=()=>{s.sl=+q.value};
     A.replaceChildren(el('p','動画を、選んだ周で計測線を通過する瞬間に合わせて「ここで通過」を押します。1回合わせれば、ほかの周もそろいます。'),nud);const r=el('div','','row');
-    r.append(pp,q,b('ここで通過','pri',()=>{const l=s.O.laps[q.value-1];s.off=s.P.now()-l.s;LS.set(offKey(s),s.off.toFixed(3));s.n=l.n;s.adj=false;s.ref=0;refresh();msg(s.k+'を'+l.n+'周目で同期しました。')}));A.append(r)}
+    r.append(pp,q,b('ここで通過','pri',()=>{const l=s.O.laps[q.value-1];s.off=s.P.now()-l.s;LS.set(offKey(s),s.off.toFixed(3));LS.set('logVid_'+s.log.key,s.vid);s.n=l.n;s.adj=false;s.ref=0;refresh();msg(s.k+'を'+l.n+'周目で同期しました。')}));A.append(r)}
   else{const m=el('div','','row mks');s.marks.forEach((t,i)=>m.append(b('L'+(i+1)+(s.marks[i+1]?' '+tm(s.marks[i+1]-t):'')+' ×','',()=>{s.marks.splice(i,1);saveMarks(s);refresh()})));
     A.replaceChildren(el('p','ログのない動画です。計測線を通過する瞬間ごとに「記録」を押すと、周ごとに比べられます。'),nud);const r=el('div','','row');
     r.append(pp,b('ここで通過（記録）','pri',()=>{const t=Math.round(s.P.now()*1000)/1000;if(s.marks.every(x=>Math.abs(x-t)>.2)){s.marks.push(t);s.marks.sort((a,b)=>a-b);saveMarks(s);if(s.marks.length===1)s.n=1;refresh()}}));A.append(r,m)}}
@@ -211,7 +214,7 @@ function ui(){
   for(const k of KS){const s=S[k],q=lap(s);s.pk.textContent=k+'　'+(q?lapTxt(s,q):s.P?'計測線を記録してください':'未選択');s.ph.hidden=!!(s.P&&!s.P.sim);
     if(s.P&&s.P.sim&&!s.phT.textContent)s.phT.textContent='動画なし（ログだけで動きます）';if(!s.P)s.phT.textContent='';
     if(s.P&&!s.P.sim&&(s.O?s.off==null:!s.marks.length))s.adj=true;adjust(s);s.mb.hidden=!s.P||s.P.sim;
-    s.st.textContent=s.log?'✓ '+s.name+(s.log.info?'　'+s.log.info:'')+(s.saved===false?'　⚠ '+NOT_SAVED:''):'ログなし（他の人の動画などは、このままで使えます）'}
+    s.st.textContent=s.log?'✓ '+s.name+(s.log.info?'　'+s.log.info:'')+(s.auto?'　前に同期した動画も入れました。':'')+(s.saved===false?'　⚠ '+NOT_SAVED:''):'ログなし（他の人の動画などは、このままで使えます）'}
   $('mph').hidden=$('fol').hidden=false;$('mph').hidden=!!base;$('fol').hidden=!base;
   const has=m=>KS.some(k=>S[k].O&&S[k].O.more.includes(m));for(const m of ['thr','rpm'])document.querySelector('[data-r='+m+']').hidden=document.querySelector('[data-mt='+m+']').hidden=!has(m);document.querySelector('.ms').hidden=!has('thr')&&!has('rpm');$('gr').hidden=!base;
   courses.show($('crsBox'),crs,base&&base.auto,rebuild)}
@@ -256,7 +259,9 @@ for(const e of ['visibilitychange','pageshow'])addEventListener(e,()=>{drawn=''}
 function setUrl(k,quiet){const s=S[k],u=s.url.value.trim();if(!u){LS.set('duoUrl'+k,'');setVideo(k,null);if(!quiet)rebuild();return true}
   const v=ytId(u);if(!v){say(k+'の動画のURLを読み取れませんでした');return false}if(v.id!==s.vid){setVideo(k,v);LS.set('duoUrl'+k,u);if(!quiet)rebuild()}return true}
 async function setRec(k,rec){const s=S[k];let o=null;try{o=rec?openRec(rec):null}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}
-  s.rec=rec;s.log=o?o.log:null;s.name=o?o.name:'';s.saved=true;LS.set('duoLap'+k,'');s.sl=0;s.adj=false;if(!s.vid)s.phT.textContent='';rebuild();const ok=await dbSet('duo'+k,rec);if(!ok&&rec){s.saved=false;ui();say(k+'のログを'+NOT_SAVED)}saved()}
+  s.rec=rec;s.log=o?o.log:null;s.name=o?o.name:'';s.saved=true;LS.set('duoLap'+k,'');s.sl=0;s.adj=false;s.auto=false;
+  const v=o&&videoFor(o.log.key,s.vid);if(v&&v!==s.vid){s.url.value='https://youtu.be/'+v;LS.set('duoUrl'+k,s.url.value);setVideo(k,{id:v,t:0});s.auto=true}
+  if(!s.vid)s.phT.textContent='';rebuild();const ok=await dbSet('duo'+k,rec);if(!ok&&rec){s.saved=false;ui();say(k+'のログを'+NOT_SAVED)}saved()}
 async function takeLog(k,files){const list=[];for(const f of files){let why='';const r=await inspect(f).catch(x=>{why=typeof x==='string'?x:'';return {}});
     if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.rcz、.csv）として読み取れません。'+why);return}list.push(r)}
   let rec;try{rec=addAll(S[k].rec,list)}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}await setRec(k,rec)}

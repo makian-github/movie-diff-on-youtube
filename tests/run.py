@@ -349,6 +349,16 @@ def Dualはログのない動画とも比べられる(e):
 
 
 @test
+def Dualはログを選ぶと同期した動画も入る(e):
+    g = log_player(e); g.fill('#url', 'https://youtu.be/abcdefghijk'); g.click('#done'); g.wait_for_timeout(700); g.click('#syncGo')
+    g.goto(e.url + 'dual.html'); g.wait_for_timeout(500); g.click('#ctl [data-open]'); g.wait_for_timeout(300); q = lambda k, i: g.locator('#dS section').nth(k).locator(i)
+    q(1, 'input[type=text]').fill('https://youtu.be/ZZZZZZZZZZZ'); q(1, 'input[type=text]').blur(); g.wait_for_timeout(300)
+    for k in (0, 1): q(k, 'select').select_option('log'); g.wait_for_timeout(700); eq(q(k, 'input[type=text]').input_value(), 'https://youtu.be/abcdefghijk'); assert '動画も入れました' in q(k, '.st').inner_text()
+    g.click('#done'); g.wait_for_timeout(700); eq((g.locator('iframe').count(), g.locator('.adj:visible').count()), (2, 0), '同期のやり直しはいらない')
+    g.click('#ctl [data-open]'); q(0, 'input[type=file]').set_input_files(F('new.bon4')); g.wait_for_timeout(700); eq(q(0, 'input[type=text]').input_value(), 'https://youtu.be/abcdefghijk', '同期したことがないログなら動画は変えない')
+
+
+@test
 def Dualは横画面で再生ボタンまで1画面に収まる(e):
     g = dual(e)
     for w, h in ((1080, 718), (1194, 744), (1366, 934), (1024, 650)):

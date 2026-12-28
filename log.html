@@ -220,7 +220,7 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(P&&!synced())
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{if(!P)return;P.cmd('pauseVideo');P.seek(P.now()+ +b.dataset.n)});
 $('rate').onchange=()=>{if(P)P.setRate(+$('rate').value)};
 $('syncLap').onchange=()=>{if(offset==null)ui()};
-$('syncGo').onclick=()=>{const q=L.laps[$('syncLap').value-1];offset=P.now()-q.s;LS.set(offKey(),offset.toFixed(3));memOff[offKey()]=offset.toFixed(3);redo=false;T=q.s;ui();msg(q.n+'周目で同期しました。ずれていたら「同期をやり直す」で合わせ直せます。')};
+$('syncGo').onclick=()=>{const q=L.laps[$('syncLap').value-1];offset=P.now()-q.s;LS.set(offKey(),offset.toFixed(3));LS.set('logVid_'+L.key,vidId);memOff[offKey()]=offset.toFixed(3);redo=false;T=q.s;ui();msg(q.n+'周目で同期しました。ずれていたら「同期をやり直す」で合わせ直せます。')};
 $('resync').onclick=()=>{redo=true;const c=lapAt(T);if(c)$('syncLap').value=c.n;ui()};
 $('syncNo').onclick=()=>{redo=false;ui()};
 $('laps').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(P&&!synced()){$('syncLap').value=b.dataset.i;ui();return}seekLog(L.laps[b.dataset.i-1].s)};
