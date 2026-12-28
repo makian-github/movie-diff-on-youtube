@@ -13,10 +13,10 @@ ALL = F('short.pth', 'long.pth', 'away.pth', 'line.cln', 'away.cln')
 # 模擬のYouTube。再生を指示してから動き出すまでの遅れ（wait）を、動画ごとに変えられる
 STUB = '''<meta charset=utf-8><p id=o></p><script>
 const wait=location.pathname.includes('SLOW')?900:location.pathname.includes('FAST')?100:0;
-let t=+(new URL(location.href).searchParams.get('start')||0),s=5,r=1,l=performance.now();
+const late=location.pathname.includes('LATE')?600:0;let t=+(new URL(location.href).searchParams.get('start')||0),s=5,r=1,l=performance.now();
 const snd=o=>parent.postMessage(JSON.stringify(o),'*'),tick=()=>{const n=performance.now();if(s===1)t+=(n-l)/1000*r;l=n;o.textContent=t.toFixed(3)};
 const set=v=>{tick();s=v;snd({event:'onStateChange',info:s})};let w=0;const go=()=>{clearTimeout(w);if(!wait){set(1);return}set(3);w=setTimeout(()=>set(1),wait)};
-setInterval(()=>{tick();snd({event:'infoDelivery',info:s===1?{currentTime:t,playbackRate:r}:{playbackRate:r}})},200);
+setInterval(()=>{tick();const i={playbackRate:r};if(s===1){i.currentTime=t;i.currentTimeLastUpdated_=Date.now()/1000}setTimeout(()=>s===1&&snd({event:'infoDelivery',info:i}),late)},200);
 onmessage=e=>{const d=JSON.parse(e.data),a=(d.args||[])[0];tick();if(d.event==='listening'){snd({event:'onReady'});snd({event:'infoDelivery',info:{currentTime:t,playerState:s}})}
 if(d.func==='playVideo')go();if(d.func==='pauseVideo'){clearTimeout(w);set(2);snd({event:'infoDelivery',info:{currentTime:t}})}if(d.func==='seekTo'){t=a;if(s===1)go()}if(d.func==='setPlaybackRate')r=a}</script>'''
 
@@ -214,6 +214,14 @@ READ = "()=>['A','B'].map(k=>document.querySelector('#time'+k).textContent)"
 def 止めてから再生しても時刻が飛ばない(e):
     g = two(e); g.click('#bothPlay'); g.wait_for_timeout(2000); g.click('#bothPause'); g.wait_for_timeout(2500); x = drift(g)[0]; g.click('#ppA'); g.wait_for_timeout(1000)
     m = re.match(r'(\d+):([\d.]+)', g.evaluate(READ)[0]); assert abs(int(m[1]) * 60 + float(m[2]) - x) < .5, (x, m[0])
+
+
+@test
+def 遅れて届く時刻を補正する(e):
+    g = e.page('index.html', w=1200, h=900); g.fill('#urlA', 'https://youtu.be/LATE_______?t=10'); g.click('#loadA'); g.wait_for_timeout(900); g.click('#ppA'); g.wait_for_timeout(2500)
+    shown = "()=>{const m=document.querySelector('#timeA').textContent.match(/(\\d+):([\\d.]+)/);return +m[1]*60+ +m[2]}"
+    d = [g.evaluate(shown) - g.frame_locator('#plA iframe').locator('#o').evaluate('()=>{tick();return t}') for _ in range(5)]
+    assert all(abs(x) < .25 for x in d), d
 
 
 @test

@@ -43,8 +43,9 @@ function ytPlayer(box,v,tag,giveUp){
     seek(s){s=Math.max(0,s);this.t=s;this.ts=performance.now();this.hold=this.ts+500;clearTimeout(this.pend);
       const go=()=>{this.sent=performance.now();this.cmd('seekTo',[s,true])},w=180-(performance.now()-this.sent);w>0?this.pend=setTimeout(go,w):go()},
     // 動画から届いた知らせ（ytMessage の結果）を取り込む
-    take(d){this.alive=true;const n=d.now;if(typeof n.currentTime==='number'&&performance.now()>this.hold){this.t=n.currentTime;this.ts=performance.now()}
-      if(d.state!=null)this.setState(d.state);if(typeof n.playbackRate==='number'&&n.playbackRate!==this.rate){this.mark();this.rate=n.playbackRate}}};
+    // YouTubeが知らせる時刻は少し前に測った値のことがあるので、測ってからの経過（最大1秒）を足す。公式の部品（getCurrentTime）と同じ計算
+    take(d){this.alive=true;const n=d.now;if(d.state!=null)this.setState(d.state);if(typeof n.playbackRate==='number'&&n.playbackRate!==this.rate){this.mark();this.rate=n.playbackRate}
+      if(typeof n.currentTime==='number'&&performance.now()>this.hold){const m=n.currentTimeLastUpdated_,late=typeof m==='number'?Math.min(1000,Math.max(0,Date.now()-m*1000)):0;this.t=n.currentTime;this.ts=performance.now()-late}}};
   // 返事が来るまで呼びかける
   const hi=()=>p.send({event:'listening',id:tag,channel:'widget'});let tries=0;
   const h=setInterval(()=>{if(p.alive||!f.isConnected){clearInterval(h);return}if(giveUp&&document.visibilityState==='visible'&&++tries>45){clearInterval(h);giveUp();return}hi()},400);
