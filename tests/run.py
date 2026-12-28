@@ -202,7 +202,7 @@ def LogDiffは横画面で一覧と図が左右に並ぶ(e):
     g = log_diff(e, w=834, h=1100); g.click('#done'); r = lambda q: g.locator(q).first.bounding_box()
     for w, h in ((1080, 718), (1194, 744), (1366, 934)):
         g.set_viewport_size({'width': w, 'height': h}); g.evaluate('scrollTo(0,0)'); g.wait_for_timeout(400); m, l, c = r('#map'), r('#list'), r('#sp')
-        assert l['x'] + l['width'] <= m['x'] and m['width'] > w * .5 and c['y'] + c['height'] <= h, (m, l, c)
+        assert m['x'] + m['width'] <= l['x'] and m['width'] > w * .5 and c['y'] + c['height'] <= h, (m, l, c)
         eq(g.evaluate("(()=>{const c=document.querySelector('#mc');return Math.abs(c.width/c.height-c.clientWidth/c.clientHeight)<.02})()"), True, '回したあとに図がつぶれない')
     g.set_viewport_size({'width': 1080, 'height': 718}); h = g.locator('.hd').nth(3); h.click(); g.wait_for_timeout(900); assert 0 <= h.bounding_box()['y'] < 60, '開いたコーナーが上に来る'; assert abs(r('#map')['y'] - m['y']) < 2, '図は動かない'
 

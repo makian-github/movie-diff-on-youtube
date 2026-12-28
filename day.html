@@ -75,11 +75,11 @@ a{color:var(--b)}
 #edge{display:none}
 .app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
 .app main{padding-top:12px}.app .top{top:12px}
-/* 横に持ったiPad：左に差が大きい順の一覧、右にコース図とグラフ。右側は固定し、左だけスクロールする */
+/* 横に持ったiPad：左にコース図とグラフ、右に差が大きい順の一覧。左側は固定し、右だけスクロールする */
 @media(orientation:landscape) and (min-width:900px){
-main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(330px,5fr) minmax(0,8fr);grid-template-rows:auto auto 1fr;column-gap:12px;align-items:start}
-#mode{grid-area:1/1}#body{grid-area:2/1}main>nav{grid-area:3/1}#empty{grid-column:1/-1}
-.top{grid-area:1/2/4/3;position:sticky;top:0;height:var(--h);display:flex;flex-direction:column}.top>*{flex:none}
+main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr) minmax(330px,5fr);grid-template-rows:auto auto 1fr;column-gap:12px;align-items:start}
+#mode{grid-area:1/2}#body{grid-area:2/2}main>nav{grid-area:3/2}#empty{grid-column:1/-1}
+.top{grid-area:1/1/4/2;position:sticky;top:0;height:var(--h);display:flex;flex-direction:column}.top>*{flex:none}
 #map{flex:1 1 0;height:auto;min-height:180px}#spd canvas,#spd.off canvas{height:clamp(100px,19dvh,170px)}
 #mode{padding-top:8px}h1{margin-top:10px}
 .app main{--h:calc(100dvh - 12px)}}
