@@ -178,7 +178,7 @@ for(const k of KS){
   panes[k].innerHTML=`
   <div class="row"><span class="lbl">${k}</span>
     <input type="text" id="url${k}" placeholder="YouTubeのURLを貼り付け" autocomplete="off">
-    <button id="load${k}">読込</button></div>
+    <button id="load${k}">読込</button><button id="same${k}">${other[k]}と同じ動画</button></div>
   <div class="body">
     <aside class="marks">
       <button class="add" id="add${k}">＋ 基準点を記録</button>
@@ -204,7 +204,12 @@ const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).to
 const lapFmt=s=>{const m=Math.floor(s/60);return m>0?m+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1)+'秒'};
 
 // 基準点の保存・表示
-function saveMarks(k){if(vidOf[k])LS.set('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)))}
+// AとBが同じ動画か（1本の動画の中の、周どうしを比べる）。このときは基準点の一覧を共有し、選ぶ基準点は別々にする
+const isSame=()=>!!vidOf.A&&vidOf.A===vidOf.B;
+function saveMarks(k){
+  if(!vidOf[k])return;LS.set('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)));
+  if(isSame()){const o=other[k],t=mk(o);marks[o]=marks[k].map(m=>({...m}));active[o]=t==null?-1:marks[o].findIndex(m=>m.t===t);render(o)}
+}
 function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(LS.get('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
 function render(k){
   const ol=$('list'+k);
@@ -218,6 +223,8 @@ function render(k){
 }
 function renderLaps(){
   const n=Math.max(marks.A.length,marks.B.length),bar=$('lapbar');
+  if(isSame()){ // 同じ動画のときは、AとBで別々に選べるように並べる
+    bar.innerHTML=n?KS.map(k=>`<span class="small">${k}</span>`+marks[k].map((_,i)=>`<button data-k2="${k}" data-i="${i}" class="${active[k]===i?'on':''}">L${i+1}</button>`).join('')).join(''):'';return}
   bar.innerHTML=n?'<span class="small">基準点</span>'+Array.from({length:n},(_,i)=>`<button data-i="${i}" class="${active.A===i||(active.A<0&&active.B===i)?'on':''}">L${i+1}</button>`).join(''):'';
   const on=bar.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest',inline:'nearest'});
 }
@@ -226,7 +233,7 @@ const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 function selectMark(k,i){
   if(!marks[k][i])return;
   active[k]=i; seek(k,marks[k][i].t); render(k);
-  if($('link').checked){
+  if($('link').checked&&!isSame()){
     const o=other[k];
     if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o)}
     else info(o+'にはL'+(i+1)+'がありません');
@@ -250,11 +257,14 @@ function load(k){
   if(!v){info(k+'：URLを読み取れませんでした');return}
   LS.set('url'+k,raw);
   vidOf[k]=v.id; loadMarks(k); render(k);
+  $('link').disabled=isSame();
+  if(isSame())info('AとBは同じ動画です。基準点の一覧は共通で、AとBで別々の基準点を選ぶと、その周どうしを同時に再生して比べられます。');
   P[k]=ytPlayer($('pl'+k),v,k);
 }
 
 for(const k of KS){
   $('load'+k).onclick=()=>load(k);
+  $('same'+k).onclick=()=>{const u=$('url'+other[k]).value.trim();if(!u){info(other[k]+'の動画を先に読み込んでください');return}$('url'+k).value=u;load(k)};
   $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};
   $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
   $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.cmd(p.muted?'unMute':'mute');showMute(k,!p.muted)};
@@ -311,6 +321,7 @@ for(const k of KS)$('tog'+k).onclick=()=>setCtl(panes[k].classList.contains('clo
 if(LS.get('ctlOpen')==='0')setCtl(false);
 
 $('lapbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+  if(b.dataset.k2){selectMark(b.dataset.k2,i);return}
   if(marks.A[i])selectMark('A',i);else if(marks.B[i])selectMark('B',i)};
 function setCompact(on){
   document.body.classList.toggle('compact',on);

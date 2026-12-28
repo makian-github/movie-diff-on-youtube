@@ -267,6 +267,18 @@ def 基準点を選ぶと同じ差から始まる(e):
 
 
 @test
+def Diffは同じ動画の周どうしを比べられる(e):
+    g = e.page('index.html', w=1200, h=900); g.fill('#urlA', 'https://youtu.be/abcdefghijk?t=10'); g.click('#loadA'); g.wait_for_timeout(700); g.click('#sameB'); g.wait_for_timeout(700)
+    n = lambda k: g.locator(f'#list{k} li').count(); g.click('#addA'); eq((n('A'), n('B')), (1, 1), 'Aで記録するとBにも出る')
+    for _ in range(3): g.click('[data-k=B][data-d="1"]')
+    g.wait_for_timeout(600); g.click('#addB'); eq((n('A'), n('B')), (2, 2), 'Bで記録してもAの分は消えない')
+    g.locator('#listA .go').nth(0).click(); g.locator('#listB .go').nth(1).click(); g.wait_for_timeout(700); a, b = drift(g); assert abs(b - a - 3) < .05, (a, b)
+    g.click('#bothPlay'); g.wait_for_timeout(1500); a, b = drift(g); assert a > 10.8 and abs(b - a - 3) < .3, (a, b); g.click('#bothPause')
+    g.reload(); g.wait_for_timeout(900); eq((n('A'), n('B')), (2, 2)); g.click('#compactOn'); eq(g.locator('#lapbar button').count(), 4); g.locator('#lapbar [data-k2=B]').nth(0).click(); eq(g.locator('#lapbar .on').count(), 1)
+    g.locator('#compactOff').click(); g.locator('#listA .del').nth(0).click(); eq((n('A'), n('B')), (1, 1), '消すのも共通')
+
+
+@test
 def 開き直しても操作できる(e):
     # 前回の動画・基準点・表示が残った状態で開き直しても、すべてのボタンが動く
     g = two(e); g.click('#addA'); g.click('#addB'); g.reload(); g.wait_for_timeout(900)
@@ -356,6 +368,18 @@ def Dualはログを選ぶと同期した動画も入る(e):
     for k in (0, 1): q(k, 'select').select_option('log'); g.wait_for_timeout(700); eq(q(k, 'input[type=text]').input_value(), 'https://youtu.be/abcdefghijk'); assert '動画も入れました' in q(k, '.st').inner_text()
     g.click('#done'); g.wait_for_timeout(700); eq((g.locator('iframe').count(), g.locator('.adj:visible').count()), (2, 0), '同期のやり直しはいらない')
     g.click('#ctl [data-open]'); q(0, 'input[type=file]').set_input_files(F('new.bon4')); g.wait_for_timeout(700); eq(q(0, 'input[type=text]').input_value(), 'https://youtu.be/abcdefghijk', '同期したことがないログなら動画は変えない')
+
+
+@test
+def Dualは同じ走行の周どうしを比べられる(e):
+    g = e.page('dual.html', w=834, h=1130); g.click('#ctl [data-open]'); q = lambda k, i: g.locator('#dS section').nth(k).locator(i)
+    q(0, 'input[type=file]').set_input_files(F('old.bon4')); g.wait_for_timeout(600); q(0, 'input[type=text]').fill('https://youtu.be/abcdefghijk'); q(0, 'input[type=text]').blur(); g.wait_for_timeout(300); q(1, 'button').click(); g.wait_for_timeout(700)
+    g.click('#done'); g.wait_for_timeout(800); eq(g.locator('.adj:visible').count(), 2); vset(g, 'A', 100); g.select_option('#sA .adj select', '1'); g.click('#sA .adj .pri'); g.wait_for_timeout(300)
+    eq(g.locator('.adj:visible').count(), 0, '同期は片側だけでよい'); lap_to(g, 'A', 4); lap_to(g, 'B', 3); a, b = vget(g); assert abs(a - b - TRUE['old'][2]) < .1, (a, b)
+    # ログのない動画でも、記録は両側で共通
+    g.click('#ctl [data-open]'); q(0, 'select').select_option('-'); g.wait_for_timeout(400); q(1, 'button').click(); g.wait_for_timeout(500); g.click('#done'); g.wait_for_timeout(500)
+    for k, t in (('A', 50), ('B', 95.5), ('A', 144)): vset(g, k, t); g.click(f'#s{k} .adj .pri'); g.wait_for_timeout(200)
+    eq([g.locator(f'#s{k} .mks button').count() for k in 'AB'], [3, 3]); lap_to(g, 'A', 1); lap_to(g, 'B', 2); a, b = vget(g); assert abs(a - 50) < .05 and abs(b - 95.5) < .05, (a, b)
 
 
 @test

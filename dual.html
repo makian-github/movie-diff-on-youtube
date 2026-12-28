@@ -109,7 +109,7 @@ for(const k of KS){
   s.ad=el('div','','adj');$('s'+k).append(hd,s.box,s.ad);
   const x=el('section');x.append(el('h3',name));s.url=el('input');s.url.type='text';s.url.placeholder='YouTubeのURL';s.url.autocomplete='off';s.url.setAttribute('aria-label',name+'のYouTubeのURL');s.url.onchange=()=>{s.auto=false;setUrl(k)};
   s.st=el('p','','st');s.file=el('input');s.file.type='file';s.file.multiple=true;s.file.setAttribute('aria-label',name+'の走行ログ');s.file.onchange=async()=>{const f=[...s.file.files];s.file.value='';if(f.length)await takeLog(k,f)};
-  s.src=el('select');s.src.setAttribute('aria-label',name+'に保存済みのログを使う');s.src.onchange=()=>useSaved(k,s.src.value);x.append(s.url,s.st,s.file,s.src);$('dS').append(x)}
+  s.src=el('select');s.src.setAttribute('aria-label',name+'に保存済みのログを使う');s.src.onchange=()=>useSaved(k,s.src.value);x.append(s.url,s.st,s.file,s.src,b(other[k]+'と同じ動画・ログにする（同じ走行の周どうしを比べる）','',()=>copyFrom(k)));$('dS').append(x)}
 
 // ===== 時刻の計算 =====
 const lapsOf=s=>s.O?s.O.laps:s.marks.map((t,i)=>({n:i+1,s:t,T:s.marks[i+1]-t||null}));
@@ -134,7 +134,8 @@ function loadOff(s){s.off=null;if(!s.O)return;if(s.P&&s.P.sim){s.off=0;return}co
 function videoFor(key,now){let l=[];try{l=Object.keys(localStorage).filter(k=>k.startsWith('sync_')&&k.slice(16)==='_'+key).map(k=>k.slice(5,16))}catch(e){}
   const last=LS.get('logVid_'+key),lp=ytId(LS.get('logUrl')||'');return l.includes(now)?now:l.includes(last)?last:lp&&l.includes(lp.id)?lp.id:l[l.length-1]||null}
 function loadMarks(s){s.marks=[];if(!s.vid)return;try{s.marks=JSON.parse(LS.get('marks_'+s.vid)||'[]').filter(t=>typeof t==='number').sort((a,b)=>a-b)}catch(e){}} // Diff Player の基準点と共通
-const saveMarks=s=>LS.set('marks_'+s.vid,JSON.stringify(s.marks));
+// 計測線の記録を変える。同じ動画を両側に出しているときは、反対側にも反映する。選んでいる周は変えない
+function setMarks(s,m){m.sort((a,b)=>a-b);LS.set('marks_'+s.vid,JSON.stringify(m));for(const q of KS.map(k=>S[k]))if(q.vid===s.vid&&q.vid){const t=q.marks[q.n-1];q.marks=[...m];if(!q.O&&t!=null)q.n=Math.max(1,m.indexOf(t)+1)}}
 function setVideo(k,v){
   const s=S[k];s.box.querySelectorAll('iframe').forEach(e=>e.remove());s.P=null;s.vid=v?v.id:null;
   if(v&&navigator.onLine===false){s.phT.textContent='圏外のため、動画は出せません。';v=null;s.vid=null}else s.phT.textContent='';
@@ -179,10 +180,10 @@ function adjust(s){
   const pp=b('再生／停止','',()=>s.P.cmd(s.P.state===1?'pauseVideo':'playVideo'));
   if(s.O){const q=el('select');q.setAttribute('aria-label','合わせる周');q.append(...s.O.laps.map(l=>new Option(l.n+'周目の開始',l.n)));q.value=s.sl||s.n;q.onchange=()=>{s.sl=+q.value};
     A.replaceChildren(el('p','動画を、選んだ周で計測線を通過する瞬間に合わせて「ここで通過」を押します。1回合わせれば、ほかの周もそろいます。'),nud);const r=el('div','','row');
-    r.append(pp,q,b('ここで通過','pri',()=>{const l=s.O.laps[q.value-1];s.off=s.P.now()-l.s;LS.set(offKey(s),s.off.toFixed(3));LS.set('logVid_'+s.log.key,s.vid);s.n=l.n;s.adj=false;s.ref=0;refresh();msg(s.k+'を'+l.n+'周目で同期しました。')}));A.append(r)}
-  else{const m=el('div','','row mks');s.marks.forEach((t,i)=>m.append(b('L'+(i+1)+(s.marks[i+1]?' '+tm(s.marks[i+1]-t):'')+' ×','',()=>{s.marks.splice(i,1);saveMarks(s);refresh()})));
+    r.append(pp,q,b('ここで通過','pri',()=>{const l=s.O.laps[q.value-1];s.off=s.P.now()-l.s;LS.set(offKey(s),s.off.toFixed(3));LS.set('logVid_'+s.log.key,s.vid);s.n=l.n;s.adj=false;s.ref=0;const o=S[other[s.k]];if(o.log&&o.vid===s.vid&&o.log.key===s.log.key){loadOff(o);o.adj=false}refresh();msg(s.k+'を'+l.n+'周目で同期しました。')}));A.append(r)}
+  else{const m=el('div','','row mks');s.marks.forEach((t,i)=>m.append(b('L'+(i+1)+(s.marks[i+1]?' '+tm(s.marks[i+1]-t):'')+' ×','',()=>{setMarks(s,s.marks.filter(x=>x!==t));refresh()})));
     A.replaceChildren(el('p','ログのない動画です。計測線を通過する瞬間ごとに「記録」を押すと、周ごとに比べられます。'),nud);const r=el('div','','row');
-    r.append(pp,b('ここで通過（記録）','pri',()=>{const t=Math.round(s.P.now()*1000)/1000;if(s.marks.every(x=>Math.abs(x-t)>.2)){s.marks.push(t);s.marks.sort((a,b)=>a-b);saveMarks(s);if(s.marks.length===1)s.n=1;refresh()}}));A.append(r,m)}}
+    r.append(pp,b('ここで通過（記録）','pri',()=>{const t=Math.round(s.P.now()*1000)/1000;if(s.marks.every(x=>Math.abs(x-t)>.2)){setMarks(s,[...s.marks,t]);refresh()}}));A.append(r,m)}}
 
 // ===== 周と区間 =====
 const byTime=s=>lapsOf(s).filter(q=>q.T).sort((a,b)=>a.T-b.T),rank=(s,q)=>['★','2nd','3rd','4th','5th'][byTime(s).indexOf(q)]||'';
@@ -207,7 +208,8 @@ function rebuild(){
     else if(awayFrom(a.log,b.log.lo.filter((_,i)=>i%50===0).map((x,i)=>[x,b.log.la[i*50]]))>FAR)$('err').textContent='AとBで、コースが違うようです。Bのログは使っていません。';
     else try{b.O=build(b.log,crs.crs,base)}catch(e){$('err').textContent='Bのログ：'+(typeof e==='string'?e:'解析できませんでした')}}
   for(const s of [a,b]){if(!s.P&&s.log)s.P=clock();if(s.P&&s.P.sim&&!s.log)s.P=null;loadOff(s);
-    const n=+LS.get('duoLap'+s.k),l=lapsOf(s),t=byTime(s),same=s.k==='B'&&a.O&&a.O===b.O&&t[1];s.n=l[n-1]?n:t.length?(same?t[1]:t[0]).n:1;if(same&&s.n===a.n)s.n=t.find(q=>q.n!==a.n).n}
+    const n=+LS.get('duoLap'+s.k),l=lapsOf(s),t=byTime(s),same=s.k==='B'&&(a.O?a.O===b.O:!b.O&&a.vid&&a.vid===b.vid)&&t[1]; // 同じ走行なら、別の周にする
+   s.n=l[n-1]?n:t.length?(same?t[1]:t[0]).n:1;if(same&&s.n===a.n)s.n=t.find(q=>q.n!==a.n).n}
   if(open>=cs.length)open=-1;refresh();toHead()}
 function refresh(){ui();segs();drawn=''}
 function ui(){
@@ -268,6 +270,8 @@ async function takeLog(k,files){const list=[];for(const f of files){let why='';c
 // ほかのページや、反対側で読み込んだログを使う
 const SRC=[['log','Log Player'],['dayNow','Log Diff の今日'],['dayPast','Log Diff の過去'],['duoA','A'],['duoB','B']];
 async function saved(){const r=await Promise.all(SRC.map(([d])=>dbGet(d)));for(const k of KS)S[k].src.replaceChildren(new Option('保存済みのログから選ぶ…',''),...SRC.map(([d,n],i)=>r[i]&&d!=='duo'+k?new Option(n+'：'+(r[i].name||r[i].rc&&r[i].rc.name),d):null).filter(Boolean),...(S[k].rec?[new Option('ログを外す','-')]:[]))}
+async function copyFrom(k){const s=S[k],o=S[other[k]];if(!o.vid&&!o.log){say(other[k]+'の動画かログを先に選んでください');return}
+  await setRec(k,o.rec);if(s.vid!==o.vid){s.url.value=o.url.value;setUrl(k)}s.auto=false;ui()}
 async function useSaved(k,d){if(!d)return;await setRec(k,d==='-'?null:await dbGet(d))}
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
 function openDlg(){$('crsNote').textContent='';saved();$('dlg').showModal()}
