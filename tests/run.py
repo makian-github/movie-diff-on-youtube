@@ -234,6 +234,26 @@ def 補正中に止めても速度が戻る(e):
 
 
 @test
+def 開き直しても操作できる(e):
+    # 前回の動画・基準点・表示が残った状態で開き直しても、すべてのボタンが動く
+    g = two(e); g.click('#addA'); g.click('#addB'); g.reload(); g.wait_for_timeout(900)
+    eq(g.locator('iframe').count(), 2, '動画が戻る'); eq(g.locator('#listA li').count(), 1, '基準点が戻る')
+    g.click('#shareOpen'); assert g.is_visible('#expText'), '共有'; g.click('#shareClose')
+    g.click('#compactOn'); g.reload(); g.wait_for_timeout(900); assert g.is_visible('#compactOff'), 'コンパクト表示'; g.click('#compactOff')
+    g.click('#logOpen'); g.wait_for_timeout(400); assert g.url.endswith('log.html')
+    g.go_back(); g.wait_for_timeout(700); g.click('#dayOpen'); g.wait_for_timeout(400); assert g.url.endswith('day.html')
+
+
+@test
+def 記録が残った状態でも開ける(e):
+    # Log Player・Log Diff も、動画・同期・表示の設定が残った状態で開き直す
+    g = log_player(e); g.fill('#url', 'https://youtu.be/abcdefghijk'); g.click('#done'); g.wait_for_timeout(700); g.click('#syncGo'); g.select_option('#view', 'follow'); g.click('#zIn')
+    g.reload(); g.wait_for_timeout(900); eq(g.locator('iframe').count(), 1); assert not g.is_visible('#sync'); g.click('#laps button[data-i="2"]'); g.wait_for_timeout(500); assert '2周目' in g.inner_text('#lapL')
+    g = log_diff(e); g.click('#done'); g.click('#views [data-v=follow]'); g.click('#zIn'); g.click('#tv'); g.click('#al [data-a=t]'); g.locator('.hd').first.click(); g.click('.more .al [data-a=m]')
+    g.reload(); g.wait_for_timeout(900); eq(g.get_attribute('#tv', 'aria-pressed'), 'false'); g.locator('.hd').first.click(); g.wait_for_timeout(300); assert g.is_visible('.more canvas')
+
+
+@test
 def 基準点の共有(e):
     g = two(e); g.click('#addA'); g.click('#addB'); g.click('#shareOpen'); u = g.input_value('#expText')
     h = e.page(u[len(e.url):], w=1200, h=900); h.click('#impYes'); h.wait_for_timeout(400); eq([h.locator(f'#list{k} li').count() for k in 'AB'], [1, 1])

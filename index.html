@@ -280,7 +280,6 @@ for(const k of KS){
     else{b.dataset.arm=1;b.textContent='もう一度押すと消去';setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent='すべて消去'}},3000)}
   };
   render(k);
-  const s=LS.get('url'+k);if(s){$('url'+k).value=s;load(k)}
 }
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;stopAlign();seek(k,ct(k)+ +b.dataset.d)});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const g=al?al.want:gap();stopAlign();for(const k of KS)seek(k,ct(k)+ +b.dataset.s);alignPlaying(g)});
@@ -321,6 +320,8 @@ $('resync').onclick=()=>{
   stopAlign();seek('B',ct('A')+wantGap());alignPlaying();
 };
 rate.onchange=()=>{const g=al&&al.want;stopAlign();both(p=>p.setRate(+rate.value));if(g!=null)alignPlaying(g)};
+// 前回の動画を開き直す（ここより上の準備がすべて済んでから）
+for(const k of KS){const s=LS.get('url'+k);if(s){$('url'+k).value=s;load(k)}}
 
 // 操作ボタンの折りたたみ（A・B共通、状態を保存）
 function setCtl(open){
