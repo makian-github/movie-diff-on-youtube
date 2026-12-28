@@ -80,13 +80,13 @@ def bon4(line, grips, start, la0=LA0, lo0=LO0):
     return b''.join(out), [b - a for a, b in zip(cross, cross[1:])]
 
 
-def racechrono(b, clock=0.5, seed=0):
-    """.bon4 と同じ走行を RaceChrono で記録したもの。位置は1秒に1回、車のデータは約0.7秒に1回。スマホの時計は clock 秒遅れている。
+def racechrono(b, clock=0.5, hz=1):
+    """.bon4 と同じ走行を RaceChrono で記録したもの。位置は1秒に hz 回（外付けGPSなら20）、車のデータは約0.7秒に1回。スマホの時計は clock 秒遅れている。
     アクセルは加速中が開、回転数は車速に比例。(rczの中身, CSVの中身) を返す"""
     R = [struct.unpack('<HHiiHHHHBBBBBB', b[i:i + 26]) for i in range(8, len(b) - 25, 26)]
     T = [datetime.datetime(*r[7:13], tzinfo=datetime.timezone.utc).timestamp() + r[13] / 100 for r in R]
     n = len(R); at = lambda t: min(n - 1, max(0, round((t - T[0]) * 20)))
-    gt = [float(t) for t in range(math.ceil(T[0]), int(T[-1]) + 1)]
+    gt = [math.ceil(T[0]) + i / hz for i in range((int(T[-1]) + 1 - math.ceil(T[0])) * hz)]
     ot = [T[0] + 1 + i * .73 for i in range(int((T[-1] - T[0] - 2) / .73))]
     spd = [R[at(t)][1] / 100 for t in ot]
     thr = [7 + 85 * (R[at(t + .2)][1] > R[at(t - .2)][1] + 20) for t in ot]
@@ -102,7 +102,7 @@ def racechrono(b, clock=0.5, seed=0):
         for k, v in f.items(): q.writestr(k, v)
     out = ['This file is created using RaceChrono Pro ( http://racechrono.com/ ).', 'Format,3', 'Session title,"Test"', '',
            'timestamp,lap_number,device_update_rate,latitude,longitude,speed,rpm,speed,throttle_pos', 'unix time,,Hz,deg,deg,m/s,rpm,m/s,%', ',,100: gps,100: gps,100: gps,100: gps,200: obd,200: obd,200: obd']
-    for i in range((len(gt) - 1) * 20):
+    for i in range((len(gt) - 1) * 20 if hz == 1 else 0):
         t = gt[0] + i / 20; k = i // 20; w = i % 20 / 20; p, q = R[at(gt[k])], R[at(gt[k + 1])]; j = int((t - ot[0]) // .73)
         obd = ['', '', '']
         if 0 <= j < len(ot) - 1: u = (t - ot[j]) / .73; s = spd[j] + (spd[j + 1] - spd[j]) * u; obd = [f'{s * 200 + 900:.3f}', f'{s:.5f}', f'{thr[j] + (thr[j + 1] - thr[j]) * u:.4f}']
@@ -135,8 +135,8 @@ def write(d):
     new, t_new = bon4(SHORT, [6.5, 7.5, 9.2, 8.5], (2030, 5, 1, 1, 0, 0))
     long, t_long = bon4(LONG, [8, 9, 10], (2030, 6, 1, 1, 0, 0))
     away, t_away = bon4(SHORT, [8, 9, 10], (2030, 7, 1, 1, 0, 0), **far)
-    rcz, csv = racechrono(new); rcz2, _ = racechrono(old)
-    for name, b in {'new.rcz': rcz, 'new.csv': csv, 'old.rcz': rcz2, 'old.bon4': old, 'new.bon4': new, 'long.bon4': long, 'away.bon4': away,
+    rcz, csv = racechrono(new); rcz2, _ = racechrono(old); rcz20, _ = racechrono(new, hz=20)
+    for name, b in {'gps20.rcz': rcz20, 'new.rcz': rcz, 'new.csv': csv, 'old.rcz': rcz2, 'old.bon4': old, 'new.bon4': new, 'long.bon4': long, 'away.bon4': away,
                     'short.pth': pth(SHORT), 'long.pth': pth(LONG), 'away.pth': pth(SHORT, **far),
                     'line.cln': cln(), 'away.cln': cln(**far), 'sector.sci': b'1.0,2.0\n3.0,4.0\n', 'short.txt': pth(SHORT)}.items():
         (d / name).write_bytes(b)

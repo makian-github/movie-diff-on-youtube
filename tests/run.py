@@ -233,6 +233,11 @@ def RaceChronoだけでも使える(e):
 
 
 @test
+def RaceChronoの外付けGPSだけで正確に測れる(e):
+    g = log_player(e, 'gps20.rcz'); assert '20Hz' in g.inner_text('#nLog') and '誤差があります' not in g.inner_text('#nLog'); close_to(laps(g), [round(t, 2) for t in TRUE['new']], .06); assert g.is_visible('.ms') or g.locator('.ms [data-mt=rpm]').count()
+
+
+@test
 def アクセルと回転数を比べる(e):
     g = log_diff(e); assert not g.is_visible('#spd .ms'); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); g.set_input_files('#fPast', F('old.rcz')); g.wait_for_timeout(900)
     assert '＋ new.rcz' in g.inner_text('#sNow') and '＋ old.rcz' in g.inner_text('#sPast'); g.click('#done')

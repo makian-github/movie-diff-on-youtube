@@ -78,7 +78,7 @@ function rcLog(d){
 
 // ===== 1つの走行にまとめる。保存する形は {name, b:.bon4の中身, rc:{name, d}}（どちらか片方だけでもよい） =====
 function openRec(rec){
-  if(!rec.b){const log=rcLog(rec.rc.d);log.info=log.rough?'位置が約'+Math.round(1/rec.rc.d.gps.hz)+'秒に1回の記録なので、タイムは0.3秒ほど、位置は5〜20mほどの誤差があります。同じ走行の .bon4 も選ぶと正確になります。':'';return {name:rec.rc.name,log}}
+  if(!rec.b){const log=rcLog(rec.rc.d);log.info=log.rough?'位置が約'+Math.round(1/rec.rc.d.gps.hz)+'秒に1回の記録なので、タイムは0.3秒ほど、位置は5〜20mほどの誤差があります。同じ走行の .bon4 も選ぶと正確になります。':'RaceChronoのGPS（'+Math.round(rec.rc.d.gps.hz)+'Hz）の位置を使っています。';return {name:rec.rc.name,log}}
   const log=parseLog(rec.b),s=rec.rc&&syncRc(log,rec.rc.d);if(s){attach(log,rec.rc.d,s.off);log.info='＋ '+rec.rc.name+'（時計のずれ '+(s.off<0?'−':'+')+Math.abs(s.off).toFixed(2)+'秒を補正）'}
   return {name:rec.name,log}}
 // 選んだファイル（inspect の結果）を足す。同じ走行の .bon4 と RaceChrono は組にし、別の走行なら入れ替える
