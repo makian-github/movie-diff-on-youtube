@@ -211,26 +211,15 @@ READ = "()=>['A','B'].map(k=>document.querySelector('#time'+k).textContent)"
 
 
 @test
-def 同時再生のずれを自動で直す(e):
-    g = two(e)
-    for k in 'AB': g.click('#add' + k)
-    g.click('#listA .go'); g.wait_for_timeout(400); g.click('#bothPlay'); g.wait_for_timeout(1300)
-    a, b = drift(g); assert b - a - 30 > .5, ('はじめはずれている', a, b)
-    g.wait_for_timeout(5000); a, b = drift(g); assert abs(b - a - 30) < .08, ('直っていない', b - a - 30)
-    g.click('#bothPause'); g.wait_for_timeout(500); a, b = drift(g); t = g.evaluate(READ); assert abs(b - a - 30) < .08, (a, b, t)
-    # 止めてしばらくたってから再生しても、時刻が飛ばない
-    g.wait_for_timeout(2000); x = drift(g)[0]; g.click('#ppA'); g.wait_for_timeout(1000); m = re.match(r'(\d+):([\d.]+)', g.evaluate(READ)[0]); assert abs(int(m[1]) * 60 + float(m[2]) - x) < .5, (x, m[0])
+def 止めてから再生しても時刻が飛ばない(e):
+    g = two(e); g.click('#bothPlay'); g.wait_for_timeout(2000); g.click('#bothPause'); g.wait_for_timeout(2500); x = drift(g)[0]; g.click('#ppA'); g.wait_for_timeout(1000)
+    m = re.match(r'(\d+):([\d.]+)', g.evaluate(READ)[0]); assert abs(int(m[1]) * 60 + float(m[2]) - x) < .5, (x, m[0])
 
 
 @test
-def 一番遅い速度でもずれを直す(e):
-    g = two(e); g.select_option('#rate', '0.25'); g.click('#bothPlay'); g.wait_for_timeout(6000); a, b = drift(g); assert abs(b - a - 30) < .08, b - a - 30
-
-
-@test
-def 補正中に止めても速度が戻る(e):
-    g = two(e); g.click('#bothPlay'); g.wait_for_timeout(2400); g.click('#bothPause'); g.wait_for_timeout(300); x = drift(g)
-    g.click('#ppB'); g.wait_for_timeout(2100); y = drift(g); assert 1.7 < y[1] - x[1] < 2.3, (x, y)
+def 基準点を選ぶと同じ差から始まる(e):
+    g = two(e); g.click('#addA'); g.click('#addB'); g.click('#listA .go'); g.wait_for_timeout(500); g.click('#bothPlay'); g.wait_for_timeout(300); g.click('#bothPause'); g.wait_for_timeout(700)
+    g.click('#resync'); g.wait_for_timeout(700); a, b = drift(g); assert abs(b - a - 30) < .3, (a, b)
 
 
 @test

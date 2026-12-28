@@ -225,10 +225,10 @@ const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 
 function selectMark(k,i){
   if(!marks[k][i])return;
-  stopAlign(); active[k]=i; seek(k,marks[k][i].t); render(k);
+  active[k]=i; seek(k,marks[k][i].t); render(k);
   if($('link').checked){
     const o=other[k];
-    if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o);alignPlaying()}
+    if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o)}
     else info(o+'にはL'+(i+1)+'がありません');
   }
 }
@@ -248,7 +248,7 @@ const seek=(k,s)=>{if(P[k])P[k].seek(s)};
 function load(k){
   const raw=$('url'+k).value, v=ytId(raw);
   if(!v){info(k+'：URLを読み取れませんでした');return}
-  stopAlign(); LS.set('url'+k,raw);
+  LS.set('url'+k,raw);
   vidOf[k]=v.id; loadMarks(k); render(k);
   P[k]=ytPlayer($('pl'+k),v,k);
 }
@@ -256,7 +256,7 @@ function load(k){
 for(const k of KS){
   $('load'+k).onclick=()=>load(k);
   $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};
-  $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;stopAlign();p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
+  $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
   $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.cmd(p.muted?'unMute':'mute');showMute(k,!p.muted)};
   $('add'+k).onclick=()=>{
     if(!P[k]){info(k+'：先に動画を読み込んでください');return}
@@ -281,45 +281,24 @@ for(const k of KS){
   };
   render(k);
 }
-document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;stopAlign();seek(k,ct(k)+ +b.dataset.d)});
-document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const g=al?al.want:gap();stopAlign();for(const k of KS)seek(k,ct(k)+ +b.dataset.s);alignPlaying(g)});
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});
 
 const both=f=>{for(const k of KS)if(P[k])f(P[k])};
 const rate=$('rate');
-
-// ===== 2本の動き出しのずれを直す =====
-// 再生や頭出しを指示してから実際に動き出すまでの時間は、動画ごとに違う。そこで、2本とも動き出してから差を測り、
-// 進んでいるほうを少しの間だけ遅くしてそろえる（止めて待つと、端末によっては再生が再開しないため）
-const RATES=[.25,.5,.75,1,1.25,1.5,2];let al=null;
-const gap=()=>ct('B')-ct('A');
-// そろえたい差（Bの時刻−Aの時刻）。基準点を両方で選んでいればそれに、なければ今の差にする
-const wantGap=()=>{const a=mk('A'),b=mk('B');return a!=null&&b!=null?b-a:gap()};
-function stopAlign(){if(!al)return;clearInterval(al.h);const s=al.slow;al=null;if(s&&P[s.k])P[s.k].setRate(+rate.value)}
-function align(want){
-  stopAlign();if(!P.A||!P.B)return;
-  const a=al={want,slow:null,n:0,d:[],wait:performance.now()+600,end:performance.now()+20000};
-  a.h=setInterval(()=>{const t=performance.now(),r=+rate.value;
-    if(a.slow){if(t>=a.slow.until){P[a.slow.k].setRate(r);a.slow=null;a.d=[];a.wait=t+500}return}
-    if(t>a.end){stopAlign();return}
-    if(t<a.wait||KS.some(k=>P[k].state!==1||P[k].reports<2)){a.d=[];return} // まだ動き出していない
-    a.d.push(gap()-want);if(a.d.length<6)return;
-    const d=a.d.reduce((x,y)=>x+y)/a.d.length;a.d=[];
-    if(Math.abs(d)<.05||Math.abs(d)>3||++a.n>3){stopAlign();return} // そろった／広告などで大きく違う／何度やってもそろわない
-    const ahead=d>0?'B':'A',low=RATES.filter(x=>x<=r/2).pop(),k=low?ahead:other[ahead],q=low||RATES.find(x=>x>=r*2); // 一番遅い速度のときは、遅れているほうを速くする
-    P[k].setRate(q);a.slow={k,until:t+Math.abs(d)/Math.abs(r-q)*1000}},100);
-}
-const alignPlaying=(want=wantGap())=>{if(P.A&&P.B&&P.A.state===1&&P.B.state===1)align(want)};
 $('bothPlay').onclick=()=>{
-  const want=wantGap();
-  if(P.A&&P.B&&Math.abs(gap()-want)>.02) seek('B',ct('A')+want);
-  both(p=>p.cmd('playVideo'));align(want);
+  const a=mk('A'),b=mk('B');
+  if(a!=null&&b!=null&&P.A&&P.B) seek('B',b+(ct('A')-a));
+  both(p=>p.cmd('playVideo'));
 };
-$('bothPause').onclick=()=>{stopAlign();both(p=>p.cmd('pauseVideo'))};
+$('bothPause').onclick=()=>both(p=>p.cmd('pauseVideo'));
 $('resync').onclick=()=>{
-  if(mk('A')==null||mk('B')==null){info('再同期するには、AとBそれぞれで基準点を選んでください');return}
-  stopAlign();seek('B',ct('A')+wantGap());alignPlaying();
+  const a=mk('A'),b=mk('B');
+  if(a==null||b==null){info('再同期するには、AとBそれぞれで基準点を選んでください');return}
+  seek('B',b+(ct('A')-a));
 };
-rate.onchange=()=>{const g=al&&al.want;stopAlign();both(p=>p.setRate(+rate.value));if(g!=null)alignPlaying(g)};
+rate.onchange=()=>both(p=>p.setRate(+rate.value));
+
 // 前回の動画を開き直す（ここより上の準備がすべて済んでから）
 for(const k of KS){const s=LS.get('url'+k);if(s){$('url'+k).value=s;load(k)}}
 
