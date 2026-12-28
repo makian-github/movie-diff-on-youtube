@@ -243,6 +243,13 @@ def アクセルと回転数を比べる(e):
     g.reload(); g.wait_for_timeout(800); eq(g.get_attribute('#spd [data-mt=rpm]', 'aria-pressed'), 'true')
 
 
+@test
+def アクセルと回転数のコメントが出る(e):
+    g = log_diff(e); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); eq(g.locator('.ped').count(), 0, '片方だけなら出ない'); assert '両方の周に' in g.text_content('#note')
+    g.click('#done'); g.click('#mode [data-m=now]'); g.click('#pkB'); g.locator('#plL button').nth(1).click(); g.wait_for_timeout(400)  # 一番遅い1周目
+    t = ' '.join(g.locator('.ped').all_inner_texts()); assert re.search(r'回転数が低い（[\d,]+→[\d,]+）', t), t; assert '両方の周に' not in g.text_content('#note')
+
+
 # ===== Diff Player =====
 def drift(g): return [g.frame_locator(f'#pl{k} iframe').locator('#o').evaluate('()=>{tick();return t}') for k in 'AB']
 

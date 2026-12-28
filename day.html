@@ -146,6 +146,20 @@ function part(q,c){ // 1周の、ある区間の中身（2mごと）
   let hard=null,brk=null;for(let m=Math.max(c.a,8);m<low.m;m+=2){const g=G(m);if(!hard||g<hard.g)hard={g,m}}
   if(hard&&hard.g<-.35){let m=hard.m;while(m>Math.max(c.a-40,8)&&G(m)<-.25)m-=1;if(m>10)brk=m}
   return {r,low,brk,t:pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t}}
+// アクセルと回転数の違い（両方の周に値があるときだけ）。記録は約0.7秒おきなので、小さな差は言わない
+// 見る範囲は、一番遅い所から先の立ち上がり（150mまで）。bad：比べる周のほうが遅いとき
+function pedal(a,b,c,bad){
+  const M=q=>{const e=Math.min(c.b,q.low.m+150),x=q.r.filter(p=>p.m>=q.low.m&&p.m<=e),mean=k=>{const v=x.map(p=>p[k]).filter(isFinite);return v.length>x.length*.8&&v.length>3?v.reduce((s,y)=>s+y)/v.length:null};
+      // アクセルオン：一番閉じた所のあと、半分まで開いた地点
+      let on=null,lo=null;q.r.forEach((p,i)=>{if(p.m>=q.low.m-40&&p.m<=q.low.m+60&&isFinite(p.thr)&&(lo==null||p.thr<=q.r[lo].thr))lo=i});
+      if(lo!=null&&q.r[lo].thr<40)for(let i=lo+1;i<q.r.length;i++)if(q.r[i].thr>=50){on=q.r[i].m;break}
+      const g=x.filter(p=>p.v>20&&p.rpm>1500).map(p=>p.rpm/p.v).sort((s,t)=>s-t);return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g.length>3?g[g.length>>1]:null}},
+    A=M(a),B=M(b),w=[],t=(x,y)=>'（'+x+'→'+y+'）',f=x=>(Math.round(x/100)*100).toLocaleString('ja-JP'),worse=(x,y,min)=>bad?x-y>=min:y-x>=min;
+  if(A.on!=null&&B.on!=null&&worse(-A.on,-B.on,14))w.push('アクセルオンが約'+Math.round(Math.abs(B.on-A.on)/5)*5+'m'+(bad?'遅い':'早い'));
+  else if(bad&&A.on!=null&&B.on==null&&B.shut)w.push('この区間でアクセルを半分まで開けていない');
+  if(A.thr!=null&&B.thr!=null&&worse(A.thr,B.thr,10))w.push('アクセル開度が'+(bad?'低い':'高い')+t(A.thr.toFixed(0),B.thr.toFixed(0)+'%'));
+  if(A.rpm!=null&&B.rpm!=null&&worse(A.rpm,B.rpm,300)){const r=A.gear&&B.gear?A.gear/B.gear:1;w.push('回転数が'+(bad?'低い':'高い')+t(f(A.rpm),f(B.rpm))+(bad&&r>1.15?'、高いギアのようです':!bad&&r<1/1.15?'、低いギアのようです':''))}
+  return w.join('、')}
 function compare(){
   rows=cs.map((c,i)=>{const a=part(A.q,c),o={i,c,a};if(!B)return o;
     const b=part(B.q,c),d=b.t-a.t,why=[],bad=d>0;
@@ -154,7 +168,7 @@ function compare(){
     const dl=b.low.v-a.low.v;if(bad?dl<=-1.5:dl>=1.5)why.push((c.dip?'一番遅い所が ':'曲がりの中ほどが ')+a.low.v.toFixed(0)+'→'+b.low.v.toFixed(0)+'km/h');
     if(why.length<2&&Math.abs(w.g)>=3&&Math.abs(w.m-a.low.m)>25)why.push((w.m>a.low.m?(w.m>base.len-60?'計測線の手前で ':w.m-a.low.m>120?'その先の'+w.m+'mで ':'立ち上がりで '):'進入で ')+w.a.toFixed(0)+'→'+w.b.toFixed(0)+'km/h');
     if(!why.length)why.push(Math.abs(d)<.03?'ほぼ同じ':bad?'全体に少しずつ遅い':'全体に少しずつ速い');
-    return Object.assign(o,{b,d,why:why.join('、'),w})});
+    return Object.assign(o,{b,d,why:why.join('、'),ped:Math.abs(d)<.03?'':pedal(a,b,c,bad),w})});
   if(B)rows.sort((x,y)=>y.d-x.d)}
 
 // ===== 描画 =====
@@ -272,7 +286,7 @@ function draw(){
   const mx=B?Math.max(.05,...rows.map(r=>Math.abs(r.d))):1;
   $('list').replaceChildren(...rows.map(r=>{
     const it=el('div','','item'+(r.i===open?' on':'')),h=el('button','','hd'),d=el('span','','d');h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);h.append(el('b',cName(r.i)),d);
-    if(B){if(Math.abs(r.d)>=.005)d.classList.add(r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=el('span','','bar'),i=el('i');i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);h.append(bar,el('span',r.why,'why'))}
+    if(B){if(Math.abs(r.d)>=.005)d.classList.add(r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=el('span','','bar'),i=el('i');i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);h.append(bar,el('span',r.why,'why'));if(r.ped)h.append(el('span',r.ped,'why ped'))}
     else d.textContent=r.a.low.v.toFixed(0)+'km/h';
     h.onclick=()=>{open=open===r.i?-1:r.i;pan={x:0,y:0};if(open>=0){cur=r.a.low.m;syncT();tau=0;moved=seek=false}else moved=view==='follow';draw();const e=document.querySelector('.hd[data-i="'+r.i+'"]');e.focus({preventScroll:true});if(open>=0){const t=getComputedStyle(document.querySelector('main')).display==='grid'?0:$('top').getBoundingClientRect().bottom,y=e.getBoundingClientRect().top;scrollBy({top:y-t-8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
     it.append(h);
@@ -281,7 +295,7 @@ function draw(){
       c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>rename(r.i);
       const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'),b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
     return it}));
-  const cross=B&&A.k!==B.k;$('note').textContent=(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
+  const cross=B&&A.k!==B.k;const hasP=w=>O[w.k].more.length>0;$('note').textContent=(B&&hasP(A)!==hasP(B)?'アクセルと回転数のコメントは、両方の周にRaceChronoのデータがあるときに出ます。':'')+(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMs();drawMap();drawSpeed()}
 let nmi=-1;
 function rename(i){nmi=i;$('nmT').textContent=(i+1)+'コーナーの名前';const n=names().find(n=>near(n,cs[i]));$('nmI').value=n?n.n:'';$('nm').showModal()}
