@@ -2,6 +2,8 @@
 'use strict';
 // グラフで切り替えられる値。k：グラフの目盛りにするときに割る数
 const METRIC={v:{n:'車速',u:'km/h',k:1,st:40},thr:{n:'アクセル',u:'%',k:1,st:50},rpm:{n:'回転数',u:'rpm',k:1000,st:2}};
+// アクセル全閉と全開のときの記録値（%）。S2000の値で固定。別の車のデータを使うときは、ここを見直す
+const THR=[17/2.55,234/2.55]; // 6.67%と91.76%
 const mText=(m,p)=>p&&isFinite(p[m])?Math.round(p[m]).toLocaleString('ja-JP'):'–';
 
 // ===== ファイルの読み取り。結果は {gps:{t,la,lo,v,hz}, ch:{spd,thr,rpm}, key}。時刻はすべて1970年からの秒 =====
@@ -45,8 +47,7 @@ function tidyRc(g,ch){
   const key='rc_'+Math.round(g.t[0]*10)+'_'+keep.length;for(const k of ['t','la','lo','v'])if(g[k])g[k]=keep.map(i=>g[k][i]);g.hz=1/dt;
   if(ch.spd)ch.spd.v=ch.spd.v.map(x=>x*3.6);
   for(const k in ch)if(ch[k].t.length<20)delete ch[k];
-  if(ch.thr){ // 車によって全閉が7%、全開が92%などになるので、その走行の一番下と一番上を0〜100%にする
-    let a=1e9,b=-1e9;for(const x of ch.thr.v){a=Math.min(a,x);b=Math.max(b,x)}if(b-a>50)ch.thr.v=ch.thr.v.map(x=>(x-a)/(b-a)*100)}
+  if(ch.thr)ch.thr.v=ch.thr.v.map(x=>clamp((x-THR[0])/(THR[1]-THR[0])*100,0,100));
   return {gps:g,ch,key}}
 
 // ===== 時刻合わせ =====
