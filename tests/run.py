@@ -258,10 +258,10 @@ def アクセルと回転数のコメントが出る(e):
 @test
 def Claudeに相談する文を作る(e):
     g = log_diff(e); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); g.click('#done'); d = {x.split('\n')[0]: x.split('\n')[1].replace('−', '-') for x in g.locator('.hd').all_inner_texts()}
-    g.click('#advB'); g.fill('#advQ', 'テストの質問'); t = g.input_value('#advT'); assert 'テストの質問' in t and 'short' in t and 'アクセル' in t, t[:400]
+    g.click('#tellB'); g.fill('#tellQ', 'テストの質問'); t = g.input_value('#tellT'); assert 'テストの質問' in t and 'short' in t and 'アクセル' in t, t[:400]
     for k, v in d.items(): m = re.search('【' + k + r'】.*?秒（([-+][\d.]+)）', t); assert abs(float(m[1]) - float(v)) < .011, (k, v, m[1])
     assert not re.search(r'NaN|undefined|null|Infinity', t) and '150.0' not in t and '10.00' not in re.sub(r'\d{3}', '', t[:200]), '座標や壊れた値が入らない'; assert 1500 < len(t) < 12000, len(t)
-    g.click('#advX'); g.click('#pkB'); g.locator('#plL button').first.click(); g.click('#advB'); assert 'この周：' in g.input_value('#advT') and '→' not in g.input_value('#advT').split('# コーナー')[1].split('# データ')[0], '1周だけでも作れる'
+    g.click('#tellX'); g.click('#pkB'); g.locator('#plL button').first.click(); g.click('#tellB'); assert 'この周：' in g.input_value('#tellT') and '→' not in g.input_value('#tellT').split('# コーナー')[1].split('# データ')[0], '1周だけでも作れる'
 
 
 # ===== Diff Player =====
@@ -441,6 +441,14 @@ def 必要なファイルがすべて圏外保存に入っている(e):
     for p in ROOT.glob('*.html'):
         assert p.name in files, p.name
         for u in re.findall(r'(?:src|href)="([\w-]+\.\w+)"', p.read_text()): assert u in files, (p.name, u)
+
+
+@test
+def 広告と間違われる名前を使っていない(e):
+    # 広告ブロッカーは ad・adv・banner などの名前の部品やファイルを隠すことがある
+    for p in [*ROOT.glob('*.html'), *ROOT.glob('*.js')]: assert not re.match(r'(ad|ads|adv)([-_A-Z.]|$)', p.name), p.name
+    for p in ROOT.glob('*.html'):
+        n = re.findall(r'\b(?:id|class)="([^"$]+)"', p.read_text()); bad = [x for v in n for x in v.split() if re.match(r'(ad|ads|adv|advert\w*|sponsor\w*)([-_A-Z]|$)', x)]; eq(bad, [], p.name)
 
 
 @test
