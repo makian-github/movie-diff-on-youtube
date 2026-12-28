@@ -36,11 +36,11 @@ main{max-width:1500px;margin:0 auto;padding:8px;display:grid;gap:8px;min-height:
 #num td:nth-child(2){color:var(--b)}#num td:nth-child(3){color:var(--acc)}
 #gap{text-align:center;font-size:34px;font-weight:700;line-height:1.2}#gapT{text-align:center;font-size:14px;color:var(--mute)}
 .bad{color:var(--acc)}.good{color:var(--good)}
-#gr{grid-column:1/-1;padding:6px}#gr canvas{width:100%;height:150px;display:block;touch-action:pan-y;cursor:ew-resize}
+#gr{grid-column:1/-1;padding:6px}#gr .cw{position:relative;height:150px}#gr canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:ew-resize}
 .al{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;max-width:420px}.al button{flex:1;border:0;border-radius:0;min-height:36px;padding:2px 4px;font-size:14px}
 #segs{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}#segs button{flex:none;font-variant-numeric:tabular-nums;font-size:15px}#segs b{margin-left:6px}#segs [aria-pressed=true] b{color:inherit}
-#ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}#ctl .pri{min-width:130px}#ctl select{margin-left:auto}
-#foot{grid-column:1/-1;display:grid;gap:8px}#msg{margin:0}#msg:empty{display:none}
+#ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}#ctl .pri{min-width:130px}#ctl select{margin-left:auto}#msg:empty{display:none}#ctl #msg{flex:1 0 100%;order:9;align-self:center;min-height:0}
+#foot{grid-column:1/-1;display:grid;gap:8px}
 .small{font-size:14px;color:var(--mute);margin:0}
 nav.pages{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(620px,94vw)}dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -52,12 +52,14 @@ dialog h2{font-size:19px;margin:0 0 12px}dialog h3{font-size:16px;margin:0}dialo
 #plL button[aria-pressed=true]{background:light-dark(#e6ecf8,#2b3447);color:var(--ink)}
 .crsPick{display:grid;gap:2px;font-size:14px;color:var(--mute)}.crsPick select{width:100%;font-size:16px}
 .crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
-/* 横に持ったとき：動画の下に、コース図・数値・グラフを横に並べる */
+/* 横に持ったとき：動画から再生ボタンまでを1画面に収める。動画は幅いっぱいまで大きくし、残りの高さを図とグラフに使う（ページのリンクは画面の下） */
 @media(orientation:landscape) and (min-width:900px){
-main{grid-template-rows:auto minmax(210px,1fr) auto auto auto;grid-template-columns:repeat(6,minmax(0,1fr))}.side{grid-column:span 3}
-.vid{aspect-ratio:auto;height:min(calc((100vw - 24px)/2*.5625),46dvh)}
-#mid{grid-column:span 3}#gr{grid-column:span 3;display:grid;grid-template-rows:auto minmax(0,1fr)}#gr canvas{height:100%;min-height:150px}
-#num{padding:6px 12px;gap:2px}#num td{font-size:18px;padding-top:0;padding-bottom:0}#gap{font-size:26px}}
+main{--h:100dvh;gap:6px 8px;padding:6px 8px;min-height:calc(var(--h) + 60px);grid-template-rows:auto minmax(170px,1fr) auto auto auto;grid-template-columns:repeat(6,minmax(0,1fr))}.side{grid-column:span 3}
+.hd button{min-height:38px;padding:4px 12px}.vid{aspect-ratio:auto;height:min(calc((min(100vw,1500px) - 24px)*.28125),calc(var(--h) - 338px))}
+#mid{grid-column:span 3}#gr{grid-column:span 3;display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px}#gr .cw{height:auto}.al button{min-height:32px}
+#num{padding:4px 12px;gap:2px}#num th{font-size:14px;padding:0}#num td{font-size:18px;line-height:1.3;padding:0 0 0 8px}#gap{font-size:24px}#gapT{font-size:12px}
+#segs{padding:0;scrollbar-width:none}#segs button{min-height:38px;padding:4px 12px}#ctl>*{min-height:42px}#ctl #msg{flex:1 1 0;order:0;font-size:13px;line-height:1.3}}
+.app main{--h:calc(100dvh - 8px)}
 @media(max-width:599px){main{grid-template-rows:none}.side{grid-column:1/-1}#mid{grid-template-columns:1fr}#map{height:240px}}
 #edge{display:none}.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}.app main{padding-top:14px}
 </style>
@@ -69,10 +71,10 @@ main{grid-template-rows:auto minmax(210px,1fr) auto auto auto;grid-template-colu
 <div class="side" id="sB"></div>
 <div id="mid"><div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と2台の位置。青がA、赤がB"></canvas><div class="ph" id="mph" style="color:var(--mute)">走行ログを読み込むと、コース図が出ます</div><button id="fol" aria-pressed="false">車を追う</button></div>
 <div class="box" id="num"><table><tr><th>車速</th><td id="vA">–</td><td id="vB">–</td></tr><tr data-r="thr"><th>アクセル</th><td id="tA">–</td><td id="tB">–</td></tr><tr data-r="rpm"><th>回転数</th><td id="rA">–</td><td id="rB">–</td></tr><tr><th>経過</th><td id="eA">–</td><td id="eB">–</td></tr></table><div><div id="gap">–</div><div id="gapT"></div></div></div></div>
-<div class="box" id="gr"><div class="al ms" role="group" aria-label="グラフの値"><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><canvas id="ch" role="img" aria-label="コース上の位置ごとの値。青がA、赤がB。左右になぞると、2本の動画が同じ場所に移る"></canvas></div>
+<div class="box" id="gr"><div class="al ms" role="group" aria-label="グラフの値"><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="cw"><canvas id="ch" role="img" aria-label="コース上の位置ごとの値。青がA、赤がB。左右になぞると、2本の動画が同じ場所に移る"></canvas></div></div>
 <div id="segs" role="group" aria-label="見る区間"></div>
-<div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
-<div id="foot"><p class="small" id="msg" role="status"></p><nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a></nav></div>
+<div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><p class="small" id="msg" role="status"></p><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
+<div id="foot"><nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a></nav></div>
 </main>
 <dialog id="dlg">
   <h2>動画とログの読み込み</h2>

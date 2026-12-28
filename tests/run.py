@@ -349,6 +349,14 @@ def Dualはログのない動画とも比べられる(e):
 
 
 @test
+def Dualは横画面で再生ボタンまで1画面に収まる(e):
+    g = dual(e)
+    for w, h in ((1080, 718), (1194, 744), (1366, 934), (1024, 650)):
+        g.set_viewport_size({'width': w, 'height': h}); g.wait_for_timeout(300); r = lambda q: g.locator(q).bounding_box()
+        p, v = r('#play'), r('#sA .vid'); assert p['y'] + p['height'] <= h, (w, h, p); assert v['width'] > w * .47 and v['height'] > h * .38, (w, h, v); assert r('#ch')['height'] >= 100
+
+
+@test
 def Dualは動画がなくてもログだけで動く(e):
     g = e.page('dual.html', w=1194, h=800); g.click('#ctl [data-open]'); g.locator('#dS input[type=file]').first.set_input_files(F('old.bon4')); g.wait_for_timeout(700)
     g.locator('#dS select').nth(1).select_option('duoA'); g.wait_for_timeout(700); g.click('#done'); assert g.inner_text('#sA .pk')[-12:] != g.inner_text('#sB .pk')[-12:], '同じログなら別の周を選ぶ'
