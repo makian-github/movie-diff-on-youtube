@@ -86,7 +86,7 @@ def racechrono(b, clock=0.5, seed=0):
     R = [struct.unpack('<HHiiHHHHBBBBBB', b[i:i + 26]) for i in range(8, len(b) - 25, 26)]
     T = [datetime.datetime(*r[7:13], tzinfo=datetime.timezone.utc).timestamp() + r[13] / 100 for r in R]
     n = len(R); at = lambda t: min(n - 1, max(0, round((t - T[0]) * 20)))
-    gt = [float(t) for t in range(math.ceil(T[0]), int(T[-1]))]
+    gt = [float(t) for t in range(math.ceil(T[0]), int(T[-1]) + 1)]
     ot = [T[0] + 1 + i * .73 for i in range(int((T[-1] - T[0] - 2) / .73))]
     spd = [R[at(t)][1] / 100 for t in ot]
     thr = [7 + 85 * (R[at(t + .2)][1] > R[at(t - .2)][1] + 20) for t in ot]
