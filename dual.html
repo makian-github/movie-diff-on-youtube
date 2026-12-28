@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dual Player</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-title" content="Dual Player">
+<meta name="theme-color" content="#141414">
+<script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
+main{max-width:1500px;margin:0 auto;padding:8px;display:grid;gap:8px;min-height:100dvh;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(300px,1fr) auto auto auto auto}
+.side{display:grid;gap:6px;align-content:start}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.hd .pk{border-width:2px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#sA .pk,#sA .adj{border-color:var(--b)}#sB .pk,#sB .adj{border-color:var(--acc)}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#bbb;padding:10px;text-align:center;font-size:14px}
+.adj{background:var(--card);border:2px solid;border-radius:10px;padding:8px;display:grid;gap:8px}.adj p{margin:0;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nud{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.nud button{padding:2px 0;min-height:40px;font-size:14px}
+.mks button{min-height:36px;padding:2px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;position:relative;overflow:hidden}
+#mid{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}#fol{position:absolute;right:8px;top:8px;min-height:40px;padding:4px 11px;font-size:15px}
+[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+#num{padding:12px 14px;display:grid;align-content:center;gap:8px;font-variant-numeric:tabular-nums}
+#num table{width:100%;border-collapse:collapse}#num th{text-align:left;font-weight:400;color:var(--mute);font-size:15px;padding:3px 0}#num td{text-align:right;font-weight:700;font-size:22px;padding:3px 0 3px 10px}
+#num td:nth-child(2){color:var(--b)}#num td:nth-child(3){color:var(--acc)}
+#gap{text-align:center;font-size:34px;font-weight:700;line-height:1.2}#gapT{text-align:center;font-size:14px;color:var(--mute)}
+.bad{color:var(--acc)}.good{color:var(--good)}
+#gr{grid-column:1/-1;padding:6px}#gr canvas{width:100%;height:150px;display:block;touch-action:pan-y;cursor:ew-resize}
+.al{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;max-width:420px}.al button{flex:1;border:0;border-radius:0;min-height:36px;padding:2px 4px;font-size:14px}
+#segs{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}#segs button{flex:none;font-variant-numeric:tabular-nums;font-size:15px}#segs b{margin-left:6px}#segs [aria-pressed=true] b{color:inherit}
+#ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}#ctl .pri{min-width:130px}#ctl select{margin-left:auto}
+#foot{grid-column:1/-1;display:grid;gap:8px}#msg{margin:0}#msg:empty{display:none}
+.small{font-size:14px;color:var(--mute);margin:0}
+nav.pages{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(620px,94vw)}dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{font-size:19px;margin:0 0 12px}dialog h3{font-size:16px;margin:0}dialog section{display:grid;gap:6px;margin-bottom:18px}dialog input,dialog select{width:100%;font-size:16px}
+.st{margin:0;font-size:15px;overflow-wrap:anywhere}#err{color:var(--acc);margin:0 0 10px;font-weight:600}#err:empty{display:none}
+#pl{padding:0;max-height:80dvh;overflow:hidden;width:min(400px,92vw)}#pl[open]{display:flex;flex-direction:column}
+#plH{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line);font-weight:700}#plL{overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+#plL button{display:grid;grid-template-columns:4em 5.6em 1fr;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 16px;font-size:18px;font-variant-numeric:tabular-nums}#plL button span:nth-child(-n+2){text-align:right}#plL button span:nth-child(3){padding-left:16px;color:var(--mute);font-size:16px}
+#plL button[aria-pressed=true]{background:light-dark(#e6ecf8,#2b3447);color:var(--ink)}
+.crsPick{display:grid;gap:2px;font-size:14px;color:var(--mute)}.crsPick select{width:100%;font-size:16px}
+.crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
+/* 横に持ったとき：動画の下に、コース図・数値・グラフを横に並べる */
+@media(orientation:landscape) and (min-width:900px){
+main{grid-template-rows:auto minmax(210px,1fr) auto auto auto;grid-template-columns:repeat(6,minmax(0,1fr))}.side{grid-column:span 3}
+.vid{aspect-ratio:auto;height:min(calc((100vw - 24px)/2*.5625),46dvh)}
+#mid{grid-column:span 3}#gr{grid-column:span 3;display:grid;grid-template-rows:auto minmax(0,1fr)}#gr canvas{height:100%;min-height:150px}
+#num{padding:6px 12px;gap:2px}#num td{font-size:18px;padding-top:0;padding-bottom:0}#gap{font-size:26px}}
+@media(max-width:599px){main{grid-template-rows:none}.side{grid-column:1/-1}#mid{grid-template-columns:1fr}#map{height:240px}}
+#edge{display:none}.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}.app main{padding-top:14px}
+</style>
+</head>
+<body>
+<div id="edge" aria-hidden="true"></div>
+<main>
+<div class="side" id="sA"></div>
+<div class="side" id="sB"></div>
+<div id="mid"><div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と2台の位置。青がA、赤がB"></canvas><div class="ph" id="mph" style="color:var(--mute)">走行ログを読み込むと、コース図が出ます</div><button id="fol" aria-pressed="false">車を追う</button></div>
+<div class="box" id="num"><table><tr><th>車速</th><td id="vA">–</td><td id="vB">–</td></tr><tr data-r="thr"><th>アクセル</th><td id="tA">–</td><td id="tB">–</td></tr><tr data-r="rpm"><th>回転数</th><td id="rA">–</td><td id="rB">–</td></tr><tr><th>経過</th><td id="eA">–</td><td id="eB">–</td></tr></table><div><div id="gap">–</div><div id="gapT"></div></div></div></div>
+<div class="box" id="gr"><div class="al ms" role="group" aria-label="グラフの値"><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><canvas id="ch" role="img" aria-label="コース上の位置ごとの値。青がA、赤がB。左右になぞると、2本の動画が同じ場所に移る"></canvas></div>
+<div id="segs" role="group" aria-label="見る区間"></div>
+<div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
+<div id="foot"><p class="small" id="msg" role="status"></p><nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a></nav></div>
+</main>
+<dialog id="dlg">
+  <h2>動画とログの読み込み</h2>
+  <p id="err" role="alert"></p>
+  <div id="dS"></div>
+  <section><h3>コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
+  <p class="small">ログとコース図はこの端末に保存され、どこにも送信されません。</p>
+  <p class="small" id="offMsg" hidden></p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="pri" id="done">閉じる</button></div>
+</dialog>
+<dialog id="pl" aria-labelledby="plT"><div id="plH"><span id="plT"></span><button id="plX">閉じる</button></div><div id="plL"></div></dialog>
+<script src="common.js"></script>
+<script src="runlog.js"></script>
+<script src="racechrono.js"></script>
+<script src="courses.js"></script>
+<script src="corners.js"></script>
+<script>
+{
+const KS=['A','B'],other={A:'B',B:'A'},CO={A:'b',B:'acc'};
+const sg=(v,n)=>(v<0?'−':'+')+Math.abs(v).toFixed(n),tm=t=>t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
+const msg=t=>{$('msg').textContent=t},say=t=>{$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})};
+// 片側ずつの状態。P：動画（なければログだけで動く時計）、rec/log：走行ログ、O：解析結果、off：動画の時刻＝ログの時刻＋off、
+// marks：ログがないときに手で記録した計測線の通過時刻、n：選んだ周の番号、ref：最後に2台をそろえたときの、周の中の時刻
+const S={};for(const k of KS)S[k]={k,vid:null,P:null,rec:null,log:null,name:'',O:null,off:null,marks:[],n:1,ref:0,adj:false,done:false,mute:k==='B'};
+let base=null,cs=[],crs=null,open=-1,running=false,follow=LS.get('duoFol')==='1',mt=LS.get('duoCh')||'v',drawn='';
+
+// ===== 画面の部品（左右で同じもの） =====
+for(const k of KS){
+  const s=S[k],name=k==='A'?'A（青）':'B（赤）',b=(t,c,f,l)=>{const e=el('button',t,c);e.onclick=f;if(l)e.setAttribute('aria-label',l);return e};
+  const hd=el('div','','hd');s.pk=b('','pk',()=>pickLap(k),name+'の周');s.pk.setAttribute('aria-haspopup','dialog');s.ab=b('同期','',()=>{s.adj=!s.adj;ui()},name+'の同期');s.mb=b('音','',()=>{setMute(s,!s.mute)},name+'の音');hd.append(s.pk,s.ab,s.mb);
+  s.box=el('div','','vid');s.ph=el('div','','ph');s.ph.append(s.phT=el('span'),b('動画とログを読み込む','',()=>openDlg()));s.box.append(s.ph);
+  s.ad=el('div','','adj');$('s'+k).append(hd,s.box,s.ad);
+  const x=el('section');x.append(el('h3',name));s.url=el('input');s.url.type='text';s.url.placeholder='YouTubeのURL';s.url.autocomplete='off';s.url.setAttribute('aria-label',name+'のYouTubeのURL');s.url.onchange=()=>setUrl(k);
+  s.st=el('p','','st');s.file=el('input');s.file.type='file';s.file.multiple=true;s.file.setAttribute('aria-label',name+'の走行ログ');s.file.onchange=async()=>{const f=[...s.file.files];s.file.value='';if(f.length)await takeLog(k,f)};
+  s.src=el('select');s.src.setAttribute('aria-label',name+'に保存済みのログを使う');s.src.onchange=()=>useSaved(k,s.src.value);x.append(s.url,s.st,s.file,s.src);$('dS').append(x)}
+
+// ===== 時刻の計算 =====
+const lapsOf=s=>s.O?s.O.laps:s.marks.map((t,i)=>({n:i+1,s:t,T:s.marks[i+1]-t||null}));
+const lap=s=>lapsOf(s)[s.n-1]||null;
+const vStart=s=>lap(s).s+(s.O?s.off:0); // 選んだ周の始まりの、動画の時刻
+const ready=s=>!!(s.P&&lap(s)&&(!s.O||s.off!=null));
+const live=()=>KS.map(k=>S[k]).filter(ready);
+const atM=(s,m)=>s.O?pick(lap(s).p,'m',m).t:null;
+const lt=s=>s.P.now()-vStart(s); // 周の始まりからの秒数
+const seg=()=>open>=0?cs[open]:null;
+// 区間の頭と終わり。ログがない側は、相手の経過時間を使う
+const t0=s=>!seg()?0:s.O?atM(s,seg().a):S[other[s.k]].O&&lap(S[other[s.k]])?atM(S[other[s.k]],seg().a):0;
+const t1=s=>{const c=seg(),o=S[other[s.k]];return s.O?(c?atM(s,c.b):lap(s).T):c&&o.O&&lap(o)?atM(o,c.b):lap(s).T||(o.O&&lap(o)?lap(o).T:1e9)};
+const goLap=(s,t)=>{const v=vStart(s)+t;if(v<-.5)msg(s.k+'のこの周は、動画が始まる前です。別の周を選んでください。');s.P.seek(v);s.done=false};
+const both=l=>l.length===2&&l.every(s=>s.O);
+
+// ===== 動画とログだけの時計 =====
+const clock=()=>({sim:true,state:2,t:0,ts:performance.now(),rate:+$('rate').value,now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},mark(){this.t=this.now();this.ts=performance.now()},seek(s){this.t=Math.max(0,s);this.ts=performance.now()},setRate(r){this.mark();this.rate=r},cmd(f){this.mark();if(f==='playVideo')this.state=1;if(f==='pauseVideo')this.state=2}});
+const offKey=s=>'sync_'+s.vid+'_'+s.log.key; // Log Player と共通
+function loadOff(s){s.off=null;if(!s.O)return;if(s.P&&s.P.sim){s.off=0;return}const v=s.vid?LS.get(offKey(s)):null;if(v!=null&&v!==''&&isFinite(+v))s.off=+v}
+function loadMarks(s){s.marks=[];if(!s.vid)return;try{s.marks=JSON.parse(LS.get('marks_'+s.vid)||'[]').filter(t=>typeof t==='number').sort((a,b)=>a-b)}catch(e){}} // Diff Player の基準点と共通
+const saveMarks=s=>LS.set('marks_'+s.vid,JSON.stringify(s.marks));
+function setVideo(k,v){
+  const s=S[k];s.box.querySelectorAll('iframe').forEach(e=>e.remove());s.P=null;s.vid=v?v.id:null;
+  if(v&&navigator.onLine===false){s.phT.textContent='圏外のため、動画は出せません。';v=null;s.vid=null}else s.phT.textContent='';
+  if(v)s.P=ytPlayer(s.box,v,k,()=>{setVideo(k,null);s.phT.textContent='動画につながりませんでした。';refresh()});
+  loadMarks(s);if(!s.P&&s.log)s.P=clock();loadOff(s)}
+addEventListener('message',e=>{const d=ytMessage(e),s=d&&KS.map(k=>S[k]).find(s=>s.P&&!s.P.sim&&s.P.f.contentWindow===e.source);if(!s)return;const was=s.P.alive;s.P.take(d);
+  if(!was){s.P.setRate(+$('rate').value);setMute(s,s.mute)}
+  if(d.event==='onError')msg(s.k+'の動画を再生できません（埋め込み禁止の動画など。エラー'+d.info+'）')});
+function setMute(s,on){s.mute=on;if(s.P&&!s.P.sim)s.P.cmd(on?'mute':'unMute');s.mb.textContent=on?'消音':'音'}
+
+// ===== 操作 =====
+const cmdAll=f=>live().forEach(s=>s.P.cmd(f));
+function toHead(){for(const s of live()){s.ref=t0(s);goLap(s,s.ref)}}
+$('play').onclick=()=>{
+  const l=live();if(!l.length){need();return}
+  if(l.some(s=>s.P.state===1)){running=false;cmdAll('pauseVideo');return}
+  // 区間の外にいるか、終わりまで見終わっていたら、頭からそろえて始める
+  if(l.some(s=>lt(s)<t0(s)-.3||lt(s)>t1(s)+1.5)||l.every(s=>lt(s)>=t1(s)-.1))toHead();
+  l.forEach(s=>{s.done=lt(s)>=t1(s)-.05});running=true;l.filter(s=>!s.done).forEach(s=>s.P.cmd('playVideo'))};
+const need=()=>msg(KS.some(k=>S[k].P)?'先に、動画の「同期」で計測線を通過する瞬間を合わせてください。':'「読み込み」から、動画とログを選んでください。');
+$('head').onclick=()=>live().length?toHead():need();
+$('resync').onclick=()=>{const [a,b]=KS.map(k=>S[k]);if(!ready(a)||!ready(b)){need();return}goLap(b,b.ref+(lt(a)-a.ref))}; // Aに合わせてBを直す
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>live().forEach(s=>{goLap(s,lt(s)+ +b.dataset.s)}));
+$('rate').onchange=()=>KS.forEach(k=>S[k].P&&S[k].P.setRate(+$('rate').value));
+$('fol').onclick=()=>{follow=!follow;LS.set('duoFol',follow?'1':'0');drawn=''};
+document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mt=b.dataset.mt;LS.set('duoCh',mt);drawn=''});
+function setSeg(i){open=i;const go=live().some(s=>s.P.state===1);if(go)cmdAll('pauseVideo');running=false;toHead();segs();drawn=''}
+{ // グラフをなぞると、2本とも同じ場所へ
+  const c=$('ch');let on=false;
+  const f=e=>{if(!base)return;const r=c.getBoundingClientRect(),[x0,x1]=range(),m=x0+clamp((e.clientX-r.left-GL)/(r.width-GL-GR),0,1)*(x1-x0),l=live(),o=l.find(s=>s.O);if(!o)return;
+    for(const s of l){s.ref=s.O?atM(s,m):atM(o,m);goLap(s,s.ref)}};
+  const start=()=>{running=false;if(live().some(s=>s.P.state===1))cmdAll('pauseVideo')};
+  c.onpointerdown=e=>{on=true;if(e.pointerType==='mouse'){c.setPointerCapture(e.pointerId);start();f(e)}};
+  c.onpointermove=e=>{if(on&&e.buttons){start();f(e)}};c.onpointerup=e=>{if(on){start();f(e)}on=false};c.onpointercancel=()=>{on=false}}
+addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();$('play').click()}});
+
+// ===== 同期・計測線の記録 =====
+function adjust(s){
+  const A=s.ad;A.hidden=!(s.adj&&s.P&&!s.P.sim);s.ab.hidden=!s.P||s.P.sim;s.ab.setAttribute('aria-pressed',!A.hidden);if(A.hidden)return;
+  const b=(t,c,f)=>{const e=el('button',t,c);e.onclick=f;return e},nud=el('div','','nud');
+  for(const [t,d] of [['−1秒',-1],['−0.1',-.1],['−0.03',-.03],['+0.03',.03],['+0.1',.1],['+1秒',1]])nud.append(b(t,'',()=>{s.P.cmd('pauseVideo');s.P.seek(s.P.now()+d)}));
+  const pp=b('再生／停止','',()=>s.P.cmd(s.P.state===1?'pauseVideo':'playVideo'));
+  if(s.O){const q=el('select');q.setAttribute('aria-label','合わせる周');q.append(...s.O.laps.map(l=>new Option(l.n+'周目の開始',l.n)));q.value=s.sl||s.n;q.onchange=()=>{s.sl=+q.value};
+    A.replaceChildren(el('p','動画を、選んだ周で計測線を通過する瞬間に合わせて「ここで通過」を押します。1回合わせれば、ほかの周もそろいます。'),nud);const r=el('div','','row');
+    r.append(pp,q,b('ここで通過','pri',()=>{const l=s.O.laps[q.value-1];s.off=s.P.now()-l.s;LS.set(offKey(s),s.off.toFixed(3));s.n=l.n;s.adj=false;s.ref=0;refresh();msg(s.k+'を'+l.n+'周目で同期しました。')}));A.append(r)}
+  else{const m=el('div','','row mks');s.marks.forEach((t,i)=>m.append(b('L'+(i+1)+(s.marks[i+1]?' '+tm(s.marks[i+1]-t):'')+' ×','',()=>{s.marks.splice(i,1);saveMarks(s);refresh()})));
+    A.replaceChildren(el('p','ログのない動画です。計測線を通過する瞬間ごとに「記録」を押すと、周ごとに比べられます。'),nud);const r=el('div','','row');
+    r.append(pp,b('ここで通過（記録）','pri',()=>{const t=Math.round(s.P.now()*1000)/1000;if(s.marks.every(x=>Math.abs(x-t)>.2)){s.marks.push(t);s.marks.sort((a,b)=>a-b);saveMarks(s);if(s.marks.length===1)s.n=1;refresh()}}));A.append(r,m)}}
+
+// ===== 周と区間 =====
+const byTime=s=>lapsOf(s).filter(q=>q.T).sort((a,b)=>a.T-b.T),rank=(s,q)=>['★','2nd','3rd','4th','5th'][byTime(s).indexOf(q)]||'';
+const lapTxt=(s,q)=>(s.O?q.n+'周':'L'+q.n)+' '+(q.T?tm(q.T):'')+' '+(byTime(s).findIndex(x=>x.n===q.n)===0?'★':'');
+function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';const bt=byTime(s).map(q=>q.n);
+  L.replaceChildren(...lapsOf(s).map(q=>{const b=el('button');b.setAttribute('aria-pressed',q.n===s.n);b.append(el('span',(s.O?q.n+'周':'L'+q.n)),el('span',q.T?tm(q.T):'–'),el('span',['★','2nd','3rd','4th','5th'][bt.indexOf(q.n)]||''));
+    b.onclick=()=>{s.n=q.n;LS.set('duoLap'+k,q.n);$('pl').close();running=false;cmdAll('pauseVideo');refresh();toHead()};return b}));
+  if(!lapsOf(s).length){if(s.P&&!s.O){s.adj=true;ui()}else openDlg();return}
+  $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c)c.scrollIntoView({block:'center'})}
+$('plX').onclick=()=>$('pl').close();$('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
+function segs(){ // 差が大きい順。片方しかログがなければ番号順
+  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=cs.map((c,i)=>({i,d:ok?D(c):null}));if(ok)l.sort((a,b)=>b.d-a.d);
+  const mk=(i,t,d)=>{const b=el('button',t);b.setAttribute('aria-pressed',open===i);if(d!=null)b.append(el('b',sg(d,2),Math.abs(d)<.005?'':d>0?'bad':'good'));b.onclick=()=>setSeg(i);return b};
+  const [a,b]=KS.map(k=>lap(S[k]));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,cornerLabel(base,cs,q.i),q.d)))}
+
+// ===== 組み立て =====
+function rebuild(){
+  $('err').textContent='';base=null;cs=[];crs=null;for(const k of KS)S[k].O=null;
+  const [a,b]=KS.map(k=>S[k]),f=a.log?a:b.log?b:null;
+  if(f)try{crs=courses.resolve(f.log);base=f.O=build(f.log,crs.crs);cs=corners(base)}catch(e){base=f.O=null;$('err').textContent=f.k+'のログ：'+(typeof e==='string'?e:'解析できませんでした')}
+  if(base&&a.log&&b.log){if(a.log.key===b.log.key)b.O=base;
+    else if(awayFrom(a.log,b.log.lo.filter((_,i)=>i%50===0).map((x,i)=>[x,b.log.la[i*50]]))>FAR)$('err').textContent='AとBで、コースが違うようです。Bのログは使っていません。';
+    else try{b.O=build(b.log,crs.crs,base)}catch(e){$('err').textContent='Bのログ：'+(typeof e==='string'?e:'解析できませんでした')}}
+  for(const s of [a,b]){if(!s.P&&s.log)s.P=clock();if(s.P&&s.P.sim&&!s.log)s.P=null;loadOff(s);
+    const n=+LS.get('duoLap'+s.k),l=lapsOf(s),t=byTime(s),same=s.k==='B'&&a.O&&a.O===b.O&&t[1];s.n=l[n-1]?n:t.length?(same?t[1]:t[0]).n:1;if(same&&s.n===a.n)s.n=t.find(q=>q.n!==a.n).n}
+  if(open>=cs.length)open=-1;refresh();toHead()}
+function refresh(){ui();segs();drawn=''}
+function ui(){
+  for(const k of KS){const s=S[k],q=lap(s);s.pk.textContent=k+'　'+(q?lapTxt(s,q):s.P?'計測線を記録してください':'未選択');s.ph.hidden=!!(s.P&&!s.P.sim);
+    if(s.P&&s.P.sim&&!s.phT.textContent)s.phT.textContent='動画なし（ログだけで動きます）';if(!s.P)s.phT.textContent='';
+    if(s.P&&!s.P.sim&&(s.O?s.off==null:!s.marks.length))s.adj=true;adjust(s);s.mb.hidden=!s.P||s.P.sim;
+    s.st.textContent=s.log?'✓ '+s.name+(s.log.info?'　'+s.log.info:'')+(s.saved===false?'　⚠ '+NOT_SAVED:''):'ログなし（他の人の動画などは、このままで使えます）'}
+  $('mph').hidden=$('fol').hidden=false;$('mph').hidden=!!base;$('fol').hidden=!base;
+  const has=m=>KS.some(k=>S[k].O&&S[k].O.more.includes(m));for(const m of ['thr','rpm'])document.querySelector('[data-r='+m+']').hidden=document.querySelector('[data-mt='+m+']').hidden=!has(m);document.querySelector('.ms').hidden=!has('thr')&&!has('rpm');$('gr').hidden=!base;
+  courses.show($('crsBox'),crs,base&&base.auto,rebuild)}
+
+// ===== 描画 =====
+const GL=32,GR=8,range=()=>seg()?[seg().a,seg().b]:[0,base.len];
+const mk=()=>mt!=='v'&&KS.some(k=>S[k].O&&S[k].O.more.includes(mt))?mt:'v';
+const pos=s=>s.O&&ready(s)?pick(lap(s).p,'t',clamp(lt(s),0,lap(s).T)):null; // 今の位置と値
+function drawMap(p){const q=canvas2d($('mc'));if(!q||!base)return;const {g,w,h}=q;g.lineJoin=g.lineCap='round';
+  const E=base.edges.length?base.edges.flat():base.best.p.map(p=>[p.x,p.y]),xs=E.map(p=>p[0]),ys=E.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),rot=(y1-y0>x1-x0)===(w>h),R=(x,y)=>rot?[y,x]:[x,-y];
+  let P=E.map(p=>R(...p));const c=seg(),me=p.B||p.A;if(c){const s=S.A.O?S.A:S.B;P=[];for(let m=c.a;m<=c.b;m+=4){const a=pick(lap(s).p,'m',m);P.push(R(a.x,a.y))}}
+  const X0=Math.min(...P.map(p=>p[0])),X1=Math.max(...P.map(p=>p[0])),Y0=Math.min(...P.map(p=>p[1])),Y1=Math.max(...P.map(p=>p[1])),pad=c?36:24;let k=Math.min((w-2*pad)/(X1-X0||1),(h-2*pad)/(Y1-Y0||1)),cx=(X0+X1)/2,cy=(Y0+Y1)/2;
+  if(follow&&me){k=Math.min(w,h)/90;[cx,cy]=R(me.x,me.y);if(p.A&&p.B){const a=R(p.A.x,p.A.y);k=Math.min(k,(w/2-30)/(Math.abs(a[0]-cx)||1),(h/2-30)/(Math.abs(a[1]-cy)||1))}}
+  const T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-cx)*k,h/2+(b-cy)*k]},path=(p,c,lw,z)=>poly(g,p,a=>T(a.x??a[0],a.y??a[1]),c,lw,z),big=c||follow;
+  base.edges.forEach(p=>path(p,col('mute'),1.2,p.length>20));path(base.cl,col('ink'),3);
+  for(const k of KS)if(S[k].O&&lap(S[k]))path(lap(S[k]).p,col(CO[k]),big?3:2);
+  if(!big){g.font='700 14px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';cs.forEach((c,i)=>{const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle=col('mute');g.fill();g.fillStyle=col('card');g.fillText(i+1,x,y+.5)});g.textBaseline='alphabetic'}
+  for(const [k,r] of [['B',10],['A',6]])if(p[k]){const [x,y]=T(p[k].x,p[k].y);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col(CO[k]);g.fill();g.strokeStyle=col('ink');g.lineWidth=2;g.stroke()}}
+function drawGraph(p){const q=canvas2d($('ch'));if(!q||!base)return;const {g,w,h}=q,M=mk(),mm=METRIC[M],[x0,x1]=range(),L=KS.map(k=>S[k]).filter(s=>s.O&&lap(s)),b=18,tp=8;
+  const all=L.flatMap(s=>lap(s).p.filter(p=>p.m>=x0-1&&p.m<=x1+1).map(p=>p[M]/mm.k)).filter(isFinite),lo=M==='thr'?-3:M==='rpm'||!seg()?0:Math.floor((Math.min(...all)-4)/10)*10,hi=M==='thr'?104:Math.max(1,...all)+(M==='v'?4:.3),X=m=>GL+(m-x0)/(x1-x0)*(w-GL-GR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-tp);
+  const st=M==='v'&&hi-lo<70?20:mm.st;gridY(g,GL,w-GR,Y,Math.ceil(lo/st)*st+0,hi,st,col('line'),col('mute'));
+  g.textAlign='center';const sm=[20,50,100,200,500,1000,2000].find(a=>X(x0+a)-GL>=52)||5000;for(let m=Math.ceil((x0+5)/sm)*sm;m<x1-sm*.2;m+=sm)g.fillText(m+'m',X(m),h-4);
+  g.save();g.beginPath();g.rect(GL,0,w-GL-GR+2,h-b+2);g.clip();for(const s of L)poly(g,lap(s).p,a=>[X(a.m),Y(a[M]/mm.k)],col(CO[s.k]),2.2);
+  for(const s of L)if(p[s.k])poly(g,[[X(p[s.k].m),2],[X(p[s.k].m),h-b]],a=>a,col(CO[s.k]),2);g.restore()}
+function numbers(p){
+  for(const k of KS){const s=S[k],q=p[k];$('v'+k).textContent=mText('v',q);$('t'+k).textContent=q&&s.O.more.includes('thr')?mText('thr',q)+'%':'–';$('r'+k).textContent=mText('rpm',q);$('e'+k).textContent=ready(s)?Math.max(0,lt(s)).toFixed(1):'–'}
+  const l=live(),e=$('gap');let d=null,t='';
+  if(both(l)&&p.A&&p.B){const m=clamp(Math.min(p.A.m,p.B.m),seg()?seg().a:0,seg()?seg().b:base.len);d=(atM(S.B,m)-t0(S.B))-(atM(S.A,m)-t0(S.A));t=(seg()?'区間の頭からの差':'同じ場所での差')+(Math.abs(d)<.005?'':'（Bが'+(d>0?'遅い':'速い')+'）')}
+  else{const [a,b]=KS.map(k=>lap(S[k]));if(a&&b&&a.T&&b.T){d=b.T-a.T;t='ラップタイムの差'}}
+  e.textContent=d==null?'–':Math.abs(d)<.005?'0.00秒':sg(d,2)+'秒';e.className=d==null||Math.abs(d)<.005?'':d>0?'bad':'good';$('gapT').textContent=t}
+function frame(){
+  const l=live();
+  if(running){for(const s of l)if(!s.done&&s.P.state===1&&lt(s)>=t1(s)){s.P.cmd('pauseVideo');s.done=true}if(l.every(s=>s.done))running=false}
+  const on=l.some(s=>s.P.state===1),t=on?'同時停止':'同時再生';if($('play').textContent!==t)$('play').textContent=t;
+  const key=[open,mt,follow,...KS.map(k=>ready(S[k])?S[k].n+'/'+lt(S[k]).toFixed(3):'')].join();
+  if(key!==drawn){drawn=key;const p={A:pos(S.A),B:pos(S.B)};press('[data-mt]','mt',mk());$('fol').setAttribute('aria-pressed',follow);drawMap(p);if(base)drawGraph(p);numbers(p)}
+  requestAnimationFrame(frame)}
+{const o=new ResizeObserver(()=>{drawn=''});for(const i of ['mc','ch'])o.observe($(i))}
+for(const e of ['visibilitychange','pageshow'])addEventListener(e,()=>{drawn=''});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{drawn=''});
+
+// ===== 読み込み =====
+function setUrl(k,quiet){const s=S[k],u=s.url.value.trim();if(!u){LS.set('duoUrl'+k,'');setVideo(k,null);if(!quiet)rebuild();return true}
+  const v=ytId(u);if(!v){say(k+'の動画のURLを読み取れませんでした');return false}if(v.id!==s.vid){setVideo(k,v);LS.set('duoUrl'+k,u);if(!quiet)rebuild()}return true}
+async function setRec(k,rec){const s=S[k];let o=null;try{o=rec?openRec(rec):null}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}
+  s.rec=rec;s.log=o?o.log:null;s.name=o?o.name:'';s.saved=true;LS.set('duoLap'+k,'');s.sl=0;s.adj=false;if(!s.vid)s.phT.textContent='';rebuild();const ok=await dbSet('duo'+k,rec);if(!ok&&rec){s.saved=false;ui();say(k+'のログを'+NOT_SAVED)}saved()}
+async function takeLog(k,files){const list=[];for(const f of files){let why='';const r=await inspect(f).catch(x=>{why=typeof x==='string'?x:'';return {}});
+    if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.rcz、.csv）として読み取れません。'+why);return}list.push(r)}
+  let rec;try{rec=addAll(S[k].rec,list)}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}await setRec(k,rec)}
+// ほかのページや、反対側で読み込んだログを使う
+const SRC=[['log','Log Player'],['dayNow','Log Diff の今日'],['dayPast','Log Diff の過去'],['duoA','A'],['duoB','B']];
+async function saved(){const r=await Promise.all(SRC.map(([d])=>dbGet(d)));for(const k of KS)S[k].src.replaceChildren(new Option('保存済みのログから選ぶ…',''),...SRC.map(([d,n],i)=>r[i]&&d!=='duo'+k?new Option(n+'：'+(r[i].name||r[i].rc&&r[i].rc.name),d):null).filter(Boolean),...(S[k].rec?[new Option('ログを外す','-')]:[]))}
+async function useSaved(k,d){if(!d)return;await setRec(k,d==='-'?null:await dbGet(d))}
+$('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
+function openDlg(){$('crsNote').textContent='';saved();$('dlg').showModal()}
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=openDlg);
+$('done').onclick=()=>{if(KS.every(k=>setUrl(k)))$('dlg').close()};
+
+(async()=>{
+  await courses.load();const r=await Promise.all(KS.map(k=>dbGet('duo'+k)));
+  KS.forEach((k,i)=>{const s=S[k];if(r[i])try{const o=openRec(r[i]);Object.assign(s,{rec:r[i],log:o.log,name:o.name,saved:true})}catch(e){}
+    setMute(s,s.mute);s.url.value=LS.get('duoUrl'+k)||'';if(s.url.value)setUrl(k,true)});
+  rebuild();requestAnimationFrame(frame)})();
+saveOffline('dual.html');
+}
+</script>
+</body>
+</html>

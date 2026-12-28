@@ -1,4 +1,4 @@
-"""3つのページの自動テスト。架空のコースとログ、模擬のYouTubeを使う。
+"""4つのページの自動テスト。架空のコースとログ、模擬のYouTubeを使う。
 使い方: pip install playwright && playwright install chromium && python tests/run.py [名前の一部]"""
 import functools, http.server, json, pathlib, re, sys, tempfile, threading, traceback
 from playwright.sync_api import sync_playwright
@@ -292,11 +292,74 @@ def 基準点の共有(e):
     h = e.page(u[len(e.url):], w=1200, h=900); h.click('#impYes'); h.wait_for_timeout(400); eq([h.locator(f'#list{k} li').count() for k in 'AB'], [1, 1])
 
 
+# ===== Dual Player =====
+def vset(g, k, t):  # 模擬の動画を t 秒の所へ動かして、ページに知らせる
+    g.frame_locator(f'#s{k} iframe').locator('#o').evaluate("(o,x)=>{t=x;tick();snd({event:'infoDelivery',info:{currentTime:x}})}", t); g.wait_for_timeout(150)
+
+
+def vget(g): return [g.frame_locator(f'#s{k} iframe').locator('#o').evaluate('()=>{tick();return t}') for k in 'AB']
+
+
+def dual(e, b_log=True):
+    """A：old.bon4（計測開始＝動画の100秒）、B：new.bon4（同200秒）か、ログなしの動画"""
+    g = e.page('dual.html', w=834, h=1130); g.click('#ctl [data-open]'); q = lambda k, i: g.locator('#dS section').nth('AB'.index(k)).locator(i)
+    g.set_input_files('#fCrs', ALL); g.wait_for_timeout(400); q('A', 'input[type=file]').set_input_files(F('old.bon4')); g.wait_for_timeout(600)
+    if b_log: q('B', 'input[type=file]').set_input_files(F('new.bon4', 'new.rcz')); g.wait_for_timeout(900)
+    for k, v in (('A', 'abcdefghijk'), ('B', 'ABCDEFGHIJK')): q(k, 'input[type=text]').fill('https://youtu.be/' + v)
+    g.click('#done'); g.wait_for_timeout(900)
+    for k, t in (('A', 100), ('B', 200)):
+        if k == 'B' and not b_log: continue
+        vset(g, k, t); g.select_option(f'#s{k} .adj select', '1'); g.click(f'#s{k} .adj .pri'); g.wait_for_timeout(200)
+    return g
+
+
+def lap_to(g, k, n): g.click(f'#s{k} .pk'); g.locator('#plL button').nth(n - 1).click(); g.wait_for_timeout(700)
+
+
+@test
+def Dualは周を選ぶだけで2本がそろう(e):
+    g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 3); a, b = vget(g)
+    assert abs(a - 100 - sum(TRUE['old'][:3])) < .1 and abs(b - 200 - sum(TRUE['new'][:2])) < .1, (a, b)
+    g.click('#play'); g.wait_for_timeout(2500); c, d = vget(g); assert 1.8 < c - a < 3.2 and abs((c - a) - (d - b)) < .1, (c - a, d - b); g.click('#play'); g.wait_for_timeout(300)
+    eq(g.inner_text('#play'), '同時再生'); g.reload(); g.wait_for_timeout(1200); assert '4周' in g.inner_text('#sA .pk') and '3周' in g.inner_text('#sB .pk'); eq(g.locator('.adj:visible').count(), 0, '同期を覚えている')
+
+
+@test
+def Dualはコーナーの終わりで止まり差が合う(e):
+    g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 3); b = g.locator('#segs button').nth(1); d = b.locator('b').inner_text(); b.click(); g.wait_for_timeout(700); x = vget(g)
+    eq(g.inner_text('#gap'), '0.00秒'); g.select_option('#rate', '2'); g.click('#play'); until(g, "document.querySelector('#play').textContent==='同時停止'"); until(g, "document.querySelector('#play').textContent==='同時再生'", '終わりで止まる', 20000); g.wait_for_timeout(400)
+    y = vget(g); s = float(d.replace('−', '-')); assert abs((y[1] - x[1]) - (y[0] - x[0]) - s) < .15, (x, y, s); assert abs(float(g.inner_text('#gap').replace('−', '-').replace('秒', '')) - s) < .04, g.inner_text('#gap')
+
+
+@test
+def Dualはグラフをなぞると同じ場所に移る(e):
+    g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 1); g.click('[data-mt=rpm]'); q = g.locator('#ch').bounding_box(); g.mouse.move(q['x'] + 100, q['y'] + 50); g.mouse.down(); g.mouse.move(q['x'] + 500, q['y'] + 50, steps=4); g.mouse.up(); g.wait_for_timeout(800)
+    a, b = vget(g); a -= 100 + sum(TRUE['old'][:3]); b -= 200; gap = float(g.inner_text('#gap').replace('−', '-').replace('秒', '')); assert gap > .5 and abs(b - a - gap) < .1, (a, b, gap)
+    g.click('#resync'); g.wait_for_timeout(400); assert g.inner_text('#rB') != '–'
+
+
+@test
+def Dualはログのない動画とも比べられる(e):
+    g = dual(e, b_log=False); lap_to(g, 'A', 4)
+    for t in (50, 95.5, 144): vset(g, 'B', t); g.click('#sB .adj .pri'); g.wait_for_timeout(150)
+    eq(g.locator('#sB .mks button').count(), 3); lap_to(g, 'B', 2); a, b = vget(g); assert abs(b - 95.5) < .05, b
+    assert 'L2 48.50' in g.inner_text('#sB .pk'); assert abs(float(g.inner_text('#gap').replace('−', '-').replace('秒', '')) - (48.5 - TRUE['old'][3])) < .03
+    h = g.locator('#segs button').nth(2); h.click(); g.wait_for_timeout(700); c, d = vget(g); assert abs((c - a) - (d - b)) < .06 and c - a > 1, '相手と同じ経過時間の所から'
+    g.goto(e.url + 'index.html'); g.evaluate("localStorage.setItem('urlB','https://youtu.be/ABCDEFGHIJK')"); g.reload(); g.wait_for_timeout(500); eq(g.locator('#listB li').count(), 3, 'Diff Playerと共通')
+
+
+@test
+def Dualは動画がなくてもログだけで動く(e):
+    g = e.page('dual.html', w=1194, h=800); g.click('#ctl [data-open]'); g.locator('#dS input[type=file]').first.set_input_files(F('old.bon4')); g.wait_for_timeout(700)
+    g.locator('#dS select').nth(1).select_option('duoA'); g.wait_for_timeout(700); g.click('#done'); assert g.inner_text('#sA .pk')[-12:] != g.inner_text('#sB .pk')[-12:], '同じログなら別の周を選ぶ'
+    g.click('#play'); g.wait_for_timeout(1200); assert float(g.inner_text('#eA')) > .8; g.click('#play'); eq(g.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+
+
 # ===== 全ページ =====
 @test
 def 圏外でも開ける(e):
     g = log_player(e, sw=True); g.wait_for_timeout(800); assert '圏外でも開けます' in g.inner_text('#offMsg'); g.context.set_offline(True)
-    for p, q in (('log.html', '#laps button'), ('day.html', '.hd'), ('index.html', '#loadA')): g.goto(e.url + p); g.wait_for_timeout(500); assert g.locator(q).count() > 0, p
+    for p, q in (('log.html', '#laps button'), ('day.html', '.hd'), ('index.html', '#loadA'), ('dual.html', '#sA .pk')): g.goto(e.url + p); g.wait_for_timeout(500); assert g.locator(q).count() > 0, p
 
 
 @test
@@ -308,14 +371,14 @@ def 必要なファイルがすべて圏外保存に入っている(e):
 
 
 @test
-def 色が3ページでそろっている(e):
+def 色が全ページでそろっている(e):
     eq(len({re.search(r':root\{[^}]*\}', p.read_text())[0] for p in ROOT.glob('*.html')}), 1)
 
 
 @test
 def 横にはみ出さない(e):
     for w, h in ((375, 667), (834, 1100), (800, 370)):
-        for p in ('index.html', 'log.html', 'day.html'):
+        for p in ('index.html', 'log.html', 'day.html', 'dual.html'):
             g = e.page(p, w=w, h=h); assert g.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, (p, w)
 
 
