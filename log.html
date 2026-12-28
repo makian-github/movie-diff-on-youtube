@@ -130,6 +130,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
       <div><small>左右G</small><span id="gy">–</span></div>
       <div id="thrB" hidden><small>アクセル</small><span id="thr">–</span></div>
       <div id="rpmB" hidden><small>回転数</small><span id="rpm">–</span></div>
+      <div id="gearB" hidden><small>ギア</small><span id="gear">–</span></div>
       <div><small id="lapL">ラップ</small><span id="lapT">–</span></div>
       <div><small id="dl">基準との差</small><span id="dt">–</span></div>
     </div>
@@ -265,11 +266,12 @@ function drawG(p,now){const q=canvas2d($('gm'));if(!q)return;const {g,w,h}=q,R=M
 // グラフに出す値。選んだ値がこのログになければ車速
 let mt=LS.get('logCh')||'v';const mk=()=>L&&L.more.includes(mt)?mt:'v';
 document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mt=b.dataset.mt;LS.set('logCh',mt);drawn='';drawMs()});
-const drawMs=()=>{document.querySelector('.ms').hidden=!L||!L.more.length;press('[data-mt]','mt',mk());for(const k of ['thr','rpm']){const on=!!L&&L.more.includes(k);$(k+'B').hidden=!on;document.querySelector('[data-mt='+k+']').hidden=!on}};
-function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M=mk(),mm=METRIC[M],top=o=>o?o.p.reduce((a,p)=>p[M]>a?p[M]:a,0):0;const {g,w,h}=q,l=30,b=16,mx=M==='v'?Math.ceil(top(L.best)/20)*20+10:M==='thr'?104:Math.max(top(L.best),top(lap),top(gh))/1000+.3,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
-  gridY(g,l,w-6,Y,0,mx,mm.st,C.line,C.mute);
+const drawMs=()=>{document.querySelector('.ms').hidden=!L||!L.more.length;press('[data-mt]','mt',mk());for(const k of ['thr','rpm']){const on=!!L&&L.more.includes(k);$(k+'B').hidden=!on;document.querySelector('[data-mt='+k+']').hidden=!on}$('gearB').hidden=!L||!L.laps.some(q=>q.p.some(p=>isFinite(p.gear)))};
+function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M=mk(),mm=METRIC[M],top=o=>o?o.p.reduce((a,p)=>p[M]>a?p[M]:a,0):0;const {g,w,h}=q,l=30,b=16,mx=M==='v'?Math.ceil(top(L.best)/20)*20+10:M==='thr'?104:(Math.max(top(L.best),top(lap),top(gh))/1000+.3)*1.6,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
+  gridY(g,l,w-6,Y,0,M==='rpm'?mx/1.6:mx,mm.st,C.line,C.mute);
   g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',X(m),h-3);
-  const at=a=>[X(a.m),Y(a[M]/mm.k)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}}
+  const at=a=>[X(a.m),Y(a[M]/mm.k)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}
+  if(M==='rpm'){if(gh)gearBand(g,gearRuns(gh.p),X,0,L.len,2,C.b);if(lap)gearBand(g,gearRuns(lap.p),X,0,L.len,gh?18:2,C.acc)}}
 {let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t))};
 c.onpointerdown=e=>{q=L&&!(P&&!synced())?lapAt(T):null;if(q&&e.pointerType==='mouse')c.setPointerCapture(e.pointerId);if(e.pointerType==='mouse')go(e)};
 c.onpointermove=e=>{if(q&&e.buttons)go(e)};c.onpointerup=e=>{go(e);q=null};c.onpointercancel=()=>{q=null}}
@@ -289,7 +291,7 @@ function frame(ts){
 function show(){
   const now=L.at(T),lap=lapAt(T),gh=L.laps[ghostN-1]||null,cur=lap?pick(lap.p,'t',T-lap.s):null,gp=lap&&gh&&gh!==lap?pick(gh.p,'t',Math.min(T-lap.s,gh.T)):null;
   drawMap(now,lap,gh===lap?null:gh,gp);drawG(now,T);drawChart(lap,gh===lap?null:gh,cur);
-  $('spd').textContent=now.v.toFixed(0);if(L.more.length){$('thr').textContent=mText('thr',now)+'%';$('rpm').textContent=mText('rpm',now)}$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'左 ':'右 ')+Math.abs(now.ay).toFixed(2);
+  $('spd').textContent=now.v.toFixed(0);if(L.more.length){$('thr').textContent=mText('thr',now)+'%';$('rpm').textContent=mText('rpm',now);$('gear').textContent=isFinite(now.gear)?now.gear+'速':'–'}$('gx').textContent=sgn(now.ax,2);$('gy').textContent=(Math.abs(now.ay)<.05?'':now.ay>0?'左 ':'右 ')+Math.abs(now.ay).toFixed(2);
   $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
   $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
   if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);

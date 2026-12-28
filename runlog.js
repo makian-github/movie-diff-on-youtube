@@ -49,7 +49,7 @@ function build(log,crs,base){
     o.cl=[-1,1].map(q=>[o.x[m]-hy/h*15*q,o.y[m]+hx/h*15*q]);c=cut(...o.cl)}
   if(c.length<2)throw '周回を見つけられませんでした';
   const idx=T=>{let a=0,b=n-1;while(a<b){const m=(a+b)>>1;o.t[m]<T?a=m+1:b=m}return a};
-  o.at=T=>{T=clamp(T,o.t[0],o.t[n-1]);const j=Math.max(1,idx(T)),i=j-1,f=clamp((T-o.t[i])/(o.t[j]-o.t[i]),0,1),g=k=>o[k][i]+(o[k][j]-o[k][i])*f;const r={x:g('x'),y:g('y'),v:g('v'),ax:g('ax'),ay:g('ay')};for(const k of more)r[k]=g(k);return r};
+  o.at=T=>{T=clamp(T,o.t[0],o.t[n-1]);const j=Math.max(1,idx(T)),i=j-1,f=clamp((T-o.t[i])/(o.t[j]-o.t[i]),0,1),g=k=>o[k][i]+(o[k][j]-o[k][i])*f;const r={x:g('x'),y:g('y'),v:g('v'),ax:g('ax'),ay:g('ay')};for(const k of more)r[k]=g(k);if(log.gear)r.gear=log.gear[f<.5?i:j];return r};
   o.more=more;
   o.laps=c.slice(1).map((e,i)=>({n:i+1,s:c[i],e,T:e-c[i]}));
   for(const q of o.laps){q.p=[];for(let T=q.s;T<q.e;T+=.1)q.p.push({t:T-q.s,...o.at(T)});q.p.push({t:q.T,...o.at(q.e)});let s=0;q.p.forEach((p,i)=>{if(i)s+=Math.hypot(p.x-q.p[i-1].x,p.y-q.p[i-1].y);p.s=s})}
@@ -61,7 +61,7 @@ function build(log,crs,base){
   for(const q of o.laps){let cur=0,last=0;q.p.forEach((p,i)=>{let m=1e9,k=cur;for(let j=Math.max(0,cur-5);j<Math.min(ref.length,cur+40);j++){const e=(ref[j][0]-p.x)**2+(ref[j][1]-p.y)**2;if(e<m){m=e;k=j}}
     cur=k;const a=ref[Math.max(0,k-1)],b=ref[Math.min(ref.length-1,k+1)],h=Math.hypot(b[0]-a[0],b[1]-a[1])||1;last=p.m=clamp(Math.max(last,k+((p.x-ref[k][0])*(b[0]-a[0])+(p.y-ref[k][1])*(b[1]-a[1]))/h),0,o.len)});q.p[0].m=0;q.p.at(-1).m=o.len}
   return o}
-function pick(p,key,val){let a=0,b=p.length-1;while(a<b){const m=(a+b)>>1;p[m][key]<val?a=m+1:b=m}const j=Math.max(1,a),i=j-1,f=clamp((val-p[i][key])/((p[j][key]-p[i][key])||1),0,1),r={};for(const k of ['t','x','y','v','m'])r[k]=p[i][k]+(p[j][k]-p[i][k])*f;for(const k of ['thr','rpm'])if(k in p[i])r[k]=p[i][k]+(p[j][k]-p[i][k])*f;return r}
+function pick(p,key,val){let a=0,b=p.length-1;while(a<b){const m=(a+b)>>1;p[m][key]<val?a=m+1:b=m}const j=Math.max(1,a),i=j-1,f=clamp((val-p[i][key])/((p[j][key]-p[i][key])||1),0,1),r={};for(const k of ['t','x','y','v','m'])r[k]=p[i][k]+(p[j][k]-p[i][k])*f;for(const k of ['thr','rpm'])if(k in p[i])r[k]=p[i][k]+(p[j][k]-p[i][k])*f;if('gear'in p[i])r.gear=p[f<.5?i:j].gear;return r}
 
 // ===== 選んだファイルの確認 =====
 const KIND={log:{n:'走行ログ',x:'bon4'},pth:{n:'コース図',x:'pth'},cln:{n:'計測線',x:'cln'},rc:{n:'RaceChronoのデータ',x:'rcz'}};

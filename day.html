@@ -41,6 +41,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 /* 切り替えボタンの、押してある側 */
 :is(#tv,#mode button,#views button,.al button)[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 #spd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 6px 2px}#spd canvas{width:100%;height:92px;display:block;touch-action:pan-y;cursor:ew-resize}
+#spd.rpm:not(.off) canvas{height:124px}
 #spd.off canvas{opacity:.55;cursor:default;height:64px}#spd.off .spH,#spd.off .ms{display:none}
 .ms{margin:2px 0 4px}.ms button{flex:1;padding:2px 4px}
 .more canvas{touch-action:pan-y;cursor:ew-resize}
@@ -162,13 +163,15 @@ function exitPart(q,c){
       // アクセルオン：一番閉じた所のあと、半分まで開いた地点
       let on=null,lo=null;q.r.forEach((p,i)=>{if(p.m>=q.low.m-40&&p.m<=q.low.m+60&&isFinite(p.thr)&&(lo==null||p.thr<=q.r[lo].thr))lo=i});
       if(lo!=null&&q.r[lo].thr<40)for(let i=lo+1;i<q.r.length;i++)if(q.r[i].thr>=50){on=q.r[i].m;break}
-      const g=x.filter(p=>p.v>20&&p.rpm>1500).map(p=>p.rpm/p.v).sort((s,t)=>s-t);return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g.length>3?g[g.length>>1]:null}}
+      // 立ち上がりのギア：一番遅い所から60mの間で、一番長く使ったもの
+      const c1={};for(const p of x)if(p.m<=q.low.m+60&&isFinite(p.gear))c1[p.gear]=(c1[p.gear]||0)+1;const g=Object.keys(c1).sort((s,t)=>c1[t]-c1[s])[0];return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g?+g:null}}
 function pedal(a,b,c,bad){
   const A=exitPart(a,c),B=exitPart(b,c),w=[],t=(x,y)=>'（'+x+'→'+y+'）',f=x=>(Math.round(x/100)*100).toLocaleString('ja-JP'),worse=(x,y,min)=>bad?x-y>=min:y-x>=min;
   if(A.on!=null&&B.on!=null&&worse(-A.on,-B.on,14))w.push('アクセルオンが約'+Math.round(Math.abs(B.on-A.on)/5)*5+'m'+(bad?'遅い':'早い'));
   else if(bad&&A.on!=null&&B.on==null&&B.shut)w.push('この区間でアクセルを半分まで開けていない');
   if(A.thr!=null&&B.thr!=null&&worse(A.thr,B.thr,10))w.push('アクセル開度が'+(bad?'低い':'高い')+t(A.thr.toFixed(0),B.thr.toFixed(0)+'%'));
-  if(A.rpm!=null&&B.rpm!=null&&worse(A.rpm,B.rpm,300)){const r=A.gear&&B.gear?A.gear/B.gear:1;w.push('回転数が'+(bad?'低い':'高い')+t(f(A.rpm),f(B.rpm))+(bad&&r>1.15?'、高いギアのようです':!bad&&r<1/1.15?'、低いギアのようです':''))}
+  if(A.rpm!=null&&B.rpm!=null&&worse(A.rpm,B.rpm,300))w.push('回転数が'+(bad?'低い':'高い')+t(f(A.rpm),f(B.rpm)));
+  if(A.gear&&B.gear&&A.gear!==B.gear)w.push('立ち上がりのギアが違う'+t(A.gear+'速',B.gear+'速'))
   return w.join('、')}
 function compare(){
   rows=cs.map((c,i)=>{const a=part(A.q,c),o={i,c,a};if(!B)return o;
@@ -227,13 +230,14 @@ function readout(e,head,gap){const {a,b}=cars(),add=(t,c)=>{const x=el(c?'b':'sp
 const ahead=(a,b)=>{const d=Math.round(b.m-a.m);return d===0?'並んでいる':'赤が'+Math.abs(d)+'m'+(d<0?'後ろ':'前')};
 const cursor=(g,x,y0,y1)=>poly(g,[[x,y0],[x,y1]],p=>p,col('ink'),2);
 function drawSpeed(){
-  $('spd').className=open>=0?'off':'';
-  const q=ctx($('sp'));if(!q||!A)return;const {g,w,h}=q,M=mk(),mm=METRIC[M],b=17,tp=13,all=[...A.q.p,...(B?B.q.p:[])].map(p=>p[M]/mm.k).filter(isFinite),mx=M==='thr'?104:Math.max(1,...all)+(M==='v'?4:.3),T=byT(),end=T?tEnd():base.len,X=v=>PL+v/end*(w-PL-PR),xm=m=>X(T?pick(A.q.p,'m',m).t:m),Y=v=>h-b-v/mx*(h-b-tp),mute=col('mute'),ink=col('ink');
+  $('spd').className=(open>=0?'off':'')+(mk()==='rpm'?' rpm':'');
+  const q=ctx($('sp'));if(!q||!A)return;const {g,w,h}=q,M=mk(),mm=METRIC[M],b=17,tp=13,all=[...A.q.p,...(B?B.q.p:[])].map(p=>p[M]/mm.k).filter(isFinite),mx=M==='thr'?104:M==='rpm'?(Math.max(1,...all)+.3)*(open<0?1.55:1):Math.max(1,...all)+4,T=byT(),end=T?tEnd():base.len,X=v=>PL+v/end*(w-PL-PR),xm=m=>X(T?pick(A.q.p,'m',m).t:m),Y=v=>h-b-v/mx*(h-b-tp),mute=col('mute'),ink=col('ink');
   const sel=cs[open];if(sel){g.fillStyle=ink;g.globalAlpha=.12;g.fillRect(xm(sel.a),tp,xm(sel.b)-xm(sel.a),h-b-tp);g.globalAlpha=1}
-  gridY(g,PL,w-PR,Y,0,mx,M==='rpm'&&h<80?4:mm.st,col('line'),mute);
+  gridY(g,PL,w-PR,Y,0,M==='rpm'&&open<0?mx/1.55:mx,M==='rpm'&&h<80?4:mm.st,col('line'),mute);
   g.textAlign='center';const st=(T?[5,10,20,30,60]:[100,200,500,1000,2000]).find(a=>X(a)-X(0)>=52)||(T?120:5000);for(let m=st;m<end-st*.3;m+=st)g.fillText(m+(T?'秒':'m'),X(m),h-4);
   cs.forEach((c,i)=>{g.fillStyle=i===open?ink:mute;g.font=(i===open?'700 ':'')+'12px system-ui,sans-serif';g.fillText(i+1,xm(c.m),10)});
   const at=a=>[X(T?a.t:a.m),Y(a[M]/mm.k)];poly(g,A.q.p,at,col('b'),2);if(B)poly(g,B.q.p,at,col('acc'),2);
+  if(M==='rpm'&&open<0)[A,B].forEach((w,i)=>{if(w)gearBand(g,gearRuns(T?w.q.p.map(p=>({m:p.t,gear:p.gear})):w.q.p),X,0,end,tp+1+i*16,col(i?'acc':'b'))});
   $('al').hidden=!B;press('#al button','a',al);
   const e=$('cur');e.replaceChildren();if(cur==null){e.textContent='グラフをなぞると値と差が出ます';return}
   cursor(g,X(T?ct:cur),tp,h-b);if(open>=0)return;
@@ -274,12 +278,13 @@ function drawMap(){
     for(const [p,c,d] of [[cA,'b',-sd],[cB,'acc',sd]])if(p){const [x,y]=T(p.x,p.y),X=x+nx*d*(26+6*Math.abs(nx)),Y=y+ny*d*26;g.lineWidth=5;g.strokeStyle=card;g.strokeText(p.v.toFixed(0),X,Y);g.fillStyle=col(c);g.fillText(p.v.toFixed(0),X,Y)}}}
 function drawCorner(){
   const cv=document.querySelector('.more canvas'),r=row();if(!cv||!r)return;const q=ctx(cv);if(!q)return;
-  const {g,w,h}=q,T=alc==='t'&&!!r.b,b=18,M=mk(),mm=METRIC[M],all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p[M]/mm.k).filter(isFinite),mn=Math.min(...all),mx=Math.max(...all),lo=M==='thr'?-4:M==='rpm'?Math.floor(mn-.1):Math.floor((mn-4)/10)*10,hi=M==='thr'?104:M==='rpm'?Math.ceil(mx+.1):Math.ceil((mx+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
+  const {g,w,h}=q,T=alc==='t'&&!!r.b,b=18,M=mk(),mm=METRIC[M],all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p[M]/mm.k).filter(isFinite),mn=Math.min(...all),mx=Math.max(...all),lo=M==='thr'?-4:M==='rpm'?Math.floor(mn-.1):Math.floor((mn-4)/10)*10,hi=M==='thr'?104:M==='rpm'?Math.floor(mn-.1)+(Math.ceil(mx+.1)-Math.floor(mn-.1))*1.5:Math.ceil((mx+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
   const X=v=>CL+(v-x0)/(x1-x0)*(w-CL-PR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),st=M==='thr'?50:M==='rpm'?(hi-lo>4?2:1):hi-lo>60?40:20;
-  gridY(g,CL,w-PR,Y,Math.ceil(lo/st)*st+0,hi+(M==='v'?1:.01),st,col('line'),col('mute'));
+  gridY(g,CL,w-PR,Y,Math.ceil(lo/st)*st+0,M==='rpm'?Math.ceil(mx+.1)+.01:hi+(M==='v'?1:.01),st,col('line'),col('mute'));
   g.textAlign='center';const sm=T?[1,2,5,10,20].find(a=>X(a)-X(0)>=44)||60:r.c.b-r.c.a>240?100:50;for(let m=Math.ceil((x0+(T?.01:8))/sm)*sm;m<x1-(T?sm*.2:10);m+=sm)g.fillText(m+(T?'秒':'m'),X(m),h-4);
   for(const [q,c] of [[r.a,'b'],[r.b,'acc']])if(q)poly(g,q.r,a=>[X(T?a.t-q.r[0].t:a.m),Y(a[M]/mm.k)],col(c),2.5);
-  document.querySelector('.more .small').textContent=mm.n+'（'+(M==='rpm'?'×1000 ':'')+mm.u+'）。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間';
+  if(M==='rpm')[r.a,r.b].forEach((q,i)=>{if(q)gearBand(g,gearRuns(q.r.map(p=>T?{m:p.t-q.r[0].t,gear:p.gear}:p)),X,x0,x1,4+i*16,col(i?'acc':'b'))});
+  document.querySelector('.more .small').textContent=mm.n+'（'+(M==='rpm'?'×1000 ':'')+mm.u+'）'+(M==='rpm'?'、上の帯は推定したギア':'')+'。計測線から'+Math.round(r.c.a)+'〜'+Math.round(r.c.b)+'mの区間';
   const e=document.querySelector('.more .cur');e.replaceChildren();press('.more [data-a]','a',alc);
   if(!moved){e.textContent=r.b&&T?'なぞると2台が同時に走り出します':'なぞると車の位置が動きます';return}
   cursor(g,X(T?tau:cur),4,h-b);

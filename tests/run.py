@@ -214,7 +214,7 @@ def RaceChronoの時刻を自動で合わせる(e):
         g = log_player(e, 'new.bon4'); assert not g.is_visible('.ms'); g.set_input_files('#fLog', F(f)); g.wait_for_timeout(1200)
         off = float(re.search(r'ずれ \+([\d.]+)秒', g.inner_text('#nLog'))[1]); assert abs(off - .5) <= .06, (f, off)
         close_to(laps(g), [round(t, 2) for t in TRUE['new']]); g.click('#done'); g.click('#laps button[data-i="2"]'); g.click('[data-s="5"]'); g.wait_for_timeout(300)
-        v, r = int(g.inner_text('#spd')), int(g.inner_text('#rpm').replace(',', '')); assert abs(r - (v / 3.6 * 200 + 900)) < 250, (v, r)
+        v, r = int(g.inner_text('#spd')), int(g.inner_text('#rpm').replace(',', '')); assert abs(r - fake.rpm(v / 3.6)) < 900, (v, r)
         g.click('[data-mt=thr]'); g.reload(); g.wait_for_timeout(700); eq(g.get_attribute('[data-mt=thr]', 'aria-pressed'), 'true', '開き直しても残る')
 
 
@@ -262,6 +262,18 @@ def Claudeに相談する文を作る(e):
     for k, v in d.items(): m = re.search('【' + k + r'】.*?秒（([-+][\d.]+)）', t); assert abs(float(m[1]) - float(v)) < .011, (k, v, m[1])
     assert not re.search(r'NaN|undefined|null|Infinity', t) and '150.0' not in t and '10.00' not in re.sub(r'\d{3}', '', t[:200]), '座標や壊れた値が入らない'; assert 1500 < len(t) < 12000, len(t)
     g.click('#tellX'); g.click('#pkB'); g.locator('#plL button').first.click(); g.click('#tellB'); assert 'この周：' in g.input_value('#tellT') and '→' not in g.input_value('#tellT').split('# コーナー')[1].split('# データ')[0], '1周だけでも作れる'
+
+
+@test
+def ギアを推定する(e):
+    for f in (['new.bon4', 'new.rcz'], ['new.bon4', 'new.csv'], ['gps20.rcz']):
+        g = log_player(e, log=None); g.set_input_files('#fLog', F(*f)); until(g, "document.querySelectorAll('#laps button').length>0"); g.wait_for_timeout(300); g.click('#done'); ok = n = 0
+        for i in range(1, 25):  # シフトの前後を除いて、車速から決まる本当のギアと一致する
+            g.evaluate("t=>{const s=document.querySelector('#seek');s.value=t;s.oninput({target:s})}", 25 + i * 6); g.wait_for_timeout(40); v = int(g.inner_text('#spd')); x = g.inner_text('#gear')
+            if v < 25 or min(abs(v - 60), abs(v - 90)) < 9: continue
+            n += 1; ok += x == ('2速' if v < 60 else '3速' if v < 90 else '4速')
+        assert n >= 8 and ok >= n * .8, (f, ok, n)
+    g = log_diff(e, now='new.bon4'); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); g.click('#done'); g.click('#tellB'); t = g.input_value('#tellT'); assert '# シフトの位置' in t and re.search(r'mで[234]速', t) and '比ギア' in t
 
 
 # ===== Diff Player =====

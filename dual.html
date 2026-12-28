@@ -70,7 +70,7 @@ main{--h:100dvh;gap:6px 8px;padding:6px 8px;min-height:calc(var(--h) + 60px);gri
 <div class="side" id="sA"></div>
 <div class="side" id="sB"></div>
 <div id="mid"><div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と2台の位置。青がA、赤がB"></canvas><div class="ph" id="mph" style="color:var(--mute)">走行ログを読み込むと、コース図が出ます</div><button id="fol" aria-pressed="false">車を追う</button></div>
-<div class="box" id="num"><table><tr><th>車速</th><td id="vA">–</td><td id="vB">–</td></tr><tr data-r="thr"><th>アクセル</th><td id="tA">–</td><td id="tB">–</td></tr><tr data-r="rpm"><th>回転数</th><td id="rA">–</td><td id="rB">–</td></tr><tr><th>経過</th><td id="eA">–</td><td id="eB">–</td></tr></table><div><div id="gap">–</div><div id="gapT"></div></div></div></div>
+<div class="box" id="num"><table><tr><th>車速</th><td id="vA">–</td><td id="vB">–</td></tr><tr data-r="thr"><th>アクセル</th><td id="tA">–</td><td id="tB">–</td></tr><tr data-r="rpm"><th>回転数</th><td id="rA">–</td><td id="rB">–</td></tr><tr data-r="gear"><th>ギア</th><td id="gA">–</td><td id="gB">–</td></tr><tr><th>経過</th><td id="eA">–</td><td id="eB">–</td></tr></table><div><div id="gap">–</div><div id="gapT"></div></div></div></div>
 <div class="box" id="gr"><div class="al ms" role="group" aria-label="グラフの値"><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="cw"><canvas id="ch" role="img" aria-label="コース上の位置ごとの値。青がA、赤がB。左右になぞると、2本の動画が同じ場所に移る"></canvas></div></div>
 <div id="segs" role="group" aria-label="見る区間"></div>
 <div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><p class="small" id="msg" role="status"></p><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
@@ -218,7 +218,7 @@ function ui(){
     if(s.P&&!s.P.sim&&(s.O?s.off==null:!s.marks.length))s.adj=true;adjust(s);s.mb.hidden=!s.P||s.P.sim;
     s.st.textContent=s.log?'✓ '+s.name+(s.log.info?'　'+s.log.info:'')+(s.auto?'　前に同期した動画も入れました。':'')+(s.saved===false?'　⚠ '+NOT_SAVED:''):'ログなし（他の人の動画などは、このままで使えます）'}
   $('mph').hidden=$('fol').hidden=false;$('mph').hidden=!!base;$('fol').hidden=!base;
-  const has=m=>KS.some(k=>S[k].O&&S[k].O.more.includes(m));for(const m of ['thr','rpm'])document.querySelector('[data-r='+m+']').hidden=document.querySelector('[data-mt='+m+']').hidden=!has(m);document.querySelector('.ms').hidden=!has('thr')&&!has('rpm');$('gr').hidden=!base;
+  const has=m=>KS.some(k=>S[k].O&&S[k].O.more.includes(m));for(const m of ['thr','rpm'])document.querySelector('[data-r='+m+']').hidden=document.querySelector('[data-mt='+m+']').hidden=!has(m);document.querySelector('.ms').hidden=!has('thr')&&!has('rpm');document.querySelector('[data-r=gear]').hidden=!KS.some(k=>S[k].log&&S[k].log.gear);$('gr').hidden=!base;
   courses.show($('crsBox'),crs,base&&base.auto,rebuild)}
 
 // ===== 描画 =====
@@ -236,13 +236,14 @@ function drawMap(p){const q=canvas2d($('mc'));if(!q||!base)return;const {g,w,h}=
   if(!big){g.font='700 14px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';cs.forEach((c,i)=>{const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle=col('mute');g.fill();g.fillStyle=col('card');g.fillText(i+1,x,y+.5)});g.textBaseline='alphabetic'}
   for(const [k,r] of [['B',10],['A',6]])if(p[k]){const [x,y]=T(p[k].x,p[k].y);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col(CO[k]);g.fill();g.strokeStyle=col('ink');g.lineWidth=2;g.stroke()}}
 function drawGraph(p){const q=canvas2d($('ch'));if(!q||!base)return;const {g,w,h}=q,M=mk(),mm=METRIC[M],[x0,x1]=range(),L=KS.map(k=>S[k]).filter(s=>s.O&&lap(s)),b=18,tp=8;
-  const all=L.flatMap(s=>lap(s).p.filter(p=>p.m>=x0-1&&p.m<=x1+1).map(p=>p[M]/mm.k)).filter(isFinite),lo=M==='thr'?-3:M==='rpm'||!seg()?0:Math.floor((Math.min(...all)-4)/10)*10,hi=M==='thr'?104:Math.max(1,...all)+(M==='v'?4:.3),X=m=>GL+(m-x0)/(x1-x0)*(w-GL-GR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-tp);
-  const st=M==='v'&&hi-lo<70?20:mm.st;gridY(g,GL,w-GR,Y,Math.ceil(lo/st)*st+0,hi,st,col('line'),col('mute'));
+  const all=L.flatMap(s=>lap(s).p.filter(p=>p.m>=x0-1&&p.m<=x1+1).map(p=>p[M]/mm.k)).filter(isFinite),lo=M==='thr'?-3:M==='rpm'||!seg()?0:Math.floor((Math.min(...all)-4)/10)*10,hi=M==='thr'?104:M==='rpm'?(Math.max(1,...all)+.3)*1.4:Math.max(1,...all)+4,X=m=>GL+(m-x0)/(x1-x0)*(w-GL-GR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-tp);
+  const st=M==='v'&&hi-lo<70?20:mm.st;gridY(g,GL,w-GR,Y,Math.ceil(lo/st)*st+0,M==='rpm'?hi/1.4:hi,st,col('line'),col('mute'));
   g.textAlign='center';const sm=[20,50,100,200,500,1000,2000].find(a=>X(x0+a)-GL>=52)||5000;for(let m=Math.ceil((x0+5)/sm)*sm;m<x1-sm*.2;m+=sm)g.fillText(m+'m',X(m),h-4);
   g.save();g.beginPath();g.rect(GL,0,w-GL-GR+2,h-b+2);g.clip();for(const s of L)poly(g,lap(s).p,a=>[X(a.m),Y(a[M]/mm.k)],col(CO[s.k]),2.2);
+  if(M==='rpm')L.forEach((s,i)=>gearBand(g,gearRuns(lap(s).p),X,x0,x1,2+i*16,col(CO[s.k])));
   for(const s of L)if(p[s.k])poly(g,[[X(p[s.k].m),2],[X(p[s.k].m),h-b]],a=>a,col(CO[s.k]),2);g.restore()}
 function numbers(p){
-  for(const k of KS){const s=S[k],q=p[k];$('v'+k).textContent=mText('v',q);$('t'+k).textContent=q&&s.O.more.includes('thr')?mText('thr',q)+'%':'–';$('r'+k).textContent=mText('rpm',q);$('e'+k).textContent=ready(s)?Math.max(0,lt(s)).toFixed(1):'–'}
+  for(const k of KS){const s=S[k],q=p[k];$('v'+k).textContent=mText('v',q);$('t'+k).textContent=q&&s.O.more.includes('thr')?mText('thr',q)+'%':'–';$('r'+k).textContent=mText('rpm',q);$('g'+k).textContent=q&&isFinite(q.gear)?q.gear+'速':'–';$('e'+k).textContent=ready(s)?Math.max(0,lt(s)).toFixed(1):'–'}
   const l=live(),e=$('gap');let d=null,t='';
   if(both(l)&&p.A&&p.B){const m=clamp(Math.min(p.A.m,p.B.m),seg()?seg().a:0,seg()?seg().b:base.len);d=(atM(S.B,m)-t0(S.B))-(atM(S.A,m)-t0(S.A));t=(seg()?'区間の頭からの差':'同じ場所での差')+(Math.abs(d)<.005?'':'（Bが'+(d>0?'遅い':'速い')+'）')}
   else{const [a,b]=KS.map(k=>lap(S[k]));if(a&&b&&a.T&&b.T){d=b.T-a.T;t='ラップタイムの差'}}

@@ -4,6 +4,8 @@
 const METRIC={v:{n:'車速',u:'km/h',k:1,st:40},thr:{n:'アクセル',u:'%',k:1,st:50},rpm:{n:'回転数',u:'rpm',k:1000,st:2}};
 // アクセル全閉と全開のときの記録値（%）。S2000の値で固定。別の車のデータを使うときは、ここを見直す
 const THR=[17/2.55,234/2.55]; // 6.67%と91.76%
+// ギア比（1〜6速）と、最終減速比など（4.100×1.160）、タイヤ1周の長さ（約1.97m）。これも S2000 の値
+const GEARS=[3.133,2.045,1.481,1.161,.97,.81],PER=4.1*1.16*1000/60/1.97; // GEARS[g]*PER：車速1km/hあたりの回転数
 const mText=(m,p)=>p&&isFinite(p[m])?Math.round(p[m]).toLocaleString('ja-JP'):'–';
 
 // ===== ファイルの読み取り。結果は {gps:{t,la,lo,v,hz}, ch:{spd,thr,rpm}, key}。時刻はすべて1970年からの秒 =====
@@ -63,7 +65,26 @@ function syncRc(log,d,w=10,limit=8){
   // 車速がないときは、位置が一番重なるずれ
   const g=d.gps,k=Math.cos(log.la[0]*Math.PI/180)*111320,Q=[];g.t.forEach((t,i)=>{const x=at(t);if(x>5&&x<end-5&&(!g.v||g.v[i]>30))Q.push([x,g.la[i],g.lo[i]])});if(Q.length<40)return null;
   const r=bestShift(o=>{let e=0;for(const [x,la,lo] of Q)e+=Math.min(60,Math.hypot((lerpAt(T,log.la,x+o)-la)*111320,(lerpAt(T,log.lo,x+o)-lo)*k)||60);return e/Q.length},4);return r.err<25?r:null}
-const attach=(log,d,off)=>{for(const k of ['thr','rpm'])if(d.ch[k])log[k]=log.t.map(t=>lerpAt(d.ch[k].t,d.ch[k].v,t+log.abs-off));return log};
+const attach=(log,d,off)=>{for(const k of ['thr','rpm'])if(d.ch[k])log[k]=log.t.map(t=>lerpAt(d.ch[k].t,d.ch[k].v,t+log.abs-off));const g=d.ch.rpm&&gears(log,d.ch.rpm,off);if(g)log.gear=g;return log};
+// 回転数と車速の比から、何速かを推定する。補間した値ではなく、回転数を実際に記録した時刻ごとに決める
+function gears(log,c,off){
+  const n=log.t.length,S=c.t.map((t,i)=>{const x=t-log.abs+off,v=x<0||x>log.t[n-1]?NaN:lerpAt(log.t,log.v,x);return {x,r:v>15&&c.v[i]>1500?Math.log(c.v[i]/v/PER):NaN,g:NaN}}),L=GEARS.map(Math.log),U=S.filter(s=>isFinite(s.r));if(U.length<40)return null;
+  // タイヤの減りや銘柄で少し変わるので、全体に一番よく合う倍率を探す
+  const near=(r,k)=>{let b=0;for(let i=1;i<L.length;i++)if(Math.abs(r-L[i]-k)<Math.abs(r-L[b]-k))b=i;return [b+1,Math.abs(r-L[b]-k)]};
+  let k=0,top=-1;for(let q=-.1;q<=.1;q+=.0025){let s=0;for(const u of U)s+=Math.exp(-((near(u.r,q)[1]/.03)**2));if(s>top){top=s;k=q}}
+  if(top<U.length*.45)return null; // ギア比が合わない車
+  for(const s of S)if(isFinite(s.r)){const [g,e]=near(s.r,k);if(e<.07)s.g=g} // 合わない点はシフト中かクラッチを切っている
+  // 1速は、2速のまま後輪が空転したときと紛らわしいので、比が一定で3回以上続いたときだけ認める
+  for(let i=0;i<S.length;){let e=i;while(e<S.length&&S[e].g===1)e++;if(e>i){const r=S.slice(i,e).map(s=>s.r);if(e-i<3||Math.max(...r)-Math.min(...r)>.06)for(let q=i;q<e;q++)S[q].g=NaN}i=Math.max(e,i+1)}
+  // 前後が同じギアなのに1回だけ違うものも、誤りとして外す
+  const V=S.filter(s=>isFinite(s.g));for(let i=1;i<V.length-1;i++)if(V[i-1].g===V[i+1].g&&V[i].g!==V[i-1].g)V[i].g=NaN;
+  // 記録と記録の間は、近いほうの記録に合わせる。間が3秒より長く空いた所は値なし
+  const G=S.filter(s=>isFinite(s.g));let j=0;return log.t.map(t=>{while(j<G.length-1&&Math.abs(G[j+1].x-t)<=Math.abs(G[j].x-t))j++;return G.length&&Math.abs(G[j].x-t)<1.5?G[j].g:NaN})}
+// 周の中で同じギアが続く範囲：[{g, a:始まりのm, b:終わりのm}]
+function gearRuns(p){const r=[];for(const q of p){if(!isFinite(q.gear))continue;const l=r[r.length-1];if(l&&l.g===q.gear)l.b=q.m;else{if(l)l.b=q.m;r.push({g:q.gear,a:q.m,b:q.m})}}return r}
+// 回転数のグラフの上に、使っているギアを帯と数字で出す。x0〜x1：グラフに出ている範囲
+function gearBand(g,runs,X,x0,x1,y,color){g.font='700 12px system-ui,sans-serif';g.textAlign='center';for(const r of runs){const a=X(Math.max(r.a,x0)),b=X(Math.min(r.b,x1));if(r.b<=x0||r.a>=x1||b-a<3)continue;
+  g.fillStyle=color;g.globalAlpha=.25;g.fillRect(a+1,y,b-a-2,14);g.globalAlpha=1;if(b-a>9)g.fillText(r.g,(a+b)/2,y+11)}}
 // RaceChrono だけで走行ログを作る。測った点の間はなめらかにつなぐ
 function rcLog(d){
   const g=d.gps,n=g.t.length,t0=g.t[0],la0=g.la[0],lo0=g.lo[0],k=Math.cos(la0*Math.PI/180)*111320,X=g.lo.map(x=>(x-lo0)*k),Y=g.la.map(y=>(y-la0)*111320),o={t:[],la:[],lo:[],v:[],key:d.key,abs:t0,when:t0*1000,rough:g.hz<5};
