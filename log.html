@@ -151,7 +151,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <h2>動画とログの読み込み</h2>
   <section id="needBox" hidden><h3>共有された動画を見るのに必要なファイル</h3><ul class="need" id="needList"></ul><p class="small" id="needMsg"></p></section>
   <section><h3>① YouTubeの動画</h3><input type="text" id="url" placeholder="YouTubeのURLか、共有リンクを貼り付け" autocomplete="off" aria-label="YouTubeのURL"></section>
-  <section><h3>② 走行ログ（.bon4、RaceChronoの .rcz / .csv）</h3><input type="file" id="fLog" multiple aria-label="走行ログ"><p class="small" id="nLog"></p><p class="small">同じ走行の .bon4 と RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
+  <section><h3>② 走行ログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）</h3><input type="file" id="fLog" multiple aria-label="走行ログ"><p class="small" id="nLog"></p><p class="small">パソコンで吸い出した .bnx4 は、中の走行を1本選べます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
   <div class="ask" id="askLog" role="alert" hidden></div></section>
   <section><h3>③ コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p>
   <p class="small">なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
@@ -314,13 +314,14 @@ function closeAsk(){$('askLog').hidden=true;$('askLog').replaceChildren()}
 async function choose(files){ // 走行ログの欄
   $('err').textContent='';closeAsk();if(!files.length)return;
   const ok=[],warn=[],bad=[];
-  for(const f of files){let r;try{r=await inspect(f)}catch(e){r={f,x:extOf(f.name),kind:null,why:typeof e==='string'?e:''}}
+  for(const f of files){let r;try{r=await inspect(f,files)}catch(e){r={f,x:extOf(f.name),kind:null,why:typeof e==='string'?e:''}}
+    if(r.kind==='none')return;
     const q='「'+f.name+'」';
-    if(!r.kind)bad.push(r.why?q+'：'+r.why:r.x==='bon4'?q+'は .bon4 ですが、中身を走行ログとして読み取れません。壊れているか、別の形式かもしれません。':q+'は'+extTxt(r.x)+'です。ここで選ぶのは、走行ログの .bon4 か、RaceChronoの .rcz / .csv です。');
+    if(!r.kind)bad.push(r.why?q+'：'+r.why:r.x==='bon4'?q+'は .bon4 ですが、中身を走行ログとして読み取れません。壊れているか、別の形式かもしれません。':q+'は'+extTxt(r.x)+'です。ここで選ぶのは、走行ログの .bon4 / .bnx4 か、RaceChronoの .rcz / .csv です。');
     else{ok.push(r);
       if(r.kind==='rc')continue;
       if(r.kind!=='log')warn.push(q+'の中身は'+KIND[r.kind].n+'のようです。ここは走行ログの欄です。読み込む場合は、'+KIND[r.kind].n+'として扱います。');
-      else if(r.x!=='bon4')warn.push(q+'は'+extTxt(r.x)+'です。走行ログは .bon4 のはずです。')}}
+      else if(r.x!=='bon4'&&r.x!=='bnx4')warn.push(q+'は'+extTxt(r.x)+'です。走行ログは .bon4 か .bnx4 のはずです。')}}
   // 共有されたものと違うファイル
   if(need)for(const r of ok)if(r.kind==='log'&&r.data.key!==need.f.log.h)warn.push('「'+r.f.name+'」は、共有された走行ログ「'+need.f.log.n+'」と中身が違います。動画との同期は使えません。');
   if(!warn.length&&!bad.length){apply(ok);return}

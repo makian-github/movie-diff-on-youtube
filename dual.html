@@ -265,8 +265,9 @@ async function setRec(k,rec){const s=S[k];let o=null;try{o=rec?openRec(rec):null
   s.rec=rec;s.log=o?o.log:null;s.name=o?o.name:'';s.saved=true;LS.set('duoLap'+k,'');s.sl=0;s.adj=false;s.auto=false;
   const v=o&&videoFor(o.log.key,s.vid);if(v&&v!==s.vid){s.url.value='https://youtu.be/'+v;LS.set('duoUrl'+k,s.url.value);setVideo(k,{id:v,t:0});s.auto=true}
   if(!s.vid)s.phT.textContent='';rebuild();const ok=await dbSet('duo'+k,rec);if(!ok&&rec){s.saved=false;ui();say(k+'のログを'+NOT_SAVED)}saved()}
-async function takeLog(k,files){const list=[];for(const f of files){let why='';const r=await inspect(f).catch(x=>{why=typeof x==='string'?x:'';return {}});
-    if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.rcz、.csv）として読み取れません。'+why);return}list.push(r)}
+async function takeLog(k,files){const list=[];for(const f of files){let why='';const r=await inspect(f,files).catch(x=>{why=typeof x==='string'?x:'';return {}});
+    if(r.kind==='none')return;
+    if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.bnx4、.rcz、.csv）として読み取れません。'+why);return}list.push(r)}
   let rec;try{rec=addAll(S[k].rec,list)}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}await setRec(k,rec)}
 // ほかのページや、反対側で読み込んだログを使う
 const SRC=[['log','Log Player'],['dayNow','Log Diff の今日'],['dayPast','Log Diff の過去'],['duoA','A'],['duoB','B']];

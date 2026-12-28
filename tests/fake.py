@@ -80,6 +80,25 @@ def bon4(line, grips, start, la0=LA0, lo0=LO0):
     return b''.join(out), [b - a for a, b in zip(cross, cross[1:])]
 
 
+def bnx4(runs):
+    """デジスパイスⅣの本体メモリ。.bon4 の走行をいくつか入れる。区画の先頭512バイトは設定、記録は区画をまたがない"""
+    out, page = [], bytearray()
+    def put(b):
+        nonlocal page
+        if len(page) + len(b) > 3584: out.append(bytes(page).ljust(3584, b'\xff')); page = bytearray()
+        page += b
+    sep = lambda k: put(bytes([0xaa] * 7 + [7, k, 1, 0, 0] + [0xbb] * 4))
+    for b in runs:
+        sep(6)
+        for i in range(8, len(b) - 25, 26):
+            r = struct.unpack('<HHiiHHHHBBBBBB', b[i:i + 26])
+            t = int(datetime.datetime(*r[7:13], tzinfo=datetime.timezone.utc).timestamp())
+            put(struct.pack('<IHddffHH', t, 0xffff, r[2] / 1e7, r[3] / 1e7, 50.0, r[1] * .036, 0xffff, r[13] * 10) + b'\xff\xff')
+        sep(4)
+    out.append(bytes(page).ljust(3584, b'\xff'))
+    return b''.join(b'\x63\x00\x3f\x10' + b'\xff' * 508 + p for p in out)
+
+
 def rpm(v):
     """車速(m/s)から回転数。60km/h未満は2速、90km/h未満は3速、それ以上は4速（S2000のギア比）"""
     k = v * 3.6; return k * (2.045 if k < 60 else 1.481 if k < 90 else 1.161) * 4.1 * 1.16 * 1000 / 60 / 1.97 + 5
@@ -141,7 +160,7 @@ def write(d):
     long, t_long = bon4(LONG, [8, 9, 10], (2030, 6, 1, 1, 0, 0))
     away, t_away = bon4(SHORT, [8, 9, 10], (2030, 7, 1, 1, 0, 0), **far)
     rcz, csv = racechrono(new); rcz2, _ = racechrono(old); rcz20, _ = racechrono(new, hz=20)
-    for name, b in {'gps20.rcz': rcz20, 'new.rcz': rcz, 'new.csv': csv, 'old.rcz': rcz2, 'old.bon4': old, 'new.bon4': new, 'long.bon4': long, 'away.bon4': away,
+    for name, b in {'gps20.rcz': rcz20, 'new.rcz': rcz, 'new.csv': csv, 'pc.bnx4': bnx4([old, new]), 'old.rcz': rcz2, 'old.bon4': old, 'new.bon4': new, 'long.bon4': long, 'away.bon4': away,
                     'short.pth': pth(SHORT), 'long.pth': pth(LONG), 'away.pth': pth(SHORT, **far),
                     'line.cln': cln(), 'away.cln': cln(**far), 'sector.sci': b'1.0,2.0\n3.0,4.0\n', 'short.txt': pth(SHORT)}.items():
         (d / name).write_bytes(b)

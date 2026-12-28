@@ -96,7 +96,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="mt"><button id="tv">速度</button><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
   <div id="spd"><div class="al ms" role="group" aria-label="グラフの値" hidden><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
 </div>
-<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
+<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
 <div id="body" hidden>
   <div class="lhR"><h1 id="lh">差が大きい順</h1><button id="tellB">Claudeに相談</button></div>
   <div id="list"></div>
@@ -108,7 +108,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 <dialog id="dlg">
   <h2>ログの読み込み</h2>
   <p id="err" role="alert"></p>
-  <p class="small" style="margin-bottom:14px">.bon4 か、RaceChronoの .rcz / .csv を選びます。同じ走行の .bon4 と RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
+  <p class="small" style="margin-bottom:14px">.bon4、.bnx4（パソコンで吸い出したもの。走行を1本選べます）、RaceChronoの .rcz / .csv を選びます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
   <section><h3>今日のログ</h3><p class="st" id="sNow"></p><input type="file" id="fNow" multiple aria-label="今日のログ"><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
   <section><h3>過去のログ</h3><p class="st" id="sPast"></p><input type="file" id="fPast" multiple aria-label="過去のログ"></section>
   <section><h3>コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
@@ -368,8 +368,9 @@ function status(){
   courses.show($('crsBox'),crs,base&&base.auto,rebuild);$('toPast').hidden=!raw.now}
 const say=t=>{$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})};
 for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
-  const list=[];for(const f of fs){let why='';const r=await inspect(f).catch(x=>{why=typeof x==='string'?x:'';return {}});
-    if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.rcz、.csv）として読み取れません。'+(why||(r.kind?KIND[r.kind].n+'のファイルのようです。':'')));return}list.push(r)}
+  const list=[];for(const f of fs){let why='';const r=await inspect(f,fs).catch(x=>{why=typeof x==='string'?x:'';return {}});
+    if(r.kind==='none')return;
+    if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.bnx4、.rcz、.csv）として読み取れません。'+(why||(r.kind?KIND[r.kind].n+'のファイルのようです。':'')));return}list.push(r)}
   let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true}}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();
   if(!await dbSet(k==='now'?'dayNow':'dayPast',q.rec)){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED)}};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';

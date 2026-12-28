@@ -265,6 +265,19 @@ def Claudeに相談する文を作る(e):
 
 
 @test
+def bnx4から走行を選ぶ(e):
+    g = log_player(e, log=None); g.set_input_files('#fLog', F('pc.bnx4')); until(g, "document.querySelectorAll('#runDlg button').length===3")
+    g.click('#runDlg >> text=やめる'); g.wait_for_timeout(200); eq(g.locator('#runDlg').count(), 0); eq(g.locator('#laps button').count(), 0)
+    for i, k in ((0, 'new'), (1, 'old')):  # 新しい順に並ぶ
+        g.set_input_files('#fLog', F('pc.bnx4')); g.locator('#runDlg div button').nth(i).click(); until(g, f"document.querySelectorAll('#laps button').length==={len(TRUE[k])}"); close_to(laps(g), [round(t, 2) for t in TRUE[k]], .06)
+    g.reload(); until(g, f"document.querySelectorAll('#laps button').length==={len(TRUE['old'])}")
+    g = log_player(e, log=None); g.set_input_files('#fLog', F('pc.bnx4', 'new.rcz')); until(g, f"document.querySelectorAll('#laps button').length==={len(TRUE['new'])}"); assert 'new.rcz' in g.inner_text('#nLog') and '補正' in g.inner_text('#nLog')
+    g = log_diff(e, past=None, now=None)
+    for f, i, s in (('#fPast', 1, '#sPast'), ('#fNow', 0, '#sNow')): g.set_input_files(f, F('pc.bnx4')); g.locator('#runDlg div button').nth(i).click(); until(g, f"document.querySelector('{s}').textContent.includes('pc.bnx4')")
+    until(g, "document.querySelector('#sNow').textContent.includes('ベスト')")
+
+
+@test
 def ギアを推定する(e):
     for f in (['new.bon4', 'new.rcz'], ['new.bon4', 'new.csv'], ['gps20.rcz']):
         g = log_player(e, log=None); g.set_input_files('#fLog', F(*f)); until(g, "document.querySelectorAll('#laps button').length>0"); g.wait_for_timeout(300); g.click('#done'); ok = n = 0
