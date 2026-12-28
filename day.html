@@ -49,7 +49,8 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 @media(max-height:560px){.top{position:static}#map{height:240px}}
 #mode{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}
 #zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px}#zoom button{border:0;background:transparent;width:46px;padding:0;font-size:22px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.2em;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
-h1{font-size:17px;margin:12px 0 6px}
+h1{font-size:17px;margin:0}.lhR{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 6px}.lhR button{min-height:38px;padding:4px 12px;font-size:15px;flex:none}
+textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;resize:vertical}#advT{font:12px/1.45 ui-monospace,monospace}
 .item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
 .item.on{border:2px solid var(--ink)}
 .hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:12px;align-items:baseline}
@@ -81,7 +82,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 #mode{grid-area:1/2}#body{grid-area:2/2}main>nav{grid-area:3/2}#empty{grid-column:1/-1}
 .top{grid-area:1/1/4/2;position:sticky;top:0;height:var(--h);display:flex;flex-direction:column}.top>*{flex:none}
 #map{flex:1 1 0;height:auto;min-height:180px}#spd canvas,#spd.off canvas{height:clamp(100px,19dvh,170px)}
-#mode{padding-top:8px}h1{margin-top:10px}
+#mode{padding-top:8px}
 .app main{--h:calc(100dvh - 12px)}}
 </style>
 </head>
@@ -96,7 +97,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 </div>
 <div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
 <div id="body" hidden>
-  <h1 id="lh">差が大きい順</h1>
+  <div class="lhR"><h1 id="lh">差が大きい順</h1><button id="advB">Claudeに相談</button></div>
   <div id="list"></div>
   <p class="small" id="note"></p>
   <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
@@ -115,6 +116,13 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">Log Player</a><button class="pri" id="done">閉じる</button></div>
 </dialog>
 <dialog id="pl" aria-labelledby="plT"><div id="plH"><span id="plT"></span><button id="plX">閉じる</button></div><div id="plL"></div></dialog>
+<dialog id="adv" aria-labelledby="advH">
+  <h2 id="advH">Claudeに相談</h2>
+  <section><h3>聞きたいこと（任意）</h3><textarea id="advQ" rows="2" maxlength="500" aria-label="聞きたいこと" placeholder="例：4コーナーの進入でどうすれば速度を落とさずに済む？"></textarea><p class="small">空のままなら、次の走行で試すことを効果の大きい順に聞きます。</p></section>
+  <section><h3>送る内容</h3><textarea id="advT" rows="8" readonly aria-label="送る内容"></textarea><p class="small">比べている2周の内容です。コピーして、Claudeのチャットに貼り付けてください。緯度・経度は入りません。</p></section>
+  <div class="row"><button class="pri" id="advC" autofocus>コピー</button><button id="advS" hidden>共有…</button><button id="advX" style="margin-left:auto">閉じる</button></div>
+  <p class="small" id="advM" role="status" style="margin-top:8px"></p>
+</dialog>
 <dialog id="nm">
   <h2 id="nmT">コーナーの名前</h2>
   <input type="text" id="nmI" maxlength="20" autocomplete="off" aria-labelledby="nmT">
@@ -126,6 +134,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
 <script src="corners.js"></script>
+<script src="advice.js"></script>
 <script>
 {
 const raw={past:null,now:null}; // {name, log, saved:端末に保存できたか}
@@ -148,13 +157,14 @@ function part(q,c){ // 1周の、ある区間の中身（2mごと）
   return {r,low,brk,t:pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t}}
 // アクセルと回転数の違い（両方の周に値があるときだけ）。記録は約0.7秒おきなので、小さな差は言わない
 // 見る範囲は、一番遅い所から先の立ち上がり（150mまで）。bad：比べる周のほうが遅いとき
-function pedal(a,b,c,bad){
-  const M=q=>{const e=Math.min(c.b,q.low.m+150),x=q.r.filter(p=>p.m>=q.low.m&&p.m<=e),mean=k=>{const v=x.map(p=>p[k]).filter(isFinite);return v.length>x.length*.8&&v.length>3?v.reduce((s,y)=>s+y)/v.length:null};
+function exitPart(q,c){
+  const e=Math.min(c.b,q.low.m+150),x=q.r.filter(p=>p.m>=q.low.m&&p.m<=e),mean=k=>{const v=x.map(p=>p[k]).filter(isFinite);return v.length>x.length*.8&&v.length>3?v.reduce((s,y)=>s+y)/v.length:null};
       // アクセルオン：一番閉じた所のあと、半分まで開いた地点
       let on=null,lo=null;q.r.forEach((p,i)=>{if(p.m>=q.low.m-40&&p.m<=q.low.m+60&&isFinite(p.thr)&&(lo==null||p.thr<=q.r[lo].thr))lo=i});
       if(lo!=null&&q.r[lo].thr<40)for(let i=lo+1;i<q.r.length;i++)if(q.r[i].thr>=50){on=q.r[i].m;break}
-      const g=x.filter(p=>p.v>20&&p.rpm>1500).map(p=>p.rpm/p.v).sort((s,t)=>s-t);return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g.length>3?g[g.length>>1]:null}},
-    A=M(a),B=M(b),w=[],t=(x,y)=>'（'+x+'→'+y+'）',f=x=>(Math.round(x/100)*100).toLocaleString('ja-JP'),worse=(x,y,min)=>bad?x-y>=min:y-x>=min;
+      const g=x.filter(p=>p.v>20&&p.rpm>1500).map(p=>p.rpm/p.v).sort((s,t)=>s-t);return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g.length>3?g[g.length>>1]:null}}
+function pedal(a,b,c,bad){
+  const A=exitPart(a,c),B=exitPart(b,c),w=[],t=(x,y)=>'（'+x+'→'+y+'）',f=x=>(Math.round(x/100)*100).toLocaleString('ja-JP'),worse=(x,y,min)=>bad?x-y>=min:y-x>=min;
   if(A.on!=null&&B.on!=null&&worse(-A.on,-B.on,14))w.push('アクセルオンが約'+Math.round(Math.abs(B.on-A.on)/5)*5+'m'+(bad?'遅い':'早い'));
   else if(bad&&A.on!=null&&B.on==null&&B.shut)w.push('この区間でアクセルを半分まで開けていない');
   if(A.thr!=null&&B.thr!=null&&worse(A.thr,B.thr,10))w.push('アクセル開度が'+(bad?'低い':'高い')+t(A.thr.toFixed(0),B.thr.toFixed(0)+'%'));
@@ -297,6 +307,13 @@ function draw(){
     return it}));
   const cross=B&&A.k!==B.k;const hasP=w=>O[w.k].more.length>0;$('note').textContent=(B&&hasP(A)!==hasP(B)?'アクセルと回転数のコメントは、両方の周にRaceChronoのデータがあるときに出ます。':'')+(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMs();drawMap();drawSpeed()}
+// ===== Claudeに相談する文 =====
+const advice=()=>{const side=w=>w&&{q:w.q,O:O[w.k],name:JP[w.k]+' '+w.q.n+'周',when:raw[w.k].log.when,rough:!!raw[w.k].log.rough,parts:cs.map(c=>{const p=part(w.q,c);p.exit=exitPart(p,c);return p})};
+  return adviceText({base,cs,label:i=>cName(i),course:crs&&crs.crs.pthName?crs.crs.pthName.replace(/\.pth$/i,''):'',A:side(A),B:side(B)},$('advQ').value.trim())};
+$('advB').onclick=()=>{$('advM').textContent='';$('advT').value=advice();$('adv').showModal()};
+$('advQ').oninput=()=>{$('advT').value=advice()};$('advX').onclick=()=>$('adv').close();
+$('advC').onclick=async()=>{try{await navigator.clipboard.writeText($('advT').value);$('advM').textContent='コピーしました。Claudeのチャットに貼り付けて送ってください。'}catch(e){$('advT').select();$('advM').textContent='選択したので、手動でコピーしてください。'}};
+if(navigator.share){$('advS').hidden=false;$('advS').onclick=()=>navigator.share({text:$('advT').value}).catch(()=>{})}
 let nmi=-1;
 function rename(i){nmi=i;$('nmT').textContent=(i+1)+'コーナーの名前';const n=names().find(n=>near(n,cs[i]));$('nmI').value=n?n.n:'';$('nm').showModal()}
 $('nmNo').onclick=()=>$('nm').close();

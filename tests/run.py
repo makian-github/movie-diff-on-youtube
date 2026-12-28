@@ -255,6 +255,15 @@ def アクセルと回転数のコメントが出る(e):
     t = ' '.join(g.locator('.ped').all_inner_texts()); assert re.search(r'回転数が低い（[\d,]+→[\d,]+）', t), t; assert '両方の周に' not in g.text_content('#note')
 
 
+@test
+def Claudeに相談する文を作る(e):
+    g = log_diff(e); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); g.click('#done'); d = {x.split('\n')[0]: x.split('\n')[1].replace('−', '-') for x in g.locator('.hd').all_inner_texts()}
+    g.click('#advB'); g.fill('#advQ', 'テストの質問'); t = g.input_value('#advT'); assert 'テストの質問' in t and 'short' in t and 'アクセル' in t, t[:400]
+    for k, v in d.items(): m = re.search('【' + k + r'】.*?秒（([-+][\d.]+)）', t); assert abs(float(m[1]) - float(v)) < .011, (k, v, m[1])
+    assert not re.search(r'NaN|undefined|null|Infinity', t) and '150.0' not in t and '10.00' not in re.sub(r'\d{3}', '', t[:200]), '座標や壊れた値が入らない'; assert 1500 < len(t) < 12000, len(t)
+    g.click('#advX'); g.click('#pkB'); g.locator('#plL button').first.click(); g.click('#advB'); assert 'この周：' in g.input_value('#advT') and '→' not in g.input_value('#advT').split('# コーナー')[1].split('# データ')[0], '1周だけでも作れる'
+
+
 # ===== Diff Player =====
 def drift(g): return [g.frame_locator(f'#pl{k} iframe').locator('#o').evaluate('()=>{tick();return t}') for k in 'AB']
 
