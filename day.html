@@ -74,6 +74,8 @@ dialog input{width:100%;font-size:16px}
 .crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
 #err{color:var(--acc);margin:0 0 10px;font-weight:600}#err:empty{display:none}
 a{color:var(--b)}
+.goalC{display:grid;gap:3px;width:100%;text-align:left;font-size:16px;padding:10px 14px}.goalI{border-top:1px solid var(--line);padding:12px 0}.goalT{display:grid;gap:2px;margin-bottom:8px}.goalT b{font-size:26px;line-height:1.25}
+.setG{display:grid;grid-template-columns:1fr 1fr;gap:8px}.setG label{display:grid!important;gap:2px!important;font-size:14px!important;color:var(--mute)}.setG input{width:100%!important;height:auto!important;min-height:44px!important;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.setB{display:grid;gap:8px}.setB .row{display:flex;gap:8px;align-items:center}
 #edge{display:none}
 .app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
 .app main{padding-top:12px}.app .top{top:12px}
@@ -96,9 +98,10 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="mt"><button id="tv">速度</button><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
   <div id="spd"><div class="al ms" role="group" aria-label="グラフの値" hidden><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
 </div>
-<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
+<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button><div id="goal0" style="width:100%;display:grid;gap:8px"></div></div>
 <div id="body" hidden>
   <div class="lhR"><h1 id="lh">差が大きい順</h1><span style="display:flex;gap:6px;flex:none"><button id="digB">まとめ</button><button id="tellB">相談</button></span></div>
+  <div id="goal1"></div>
   <div id="list"></div>
   <p class="small" id="note"></p>
   <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
@@ -112,7 +115,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <section><h3>今日のログ</h3><p class="st" id="sNow"></p><input type="file" id="fNow" multiple aria-label="今日のログ"><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
   <section><h3>過去のログ</h3><p class="st" id="sPast"></p><input type="file" id="fPast" multiple aria-label="過去のログ"></section>
   <section><h3>コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
-  <p class="small">ファイルはこの端末に保存され、どこにも送信されません。</p>
+  <p class="small">ファイルはこの端末に保存され、どこにも送信されません。天気を調べるために、コースのおよその位置と日付だけを Open-Meteo.com に送ります。</p>
   <p class="small" id="offMsg" hidden></p>
   <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">Log Player</a><button class="pri" id="done">閉じる</button></div>
 </dialog>
@@ -135,6 +138,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
 <script src="garage.js"></script>
+<script src="goals.js"></script>
 <script src="corners.js"></script>
 <script src="consult.js"></script>
 <script src="digest.js"></script>
@@ -278,7 +282,13 @@ function drawCorner(){
 function cornerSeek(cv,r){const syncTau=()=>{tau=pick(A.q.p,'m',cur).t-t0(A.q,r)};
   scrub(cv,CL,()=>true,f=>{if(alc==='t'&&r.b)tau=f*secT(r);else{cur=r.c.a+f*(r.c.b-r.c.a);syncTau()}moved=seek=true;const c=cars().a;cur=c.m;ct=c.t});
   document.querySelectorAll('.more [data-a]').forEach(b=>b.onclick=()=>{alc=b.dataset.a;LS.set('diffAlignC',alc);if(moved){cur=clamp(cur,r.c.a,r.c.b);syncTau()}paint()})}
+// 次の目標。ログがあればそのコースのもの、なければ全部
+let carNow=null; // いま見ているコースで、最後に乗った車（Log Garage から）
+function drawGoals(){const ch=()=>drawGoals();if(!base){$('goal0').replaceChildren(...goalAll().filter(r=>r.items.length).sort((a,b)=>b.ed-a.ed).slice(0,3).map(r=>goalCard(r,ch)));return}
+  const L=goalAll().filter(r=>r.items.length&&sameCourse(r,goalPlace(base))),r=L.find(r=>r.car===carNow)||L.sort((a,b)=>b.ed-a.ed)[0],c=r&&goalCard(r,ch);$('goal1').replaceChildren(...(c?[c]:[]));$('goal1').style.marginBottom=c?'10px':''}
+async function findCar(){if(!base)return;const pl=goalPlace(base),m=(await garage.list()).filter(m=>m.car&&sameCourse({la:m.la,lo:m.lo,len:m.len},pl)).pop();carNow=m?m.car:null;drawGoals()}
 function draw(){
+  drawGoals();
   const has=!!A;$('top').hidden=$('body').hidden=!has;$('empty').hidden=has;if(!has){$('mode').hidden=true;return}
   compare();
   $('sum').textContent=B?sg(B.q.T-A.q.T,2):A.q.T.toFixed(2);$('sum').className=B?(B.q.T-A.q.T>0?'bad':'good'):'';$('sum').hidden=open>=0;
@@ -358,7 +368,7 @@ function status(){
   courses.show($('crsBox'),crs,base&&base.auto,rebuild);$('toPast').hidden=!raw.now}
 // ===== まとめ =====
 let fresh=false,kept=null; // fresh：今日のログを入れたばかりで、まだまとめを見せていない、kept：Log Garage に入り終わるのを待つ約束
-function openDigest(){const k=O.now?'now':'past';if(!O[k])return;fresh=false;showDigest({o:O[k],cs,log:raw[k].log,id:raw[k].log.key,ready:k==='now'?kept:null,label:cName,go:r=>goCorner(k,r.i,r.n)})}
+function openDigest(){const k=O.now?'now':'past';if(!O[k])return;fresh=false;showDigest({o:O[k],cs,log:raw[k].log,id:raw[k].log.key,ready:k==='now'?kept:null,label:cName,changed:findCar,go:r=>goCorner(k,r.i,r.n)})}
 // そのコーナーが一番速かった周（青）と、ベストの周（赤）を比べる。同じ周なら、2番目に速い周と比べる
 function goCorner(k,i,n){if(O.past&&O.now){mode=k;fill()}const o=O[k],b=o.best.n!==n?o.best:byTime(k)[1];ch.A=k+':'+n;ch.B=b?k+':'+b.n:'';sel();const h=document.querySelector('.hd[data-i="'+i+'"]');if(h)h.click()}
 $('digB').onclick=openDigest;
@@ -385,7 +395,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
   await courses.load();const [p,n,l]=await Promise.all(['dayPast','dayNow','log'].map(dbGet));
   const get=d=>{try{return d?{rec:d,...openRec(d),saved:true}:null}catch(e){return null}};
   raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
-  rebuild();
+  rebuild();findCar();
   // Log Garage のまとめからコーナーを押して来たとき
   let g=null;try{g=JSON.parse(LS.get('dayGo')||'null')}catch(e){}LS.set('dayGo','');if(g&&O.now){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0&&O.now.laps[g.n-1])goCorner('now',i,g.n)}})();
 saveOffline('day.html');

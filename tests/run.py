@@ -1,6 +1,6 @@
 """4つのページの自動テスト。架空のコースとログ、模擬のYouTubeを使う。
 使い方: pip install playwright && playwright install chromium && python tests/run.py [名前の一部]"""
-import functools, http.server, json, pathlib, re, sys, tempfile, threading, traceback
+import functools, http.server, json, pathlib, re, sys, tempfile, threading, traceback, datetime
 from playwright.sync_api import sync_playwright
 import fake
 
@@ -34,7 +34,14 @@ def eq(a, b, what=''):
 
 class Env:
     def __init__(self, browser, url):
-        self.b, self.url, self.ctxs, self.errors = browser, url, [], []
+        self.b, self.url, self.ctxs, self.errors, self.wx, self.net = browser, url, [], [], [], True
+
+    # 天気の模擬。気温はその日の時刻（世界時）+10℃、ずっとくもり
+    def weather(self, r):
+        self.wx.append(r.request.url)
+        if not self.net: return r.abort()
+        t = int(datetime.datetime.fromisoformat(re.search(r'start_date=([\d-]+)', r.request.url)[1] + 'T00:00+00:00').timestamp())
+        r.fulfill(json={'hourly': {'time': [t + i * 3600 for i in range(24)], 'temperature_2m': [i + 10 for i in range(24)], 'weather_code': [3] * 24}}, headers={'Access-Control-Allow-Origin': '*'})
 
     def page(self, name, w=393, h=790, sw=False, init=None):
         c = self.b.new_context(viewport={'width': w, 'height': h}, service_workers='allow' if sw else 'block')
@@ -42,6 +49,7 @@ class Env:
         c.route('**://www.youtube.com/**', lambda r: r.fulfill(body=STUB, content_type='text/html'))
         c.route('**://www.youtube.com/oembed**', lambda r: r.fulfill(json={'title': '問い合わせた題名', 'author_name': 'だれか'}, headers={'Access-Control-Allow-Origin': '*'}))
         c.route('**://i.ytimg.com/**', lambda r: r.abort())
+        c.route('**open-meteo.com/v1/**', self.weather)
         if init: c.add_init_script(init)
         g = c.new_page(); g.on('pageerror', lambda e: self.errors.append(str(e)))
         g.goto(self.url + name); g.wait_for_timeout(400)
@@ -303,6 +311,36 @@ def 走行直後のまとめが開く(e):
     g.click('#digB'); g.uncheck('#dig input'); g.click('#digX'); g.click('#body [data-open]'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_timeout(300); eq(g.locator('#dig').count(), 0, '自動で開くのを止められる')
     # Log Garage からも開け、コーナーを押すと Log Diff に移る
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='2030/4/1').click(); g.click('#runB [aria-label="まとめ 開く"]'); g.wait_for_timeout(700); assert f"{min(TRUE['old']):.2f}" in g.inner_text('#dig'); n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(1000); assert g.url.endswith('day.html') and n in g.inner_text('.item.on .hd')
+
+
+@test
+def 目標を決めると次の走行で結果が出る(e):
+    dig = lambda g, d: (g.locator('.run', has_text=d).click(), g.click('#runB [aria-label="まとめ 開く"]'), g.wait_for_selector('#digMemo', state='visible'), g.wait_for_timeout(300))
+    g = garage(e, 'old.bon4', 'new.bon4', n=2); dig(g, '2030/4/1'); assert not g.is_visible('#digGoal'), '目標がないうちは結果を出さない'
+    b = g.locator('#dig ol button').first; b.click(); eq(b.inner_text(), '✓ 目標'); n = b.get_attribute('aria-label').replace('を目標にする', ''); assert not g.is_visible('#digGoal'), 'もとの走行では判定しない'; g.click('#digX'); g.wait_for_timeout(300)
+    eq(g.locator('.goalC').count(), 1); assert n in g.inner_text('.goalC'); dig(g, '2030/5/1'); t = g.inner_text('#digGoal'); assert '1つ中0つ達成' in t and n in t and 'あと' in t, t; g.click('#digX'); g.wait_for_timeout(200)
+    # 数字を下げると、できた周が増えて達成になる
+    g.click('.goalC'); m = g.locator('#goalD [aria-label$="−1km/h"]')
+    if m.count():
+        [m.click() for _ in range(12)]; g.click('#goalX'); dig(g, '2030/5/1'); t = g.inner_text('#digGoal'); assert '1つ中1つ達成' in t and '2周のうち2周でできた' in t, t; g.click('#digX')
+    else: g.click('#goalX')
+    # Log Diff でも走る前に見られる。車を付けても目標は残り、書き出しにも入る
+    g.goto(e.url + 'day.html'); g.wait_for_timeout(500); assert n in g.inner_text('#goal0'); g.click('#empty button'); g.set_input_files('#fPast', F('old.bon4')); g.wait_for_timeout(900); g.click('#done'); assert n in g.inner_text('#goal1')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(600); g.click('#exp'); g.wait_for_selector('#outF', state='visible')
+    with g.expect_download() as d: g.click('#outF')
+    p = D / 'goal.garage'; d.value.save_as(p); h = e.page('garage.html'); h.set_input_files('#fAny', str(p)); until(h, "/2本を追加/.test(document.querySelector('#msg').textContent)", ms=20000); h.wait_for_timeout(300); assert n in h.inner_text('.goalC'); h.click('.goalC'); h.click('#goalD [aria-label$="目標を外す"]'); h.wait_for_timeout(300); eq(h.locator('.goalC').count(), 0)
+
+
+@test
+def 空気圧のメモと天気が残る(e):
+    g = garage(e, 'old.bon4', n=1); until(g, "/℃/.test(document.querySelector('.run').textContent)"); assert 'くもり' in g.inner_text('.run'), g.inner_text('.run')
+    q = e.wx[-1]; assert 'latitude=' in q and len(q.split('latitude=')[1].split('&')[0].split('.')[1]) <= 2, '位置は約1kmに丸めて送る'; n = len(e.wx); g.reload(); g.wait_for_timeout(700); eq(len(e.wx), n, '一度調べたら、もう調べない')
+    g.click('.run'); g.fill('[aria-label="空気圧 前"]', '180'); g.fill('[aria-label="空気圧 後"]', '190'); g.fill('[aria-label="減衰 前"]', '8'); g.press('[aria-label="減衰 前"]', 'Tab'); g.wait_for_timeout(300); g.click('#runX'); g.wait_for_timeout(400); t = g.inner_text('.run'); assert '空気圧 180/190' in t and '減衰 8/–' in t, t
+    # 当日：まとめからも入れられ、前回と同じ値をひと押しで入れられる
+    g.goto(e.url + 'day.html'); g.wait_for_timeout(300); g.click('#empty button'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_selector('#digMemo', state='visible'); until(g, "/℃/.test(document.querySelector('#digWx').textContent)"); g.click('#digMemo >> text=前回と同じ'); g.wait_for_timeout(400); eq(g.input_value('#digMemo [aria-label="空気圧 後"]'), '190')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); eq(g.locator('.run', has_text='空気圧 180/190').count(), 2)
+    # 通信できなくても、ほかは動く
+    e.net = False; g = garage(e, 'new.bon4', n=1); g.wait_for_timeout(500); g.click('.run'); assert '自動で入ります' in g.inner_text('#F')
 
 
 @test
