@@ -79,34 +79,21 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
 <script src="garage.js"></script>
+<script src="corners.js"></script>
+<script src="digest.js"></script>
 <script>
 'use strict';
 {
 const tm=t=>t>=60?Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0'):t.toFixed(2);
 const dy=a=>{const w=new Date(a*1000);return w.getFullYear()+'/'+(w.getMonth()+1)+'/'+w.getDate()+'（'+'日月火水木金土'[w.getDay()]+'）'};
 const say=(t,bad)=>{$('msg').textContent=t;$('msg').hidden=!t;$('msg').className=bad?'bad':'';if(bad)$('msg').scrollIntoView({block:'nearest'})};
-const SHOW=5,ME='自分',YT='https://youtu.be/',open=new Set(),view={};let G=[],E=[],cars=[],sel=null,made=null;
+const SHOW=5,ME=GARAGE_ME,YT='https://youtu.be/',open=new Set(),view={};let G=[],E=[],cars=[],sel=null,made=null;
 
-// ===== 走行の一覧を作る =====
-// 1つの走行：{m:ログの要約（なければ null）, v:動画ID（なければ空）, q:動画の記録, abs, best, car, drv, mine:自分の走行か, out}
-function entries(L){
-  for(const id of videos.ids('marks_'))if(!videos.get(id))videos.keep(id); // 一覧ができる前に基準点を付けた動画
-  const used=new Set(),R=L.map(m=>{const v=garage.video(m),q=v?videos.get(v)||{}:{},drv=m.drv||q.drv||'';if(v)used.add(v);return {m,v,q,abs:m.abs,best:m.best,car:m.car||q.car||'',drv,mine:!drv||drv===ME,out:m.out&&q.out!==false}});
-  for(const v of videos.ids('vid_'))if(!used.has(v)){const q=videos.get(v)||{},k=videos.marks(v),T=k.slice(1).map((t,i)=>t-k[i]);
-    // ログがない動画は、人の走行かもしれないので、ドライバーが「自分」のときだけ自己ベストに数える
-    R.push({m:null,v,q,n:k.length,abs:q.date?new Date(q.date+'T00:00').getTime()/1000:null,best:T.length>1?Math.min(...T):null,car:q.car||'',drv:q.drv||'',mine:q.drv===ME,out:!!q.out})}
-  return R}
-// ログは走った場所で、動画だけの走行はコースの名前で、同じコースにまとめる
-function groups(L){
-  const Z=garageGroups(L).map(g=>({...g,k:String(g.runs[g.runs.length-1].id),E:E.filter(e=>g.runs.includes(e.m))}));
-  for(const e of E)if(!e.m){const n=e.q.crs||'';let g=Z.find(g=>n?g.name===n:g.none);if(!g)Z.push(g={name:n,none:!n,k:'v:'+n,E:[]});g.E.push(e)}
-  for(const g of Z)g.E.sort((a,b)=>(b.abs||0)-(a.abs||0));
-  return Z.sort((a,b)=>!!a.none-!!b.none||(b.E[0].abs||0)-(a.E[0].abs||0))}
 const when=e=>e.abs==null?'日付なし':dy(e.abs)+(e.m?' '+hm(e.abs):'');
 
 // ===== 一覧 =====
 async function draw(){
-  const L=await garage.list();E=entries(L);G=groups(L);cars=garageCars(E.map(e=>({car:e.car,carAt:Math.max(e.m&&e.m.carAt||0,e.q.ed||0)})));
+  const L=await garage.list();E=garageEntries(L);G=garageCourses(E);cars=garageCars(E.map(e=>({car:e.car,carAt:Math.max(e.m&&e.m.carAt||0,e.q.ed||0)})));
   const u=E.filter(e=>e.m&&!e.car).length;$('noCar').hidden=!u;$('noCarT').textContent='車が未設定の走行が '+u+'本 あります';
   $('empty').hidden=E.length>0;$('exp').hidden=!E.length;
   const n=E.filter(e=>!e.out).length;$('need').hidden=!n;$('needT').textContent=E.some(e=>e.out)?'前回の書き出しから '+n+'本 増えたか変わっています':n+'本の走行は、まだこの端末にしかありません';
@@ -193,11 +180,17 @@ async function save(){
 // 開く先。ログがあればログのページにも、動画があれば Diff Player にも開ける
 function goBtns(e){
   const L=[['Log Player','log','log.html']];if(e.m)L.push(['Log Diff の今日','dayNow','day.html'],['Log Diff の過去','dayPast','day.html']);if(e.v)L.push(['Diff Player の A','A','./'],['Diff Player の B','B','./']);L.push(['Dual Player の A','duoA','dual.html'],['Dual Player の B','duoB','dual.html']);
-  return L.map(([n,k,url])=>{const b=el('button',n);b.onclick=async()=>{const v=await save();if(v===null)return;const u=v?YT+v:'';
+  const D=[];if(e.m&&e.m.best){const b=el('button','まとめ');b.onclick=()=>openDigest(e);D.push(b)}
+  return [...D,...L.map(([n,k,url])=>{const b=el('button',n);b.onclick=async()=>{const v=await save();if(v===null)return;const u=v?YT+v:'';
     if(k.length===1)LS.set('url'+k,u);
     else{const r=e.m?await garage.get(e.m.id):null;if(e.m&&!r||!await dbSet(k,r)){$('runD').close();say('開けませんでした。端末の空き容量を確認してください。',true);return}
       if(k==='log')LS.set('logUrl',u);if(k.startsWith('duo')){LS.set('duoLap'+k.slice(3),'');LS.set('duoUrl'+k.slice(3),u)}}
-    location.href=url};return b})}
+    location.href=url};return b})]}
+// まとめを開く。コーナーを押したら、Log Diff の今日に入れて、そのコーナーを開く
+async function openDigest(e){
+  if(await save()===null)return;const r=await garage.get(e.m.id);$('runD').close();await draw();
+  try{const {log}=openRec(r),o=build(log,courses.resolve(log).crs),cs=corners(o),c=G.find(g=>g.E.some(x=>x.m&&x.m.id===e.m.id));
+    showDigest({o,cs,log,id:e.m.id,title:c&&c.name,label:i=>cornerLabel(o,cs,i),go:async q=>{if(!await dbSet('dayNow',r)){say('開けませんでした。端末の空き容量を確認してください。',true);return}LS.set('dayGo',JSON.stringify({m:(q.c.s+q.c.e)/2,n:q.n}));location.href='day.html'}})}catch(x){say('この走行のまとめを作れませんでした。',true)}}
 $('runOk').onclick=async()=>{if(await save()===null)return;$('runD').close();draw().then(names)};
 $('runX').onclick=()=>$('runD').close();
 $('runDel').onclick=async x=>{const b=x.currentTarget,{e}=ed;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと、'+(e.m&&e.v?'ログも動画の基準点も消す':e.m?'ログを消す':'動画の基準点も消す');return}

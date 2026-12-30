@@ -64,7 +64,7 @@ def log_player(e, log='old.bon4', files=ALL, **k):
 
 
 def log_diff(e, past='old.bon4', now='new.bon4', files=ALL, **k):
-    g = e.page('day.html', **k); g.click('#empty button')
+    g = e.page('day.html', **k); g.evaluate("localStorage.setItem('digestAuto','0')"); g.click('#empty button')
     if files: g.set_input_files('#fCrs', files); until(g, "document.querySelector('#crsNote').textContent.includes('追加')")
     for i, f in (('Past', past), ('Now', now)):
         if f: g.set_input_files('#f' + i, F(f)); until(g, f"document.querySelector('#s{i}').textContent.includes('ベスト')")
@@ -289,6 +289,20 @@ def ギアを推定する(e):
             n += 1; ok += x == ('2速' if v < 60 else '3速' if v < 90 else '4速')
         assert n >= 8 and ok >= n * .8, (f, ok, n)
     g = log_diff(e, now='new.bon4'); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); g.click('#done'); g.click('#tellB'); t = g.input_value('#tellT'); assert '# シフトの位置' in t and re.search(r'mで[234]速', t) and '比ギア' in t
+
+
+@test
+def 走行直後のまとめが開く(e):
+    g = garage(e, 'new.bon4', n=1); g.evaluate("garage.list().then(l=>garage.setCar([l[0].id],'S2000'))"); g.wait_for_timeout(300)
+    g.goto(e.url + 'day.html'); g.wait_for_timeout(400); g.click('#empty button'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(900); eq(g.locator('#dig').count(), 0, '読み込みの画面を閉じるまでは出さない'); g.click('#done'); g.wait_for_timeout(1200)
+    T = sorted(TRUE['old']); f = [t for t in T if t <= T[0] * 1.04]; t = g.inner_text('#dig'); assert f'{T[0]:.2f}' in t and f'速い{len(f)}周' in t, t; assert '自己ベスト' in g.inner_text('#digPb') and f"{min(TRUE['new']):.2f}" in g.inner_text('#digPb'), g.inner_text('#digPb')
+    d = g.evaluate("dbGet('dayNow').then(r=>{const l=openRec(r).log,o=build(l,courses.resolve(l).crs),d=digest(o,corners(o));return {th:d.theory,best:o.best.T,avg:d.avg,g:d.rows.map(r=>r.gain),sum:d.rows.reduce((s,r)=>s+r.avg,0),sd:d.rows.every(r=>r.sd>=0)}})")
+    assert d['th'] <= d['best'] and min(d['g']) >= 0 and d['sd'] and abs(d['sum'] - d['avg']) < .02, d
+    g.select_option('#dig select', 'S2000'); g.wait_for_timeout(400); assert '車を選ぶと' not in g.inner_text('#digPb')
+    n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(500); eq(g.locator('#dig').count(), 0); assert n in g.inner_text('.item.on .hd') and '★' in g.inner_text('#pkA') and '2nd' in g.inner_text('#pkB'), 'ベストの周がそのコーナーでも最速なら、2番目に速い周と比べる'
+    g.click('#digB'); g.uncheck('#dig input'); g.click('#digX'); g.click('#body [data-open]'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_timeout(300); eq(g.locator('#dig').count(), 0, '自動で開くのを止められる')
+    # Log Garage からも開け、コーナーを押すと Log Diff に移る
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='2030/4/1').click(); g.click('#runB >> text=まとめ'); g.wait_for_timeout(700); assert f"{min(TRUE['old']):.2f}" in g.inner_text('#dig'); n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(1000); assert g.url.endswith('day.html') and n in g.inner_text('.item.on .hd')
 
 
 # ===== Diff Player =====
@@ -567,11 +581,11 @@ def Garageは動画だけの走行も入り開ける(e):
 def Garageは1つの走行にログと動画を付けられる(e):
     g = garage(e, 'old.bon4', 'new.bon4', n=2); g.evaluate("()=>{for(const [i,t] of [['aaaaaaaaaaa','動画その1'],['bbbbbbbbbbb','動画その2']]){LS.set('marks_'+i,'[1,40,78]');videos.set(i,{t,car:'S2000',drv:'自分',at:1,ed:1,mk:1})}}"); g.reload(); g.wait_for_timeout(600); eq(g.evaluate("document.querySelectorAll('.run').length+[...document.querySelectorAll('.cars button[aria-pressed=false]')].length"), 4)
     # ログの側から動画を選ぶ → 1本にまとまり、動画に付けた車とドライバーも引き継ぐ
-    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 5); g.select_option('[aria-label=動画]', 'aaaaaaaaaaa'); g.click('#runOk'); g.wait_for_timeout(400); assert '動画その1' not in g.inner_text('#list')
+    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 6); g.select_option('[aria-label=動画]', 'aaaaaaaaaaa'); g.click('#runOk'); g.wait_for_timeout(400); assert '動画その1' not in g.inner_text('#list')
     t = g.locator('.run', has_text='2030/5/1').inner_text(); assert 'ログ＋動画' in t and '自分' in t, t
     # 動画の側からログを選んでも同じ
     g.locator('.run', has_text='動画その2').click(); g.select_option('[aria-label=走行ログ]', index=1); assert not g.is_visible('[aria-label=コース]'); g.click('#runOk'); g.wait_for_timeout(400); eq(g.locator('.crs').count(), 1); eq(g.locator('.run', has_text='ログ＋動画').count(), 2); eq(g.locator('.run').count(), 2)
-    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 7); g.click('#runB >> text=Diff Player の A'); g.wait_for_timeout(700); assert 'aaaaaaaaaaa' in g.get_attribute('#plA iframe', 'src')
+    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 8); g.click('#runB >> text=Diff Player の A'); g.wait_for_timeout(700); assert 'aaaaaaaaaaa' in g.get_attribute('#plA iframe', 'src')
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='2030/5/1').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900); assert 'aaaaaaaaaaa' in g.get_attribute('iframe', 'src')
     # 書き出しても組のまま
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.click('#exp'); g.wait_for_selector('#outF', state='visible')

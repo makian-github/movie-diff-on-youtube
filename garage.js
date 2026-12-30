@@ -76,6 +76,23 @@ function garageGroups(list){
   for(const g of G){g.runs.sort((a,b)=>b.abs-a.abs);const n=garageNames().find(n=>sameCourse(n,g)),c=g.runs.find(m=>m.crs);g.name=n?n.n:c?fileCourse(c.crs):''}
   return G.sort((a,b)=>b.runs[0].abs-a.runs[0].abs)}
 
+const GARAGE_ME='自分';
+// ===== 走行の一覧を作る =====
+// 1つの走行：{m:ログの要約（なければ null）, v:動画ID（なければ空）, q:動画の記録, abs, best, car, drv, mine:自分の走行か, out}
+function garageEntries(L){
+  for(const id of videos.ids('marks_'))if(!videos.get(id))videos.keep(id); // 一覧ができる前に基準点を付けた動画
+  const used=new Set(),R=L.map(m=>{const v=garage.video(m),q=v?videos.get(v)||{}:{},drv=m.drv||q.drv||'';if(v)used.add(v);return {m,v,q,abs:m.abs,best:m.best,car:m.car||q.car||'',drv,mine:!drv||drv===GARAGE_ME,out:m.out&&q.out!==false}});
+  for(const v of videos.ids('vid_'))if(!used.has(v)){const q=videos.get(v)||{},k=videos.marks(v),T=k.slice(1).map((t,i)=>t-k[i]);
+    // ログがない動画は、人の走行かもしれないので、ドライバーが「自分」のときだけ自己ベストに数える
+    R.push({m:null,v,q,n:k.length,abs:q.date?new Date(q.date+'T00:00').getTime()/1000:null,best:T.length>1?Math.min(...T):null,car:q.car||'',drv:q.drv||'',mine:q.drv===GARAGE_ME,out:!!q.out})}
+  return R}
+// ログは走った場所で、動画だけの走行はコースの名前で、同じコースにまとめる
+function garageCourses(E){
+  const Z=garageGroups(E.filter(e=>e.m).map(e=>e.m)).map(g=>({...g,k:String(g.runs[g.runs.length-1].id),E:E.filter(e=>g.runs.includes(e.m))}));
+  for(const e of E)if(!e.m){const n=e.q.crs||'';let g=Z.find(g=>n?g.name===n:g.none);if(!g)Z.push(g={name:n,none:!n,k:'v:'+n,E:[]});g.E.push(e)}
+  for(const g of Z)g.E.sort((a,b)=>(b.abs||0)-(a.abs||0));
+  return Z.sort((a,b)=>!!a.none-!!b.none||(b.E[0].abs||0)-(a.E[0].abs||0))}
+
 // ===== 書き出しと読み込み =====
 // 形式：'LGARAGE1'、見出しの長さ（4バイト）、見出し（JSON）、数字の並びとログの中身。全体を gzip で縮める
 const MAGIC='LGARAGE1',keepKey=k=>/^(sync_[\w-]{11}_[\w.]+|(logVid|pair)_[\w.]+|(marks|laps|vid)_[\w-]{11})$/.test(k);
@@ -115,4 +132,4 @@ async function garageImport({h,run},step){
   const used=new Set((await garage.list()).map(m=>garage.video(m)));n.vid=added.filter(id=>!used.has(id)).length; // 走行に付いている動画は、走行として数える
   return n}
 // ほかのページで読み込んだログを、表示を待たせずに保管庫にも入れる
-const toGarage=(rec,say)=>setTimeout(()=>garage.keep(rec).then(r=>{if(r===null)say('この走行のLog Garageへの保存ができませんでした。端末の空き容量を確認してください。')},()=>{}),300);
+const toGarage=(rec,say)=>new Promise(q=>setTimeout(q,300)).then(()=>garage.keep(rec)).then(r=>{if(r===null)say('この走行のLog Garageへの保存ができませんでした。端末の空き容量を確認してください。')},()=>{});

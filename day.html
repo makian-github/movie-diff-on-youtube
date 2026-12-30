@@ -98,7 +98,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 </div>
 <div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button></div>
 <div id="body" hidden>
-  <div class="lhR"><h1 id="lh">差が大きい順</h1><button id="tellB">Claudeに相談</button></div>
+  <div class="lhR"><h1 id="lh">差が大きい順</h1><span style="display:flex;gap:6px;flex:none"><button id="digB">まとめ</button><button id="tellB">相談</button></span></div>
   <div id="list"></div>
   <p class="small" id="note"></p>
   <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
@@ -137,6 +137,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 <script src="garage.js"></script>
 <script src="corners.js"></script>
 <script src="consult.js"></script>
+<script src="digest.js"></script>
 <script>
 {
 const raw={past:null,now:null}; // {name, log, saved:端末に保存できたか}
@@ -149,23 +150,6 @@ const sg=(v,n)=>(v<0?'−':'+')+Math.abs(v).toFixed(n);
 const names=cornerNames,cPos=c=>cornerPos(base,c),near=(n,c)=>cornerNear(base,n,c),cName=i=>cornerLabel(base,cs,i);
 
 // ===== 区間の比較 =====
-function part(q,c){ // 1周の、ある区間の中身（2mごと）
-  const r=[];for(let m=c.a;m<=c.b;m+=2)r.push({...pick(q.p,'m',m),m});
-  const low=c.dip?r.filter(p=>p.m>=c.s&&p.m<=c.e).reduce((a,p)=>p.v<a.v?p:a):{...pick(q.p,'m',c.m),m:c.m};
-  // 減速の始まり：一番強く減速している所からさかのぼり、減速が0.25Gを下回る地点
-  const V=m=>pick(q.p,'m',clamp(m,0,base.len)).v/3.6,G=m=>(V(m+5)**2-V(m-5)**2)/20/9.81;
-  let hard=null,brk=null;for(let m=Math.max(c.a,8);m<low.m;m+=2){const g=G(m);if(!hard||g<hard.g)hard={g,m}}
-  if(hard&&hard.g<-.35){let m=hard.m;while(m>Math.max(c.a-40,8)&&G(m)<-.25)m-=1;if(m>10)brk=m}
-  return {r,low,brk,t:pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t}}
-// アクセルと回転数の違い（両方の周に値があるときだけ）。記録は約0.7秒おきなので、小さな差は言わない
-// 見る範囲は、一番遅い所から先の立ち上がり（150mまで）。bad：比べる周のほうが遅いとき
-function exitPart(q,c){
-  const e=Math.min(c.b,q.low.m+150),x=q.r.filter(p=>p.m>=q.low.m&&p.m<=e),mean=k=>{const v=x.map(p=>p[k]).filter(isFinite);return v.length>x.length*.8&&v.length>3?v.reduce((s,y)=>s+y)/v.length:null};
-      // アクセルオン：一番閉じた所のあと、半分まで開いた地点
-      let on=null,lo=null;q.r.forEach((p,i)=>{if(p.m>=q.low.m-40&&p.m<=q.low.m+60&&isFinite(p.thr)&&(lo==null||p.thr<=q.r[lo].thr))lo=i});
-      if(lo!=null&&q.r[lo].thr<40)for(let i=lo+1;i<q.r.length;i++)if(q.r[i].thr>=50){on=q.r[i].m;break}
-      // 立ち上がりのギア：一番遅い所から60mの間で、一番長く使ったもの
-      const c1={};for(const p of x)if(p.m<=q.low.m+60&&isFinite(p.gear))c1[p.gear]=(c1[p.gear]||0)+1;const g=Object.keys(c1).sort((s,t)=>c1[t]-c1[s])[0];return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g?+g:null}}
 function pedal(a,b,c,bad){
   const A=exitPart(a,c),B=exitPart(b,c),w=[],t=(x,y)=>'（'+x+'→'+y+'）',f=x=>(Math.round(x/100)*100).toLocaleString('ja-JP'),worse=(x,y,min)=>bad?x-y>=min:y-x>=min;
   if(A.on!=null&&B.on!=null&&worse(-A.on,-B.on,14))w.push('アクセルオンが約'+Math.round(Math.abs(B.on-A.on)/5)*5+'m'+(bad?'遅い':'早い'));
@@ -175,8 +159,8 @@ function pedal(a,b,c,bad){
   if(A.gear&&B.gear&&A.gear!==B.gear)w.push('立ち上がりのギアが違う'+t(A.gear+'速',B.gear+'速'))
   return w.join('、')}
 function compare(){
-  rows=cs.map((c,i)=>{const a=part(A.q,c),o={i,c,a};if(!B)return o;
-    const b=part(B.q,c),d=b.t-a.t,why=[],bad=d>0;
+  rows=cs.map((c,i)=>{const a=part(A.q,c,base.len),o={i,c,a};if(!B)return o;
+    const b=part(B.q,c,base.len),d=b.t-a.t,why=[],bad=d>0;
     let w=null;a.r.forEach((p,k)=>{const g=b.r[k].v-p.v;if(!w||(bad?g<w.g:g>w.g))w={g,m:p.m,a:p.v,b:b.r[k].v}});
     if(a.brk!=null&&b.brk!=null&&(bad?a.brk-b.brk:b.brk-a.brk)>=5)why.push('減速が約'+Math.abs(b.brk-a.brk)+'m'+(bad?'早い':'遅い'));
     const dl=b.low.v-a.low.v;if(bad?dl<=-1.5:dl>=1.5)why.push((c.dip?'一番遅い所が ':'曲がりの中ほどが ')+a.low.v.toFixed(0)+'→'+b.low.v.toFixed(0)+'km/h');
@@ -314,7 +298,7 @@ function draw(){
   const cross=B&&A.k!==B.k;const hasP=w=>O[w.k].more.length>0;$('note').textContent=(B&&hasP(A)!==hasP(B)?'アクセルと回転数のコメントは、両方の周にRaceChronoのデータがあるときに出ます。':'')+(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMs();drawMap();drawSpeed()}
 // ===== Claudeに相談する文 =====
-const advice=()=>{const side=w=>w&&{q:w.q,O:O[w.k],name:JP[w.k]+' '+w.q.n+'周',when:raw[w.k].log.when,rough:!!raw[w.k].log.rough,parts:cs.map(c=>{const p=part(w.q,c);p.exit=exitPart(p,c);return p})};
+const advice=()=>{const side=w=>w&&{q:w.q,O:O[w.k],name:JP[w.k]+' '+w.q.n+'周',when:raw[w.k].log.when,rough:!!raw[w.k].log.rough,parts:cs.map(c=>{const p=part(w.q,c,base.len);p.exit=exitPart(p,c);return p})};
   return adviceText({base,cs,label:i=>cName(i),course:crs&&crs.crs.pthName?crs.crs.pthName.replace(/\.pth$/i,''):'',A:side(A),B:side(B)},$('tellQ').value.trim())};
 const fillTell=()=>{try{$('tellT').value=advice()}catch(e){$('tellT').value='';$('tellM').textContent='文を作れませんでした：'+e}};
 $('tellB').onclick=()=>{$('tellM').textContent='';$('tell').showModal();fillTell()};
@@ -367,14 +351,21 @@ function rebuild(){
 function status(){
   for(const [k,i] of [['past','sPast'],['now','sNow']])$(i).textContent=raw[k]?(raw[k].saved?'✓ ':'⚠ 保存できていません：')+raw[k].name+'（'+day(raw[k].log.when)+(O[k]?'、'+O[k].laps.length+'周、ベスト '+O[k].best.T.toFixed(2):'')+'）'+(raw[k].log.info?'　'+raw[k].log.info:''):'まだ選んでいません';
   courses.show($('crsBox'),crs,base&&base.auto,rebuild);$('toPast').hidden=!raw.now}
+// ===== まとめ =====
+let fresh=false,kept=null; // fresh：今日のログを入れたばかりで、まだまとめを見せていない、kept：Log Garage に入り終わるのを待つ約束
+function openDigest(){const k=O.now?'now':'past';if(!O[k])return;fresh=false;showDigest({o:O[k],cs,log:raw[k].log,id:raw[k].log.key,ready:k==='now'?kept:null,label:cName,go:r=>goCorner(k,r.i,r.n)})}
+// そのコーナーが一番速かった周（青）と、ベストの周（赤）を比べる。同じ周なら、2番目に速い周と比べる
+function goCorner(k,i,n){if(O.past&&O.now){mode=k;fill()}const o=O[k],b=o.best.n!==n?o.best:byTime(k)[1];ch.A=k+':'+n;ch.B=b?k+':'+b.n:'';sel();const h=document.querySelector('.hd[data-i="'+i+'"]');if(h)h.click()}
+$('digB').onclick=openDigest;
+$('dlg').onclose=()=>{if(fresh&&O.now&&!$('err').textContent&&LS.get('digestAuto')!=='0')openDigest()};
 const say=t=>{$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})};
 for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
   const list=[];for(const f of fs){let why='';const r=await inspect(f,fs).catch(x=>{why=typeof x==='string'?x:'';return {}});
     if(r.kind==='none')return;
     if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.bnx4、.rcz、.csv）として読み取れません。'+(why||(r.kind?KIND[r.kind].n+'のファイルのようです。':'')));return}list.push(r)}
-  let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true}}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();
+  let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true}}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();if(k==='now'&&O.now)fresh=true;
   if(!await dbSet(k==='now'?'dayNow':'dayPast',q.rec)){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED);return}
-  toGarage(q.rec,say)};
+  const p=toGarage(q.rec,say);if(k==='now')kept=p};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
 $('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;rebuild();
@@ -389,7 +380,9 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
   await courses.load();const [p,n,l]=await Promise.all(['dayPast','dayNow','log'].map(dbGet));
   const get=d=>{try{return d?{rec:d,...openRec(d),saved:true}:null}catch(e){return null}};
   raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
-  rebuild()})();
+  rebuild();
+  // Log Garage のまとめからコーナーを押して来たとき
+  let g=null;try{g=JSON.parse(LS.get('dayGo')||'null')}catch(e){}LS.set('dayGo','');if(g&&O.now){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0&&O.now.laps[g.n-1])goCorner('now',i,g.n)}})();
 saveOffline('day.html');
 }
 </script>

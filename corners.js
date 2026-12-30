@@ -21,3 +21,23 @@ const cornerNames=()=>{try{return JSON.parse(LS.get('corners')||'[]')}catch(e){r
 const cornerPos=(o,c)=>{const p=pick(o.best.p,'m',c.m);return [o.lo0+p.x/o.kx,o.la0+p.y/o.ky]};
 const cornerNear=(o,n,c)=>{const [lo,la]=cornerPos(o,c);return Math.hypot((n.lo-lo)*o.kx,(n.la-la)*o.ky)<40};
 const cornerLabel=(o,cs,i)=>{const n=cornerNames().find(n=>cornerNear(o,n,cs[i]));return (i+1)+'コーナー'+(n?'（'+n.n+'）':'')};
+
+// ===== 区間の中身（車速の底、減速の始まり、アクセルオンなど） =====
+// 1周の、ある区間の中身（2mごと）。len：1周の長さ
+function part(q,c,len){
+  const r=[];for(let m=c.a;m<=c.b;m+=2)r.push({...pick(q.p,'m',m),m});
+  const low=c.dip?r.filter(p=>p.m>=c.s&&p.m<=c.e).reduce((a,p)=>p.v<a.v?p:a):{...pick(q.p,'m',c.m),m:c.m};
+  // 減速の始まり：一番強く減速している所からさかのぼり、減速が0.25Gを下回る地点
+  const V=m=>pick(q.p,'m',clamp(m,0,len)).v/3.6,G=m=>(V(m+5)**2-V(m-5)**2)/20/9.81;
+  let hard=null,brk=null;for(let m=Math.max(c.a,8);m<low.m;m+=2){const g=G(m);if(!hard||g<hard.g)hard={g,m}}
+  if(hard&&hard.g<-.35){let m=hard.m;while(m>Math.max(c.a-40,8)&&G(m)<-.25)m-=1;if(m>10)brk=m}
+  return {r,low,brk,t:pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t}}
+// アクセルと回転数の違い（両方の周に値があるときだけ）。記録は約0.7秒おきなので、小さな差は言わない
+// 見る範囲は、一番遅い所から先の立ち上がり（150mまで）。bad：比べる周のほうが遅いとき
+function exitPart(q,c){
+  const e=Math.min(c.b,q.low.m+150),x=q.r.filter(p=>p.m>=q.low.m&&p.m<=e),mean=k=>{const v=x.map(p=>p[k]).filter(isFinite);return v.length>x.length*.8&&v.length>3?v.reduce((s,y)=>s+y)/v.length:null};
+      // アクセルオン：一番閉じた所のあと、半分まで開いた地点
+      let on=null,lo=null;q.r.forEach((p,i)=>{if(p.m>=q.low.m-40&&p.m<=q.low.m+60&&isFinite(p.thr)&&(lo==null||p.thr<=q.r[lo].thr))lo=i});
+      if(lo!=null&&q.r[lo].thr<40)for(let i=lo+1;i<q.r.length;i++)if(q.r[i].thr>=50){on=q.r[i].m;break}
+      // 立ち上がりのギア：一番遅い所から60mの間で、一番長く使ったもの
+      const c1={};for(const p of x)if(p.m<=q.low.m+60&&isFinite(p.gear))c1[p.gear]=(c1[p.gear]||0)+1;const g=Object.keys(c1).sort((s,t)=>c1[t]-c1[s])[0];return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g?+g:null}}
