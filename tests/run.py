@@ -490,6 +490,14 @@ def Dualは横画面で再生ボタンまで1画面に収まる(e):
 
 
 @test
+def Dualはアクセルのないログでもグラフが出る(e):
+    # 切り替えボタンが消えても、グラフの枠がつぶれない
+    for w, h in ((1080, 760), (1194, 800), (834, 1100), (393, 790)):
+        g = e.page('dual.html', w=w, h=h); g.click('#ctl [data-open]'); g.locator('#dS input[type=file]').first.set_input_files(F('old.bon4')); g.wait_for_timeout(700); g.locator('#dS select').nth(1).select_option('duoA'); g.wait_for_timeout(500); g.click('#done'); g.wait_for_timeout(300)
+        assert not g.is_visible('.ms'); b = g.locator('#ch').bounding_box(); assert b['height'] > 100, (w, b); assert g.evaluate("()=>{const c=document.querySelector('#ch');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v)}"), w
+
+
+@test
 def Dualは動画がなくてもログだけで動く(e):
     g = e.page('dual.html', w=1194, h=800); g.click('#ctl [data-open]'); g.locator('#dS input[type=file]').first.set_input_files(F('old.bon4')); g.wait_for_timeout(700)
     g.locator('#dS select').nth(1).select_option('duoA'); g.wait_for_timeout(700); g.click('#done'); assert g.inner_text('#sA .pk')[-12:] != g.inner_text('#sB .pk')[-12:], '同じログなら別の周を選ぶ'
