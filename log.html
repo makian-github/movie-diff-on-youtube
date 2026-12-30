@@ -209,7 +209,8 @@ const synced=()=>!!(P&&L&&offset!=null);
 let T=0,run=false,lt=performance.now(),ghostN=0,redo=false;
 const memOff={};let need=null; // need：共有リンクが求めるファイル
 const offKey=()=>'sync_'+vidId+'_'+(L?L.key:'');
-function loadOffset(){offset=null;if(P&&L){const s=LS.get(offKey())??memOff[offKey()];if(s!=null&&isFinite(+s)&&s!=='')offset=+s;if(offset!=null&&P.t<1)P.seek(L.laps[0].s+offset)}redo=false;ui()}
+let fresh=false; // URLを入れてから、まだログと組にしていない。前のログの動画が残っているだけのときは、組にしない
+function loadOffset(){offset=null;if(P&&L){if(fresh){LS.set('pair_'+L.key,vidId);fresh=false}const s=LS.get(offKey())??memOff[offKey()];if(s!=null&&isFinite(+s)&&s!=='')offset=+s;if(offset!=null&&!LS.get('logVid_'+L.key))LS.set('logVid_'+L.key,vidId);if(offset!=null&&P.t<1)P.seek(L.laps[0].s+offset)}redo=false;ui()}
 // ===== ログのない動画：基準点（Diff Player と共通）で周を選べるようにする =====
 let VM=[],VT=[];
 function drawVM(){if(L)return;VM=P?videos.marks(vidId):[];VT=VM.map((t,i)=>i+1<VM.length?VM[i+1]-t:null);shown=null;const best=VT.length>2?Math.min(...VT.filter(t=>t)):0;
@@ -360,7 +361,7 @@ async function apply(list){
 $('fLog').onchange=async e=>{const fs=[...e.target.files];await choose(fs);e.target.value=''};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('err').textContent='';$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length){ownPick=false;try{rebuild()}catch(x){fail(x)}names()}$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
-const goUrl=()=>{const s=$('url').value.trim();if(!s)return true;if(s.includes('#s=')){const d=parseShare(s);if(!d){fail('共有リンクを読み取れませんでした。リンクを丸ごと貼り付けてください');return false}receive(d);return false}const v=ytId(s);if(!v){fail('動画のURLを読み取れませんでした');return false}if(v.id!==vidId){if(need&&need.y!==v.id)setNeed(null);run=false;loadVideo(v);LS.set('logUrl',s)}return true};
+const goUrl=()=>{const s=$('url').value.trim();if(!s)return true;if(s.includes('#s=')){const d=parseShare(s);if(!d){fail('共有リンクを読み取れませんでした。リンクを丸ごと貼り付けてください');return false}receive(d);return false}const v=ytId(s);if(!v){fail('動画のURLを読み取れませんでした');return false}if(v.id!==vidId){if(need&&need.y!==v.id)setNeed(null);run=false;fresh=true;loadVideo(v);LS.set('logUrl',s)}return true};
 $('url').onchange=()=>{$('err').textContent='';goUrl()};
 $('done').onclick=()=>{if(goUrl())$('dlg').close()};
 $('wipe').onclick=()=>{dbSet('log',null).then(ok=>ok||fail('保存してあるログを消せませんでした。'));raw=empty();closeAsk();$('fLog').value='';$('laps').replaceChildren();rebuild();names()};

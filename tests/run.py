@@ -591,6 +591,18 @@ def まとめた走行でも動画との同期が残る(e):
 
 
 @test
+def 同期の前でも古い記録でも動画が付く(e):
+    # URLを入れただけ（まだ同期していない）でも、ログと一緒に開いた動画として残る。順番は問わない
+    for first in ('url', 'log'):
+        g = log_player(e, log=None); do = {'url': lambda: (g.fill('#url', 'https://youtu.be/abcdefghijk'), g.dispatch_event('#url', 'change'), g.wait_for_timeout(500)), 'log': lambda: (g.set_input_files('#fLog', F('new.bon4')), g.wait_for_timeout(900))}
+        for k in (first, 'log' if first == 'url' else 'url'): do[k]()
+        g.wait_for_timeout(900); g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900); eq(g.locator('iframe').count(), 1); assert g.is_visible('#sync'), 'まだ同期していないので、同期の画面が出る'
+        g.click('.tools [data-open]'); g.set_input_files('#fLog', F('old.bon4')); g.wait_for_timeout(1500); g.click('#done'); g.wait_for_timeout(300); g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); eq(g.locator('.run', has_text='ログ＋動画').count(), 1, '前のログの動画が残っているだけなら、次のログには付けない')
+    # 以前の版で同期した動画（どの動画かの記録がない）も戻る
+    g = garage(e, 'new.bon4'); g.evaluate("()=>garage.list().then(([m])=>LS.set('sync_bbbbbbbbbbb_'+m.id,'12.500'))"); g.reload(); g.wait_for_timeout(700); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900); assert 'bbbbbbbbbbb' in g.get_attribute('iframe', 'src') and not g.is_visible('#sync')
+
+
+@test
 def Garageを書き出して別の端末に足せる(e):
     g = garage(e, 'old.bon4', 'new.bon4', 'new.rcz', n=2); assert '2本' in g.inner_text('#need')
     g.evaluate("()=>{LS.set('marks_BBBBBBBBBBB','[1,2]');LS.set('logUrl','x')}"); g.reload(); g.wait_for_timeout(600); g.click('#exp'); g.wait_for_selector('#outF', state='visible')

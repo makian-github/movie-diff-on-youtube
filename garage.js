@@ -25,8 +25,8 @@ const garage={
   // 同じ走行の2つのログの、時刻の差（M の時刻 = A の時刻 + 結果）。A の時計のずれも含む
   gap(M,A){const t=A.t.map(x=>x+A.abs),s=syncRc(M,{ch:{},gps:{t,la:A.la,lo:A.lo,v:A.v}})||syncRc(M,{ch:{spd:{t,v:A.v}},gps:{t}});return A.abs-M.abs+(s?s.off:0)},
   // 別のログの番号で動画と同期してあれば、この走行に引き継ぐ。前に引き継いだものと同じなら何もしない
-  adopt(m){for(const {k,d} of m.alt||[]){const v=this.synced(k);if(!v)continue;const o=+LS.get('sync_'+v+'_'+k),g='got_'+m.id+'_'+k,now=v+'_'+o,was=LS.get(g);if(was===now||!isFinite(o))continue;
-    if(was!=null||!this.synced(m.id)){LS.set('sync_'+v+'_'+m.id,(o-d).toFixed(3));LS.set('logVid_'+m.id,v)}LS.set(g,now)}},
+  adopt(m){for(const {k,d} of m.alt||[]){const v=this.synced(k)||this.before(k);if(!v)continue;const o=+LS.get('sync_'+v+'_'+k),g='got_'+m.id+'_'+k,now=v+'_'+o,was=LS.get(g);if(was===now||!isFinite(o))continue;
+    if(was!=null||!this.synced(m.id)&&!this.before(m.id)){LS.set('sync_'+v+'_'+m.id,(o-d).toFixed(3));LS.set('logVid_'+m.id,v)}LS.set(g,now)}},
   // 走行を入れる。結果：'new'（追加）、'more'（すでにある走行に、足りないデータを足した）、'same'（すでにある）、null（保存できない）
   // tag：書き出したファイルに入っていた車。両方にあるときは、新しく入れたほうを残す
   keep(rec,out=false,tag={}){return this.run(async()=>{
@@ -46,17 +46,21 @@ const garage={
   rcAlt(r,M,alt){if(r.b&&r.rc&&!alt.some(a=>a.k===r.rc.d.key))try{return [...alt,{k:r.rc.d.key,d:this.gap(M,rcLog(r.rc.d))}]}catch(e){}return alt},
   // この仕組みができる前に入れた走行にも、番号を覚えさせる
   async link(){for(const m of await this.list())if(!m.alt)await this.run(async()=>{const r=await this.get(m.id),n=await dbGet('gm:'+m.id);if(r&&n)await this.put({...n,alt:this.rcAlt(r,openRec(r).log,[])})});
-    const L=await this.list();for(const k of ['log','duoA','duoB']){const r=await dbGet(k);if(!r)continue;const id=openRec(r).log.key;if(!L.some(m=>m.id===id||(m.alt||[]).some(a=>a.k===id))&&this.synced(id))await this.keep(r)}},
+    const L=await this.list();for(const k of ['log','duoA','duoB']){const r=await dbGet(k);if(!r)continue;const id=openRec(r).log.key;if(!L.some(m=>m.id===id||(m.alt||[]).some(a=>a.k===id))&&(this.synced(id)||this.before(id)||LS.get('pair_'+id)))await this.keep(r)}},
   // コース図が増えたり選び直されたりした走行だけ、タイムを計算し直す
   async refresh(step){for(const m of await this.list())if(m.sig!==this.sig(m.la,m.lo))await this.run(async()=>{const r=await this.get(m.id);if(!r)return;const n={...(await dbGet('gm:'+m.id)||m),...this.sum(openRec(r).log)};if(n.sig!==this.sig(n.la,n.lo))n.sig=this.sig(n.la,n.lo);n.id=m.id;await this.put(n);if(step)step()})},
   // 走行に車を付ける
   setCar(ids,car){return this.run(async()=>{let ok=true;for(const id of ids){const m=await dbGet('gm:'+id);if(m&&(m.car||'')!==car)ok=await this.put({...m,car,carAt:Date.now(),out:false})&&ok}return ok})},
   // 車・ドライバー・動画を付ける。vid を渡さなければ、動画は変えない
-  setInfo(id,{car,drv,vid}){return this.run(async()=>{const m=await dbGet('gm:'+id);if(!m)return false;return this.put({...m,car,drv,...(vid==null?{}:{vid,vlog:this.synced(id)}),carAt:Date.now(),out:false})})},
+  setInfo(id,{car,drv,vid}){return this.run(async()=>{const m=await dbGet('gm:'+id);if(!m)return false;return this.put({...m,car,drv,...(vid==null?{}:{vid,vlog:this.known(m)||'-'}),carAt:Date.now(),out:false})})},
   // Log Player などで同期した動画
   synced(id){const v=LS.get('logVid_'+id);return /^[\w-]{11}$/.test(v||'')&&LS.get('sync_'+v+'_'+id)?v:''},
   // その走行の動画。手で付けたもの（vid）を使い、そのあと別の動画と同期したら（vlog と違うなら）、同期したほうを使う
-  video(m){const s=this.synced(m.id);return m.vid!=null&&(m.vlog||'')===s?m.vid:s}};
+  video(m){const s=this.known(m),w=m.vlog==='-'?'':m.vlog;return m.vid!=null&&(w===s||!m.vlog&&!this.synced(m.id))?m.vid:s},
+  // 'logVid_' を記録する前（2026-12-28 より前）に同期した動画。複数あれば、最後に Log Player で開いた動画を優先する
+  before(id){let l=[];try{l=Object.keys(localStorage).filter(k=>k.startsWith('sync_')&&k.slice(16)==='_'+id).map(k=>k.slice(5,16))}catch(e){}const u=ytId(LS.get('logUrl')||'');return u&&l.includes(u.id)?u.id:l[l.length-1]||''},
+  // その走行の動画としてわかっているもの：同期した動画、なければ Log Player で一緒に開いた動画（'pair_'。まだ同期していない）
+  known(m){return this.synced(m.id)||this.before(m.id)||[m.id,...(m.alt||[]).map(a=>a.k)].map(k=>LS.get('pair_'+k)).find(v=>/^[\w-]{11}$/.test(v||''))||''}};
 
 // 一度入れた車の一覧（新しく使った順）。どの走行にも付いていない車は出さない
 const garageCars=list=>{const c=new Map();for(const m of list)if(m.car)c.set(m.car,Math.max(c.get(m.car)||0,m.carAt||0));return [...c].sort((a,b)=>b[1]-a[1]).map(q=>q[0])};
@@ -74,7 +78,7 @@ function garageGroups(list){
 
 // ===== 書き出しと読み込み =====
 // 形式：'LGARAGE1'、見出しの長さ（4バイト）、見出し（JSON）、数字の並びとログの中身。全体を gzip で縮める
-const MAGIC='LGARAGE1',keepKey=k=>/^(sync_[\w-]{11}_[\w.]+|logVid_[\w.]+|(marks|laps|vid)_[\w-]{11})$/.test(k);
+const MAGIC='LGARAGE1',keepKey=k=>/^(sync_[\w-]{11}_[\w.]+|(logVid|pair)_[\w.]+|(marks|laps|vid)_[\w-]{11})$/.test(k);
 async function garageExport(step){
   const parts=[];let at=0;const bin=b=>{parts.push(new Blob([b]));const r=[at,b.byteLength];at+=b.byteLength;return r};
   const nums=x=>Array.isArray(x)&&x.length>8&&x.every(v=>typeof v==='number')?{$n:bin(new Float64Array(x).buffer)}:Array.isArray(x)?x.map(nums):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,nums(v)])):x;
@@ -107,7 +111,7 @@ async function garageImport({h,run},step){
   const far=(l,x)=>!l.some(q=>Math.hypot((q.la-x.la)*111320,(q.lo-x.lo)*111320*Math.cos(x.la*Math.PI/180))<40);
   try{const l=JSON.parse(LS.get('corners')||'[]'),a=JSON.parse(h.corners||'[]').filter(q=>q&&typeof q.n==='string'&&isFinite(q.la)&&isFinite(q.lo)&&far(l,q));if(a.length)LS.set('corners',JSON.stringify([...l,...a]))}catch(e){}
   const l=garageNames(),a=(h.names||[]).filter(q=>q&&typeof q.n==='string'&&!l.some(x=>sameCourse(x,q)));if(a.length)LS.set('garageNames',JSON.stringify([...l,...a]));
-  let i=0;for(const r of h.runs){let s='bad';try{s=await garage.keep(run(r),true,{car:str(r.car,40),drv:str(r.drv,40),...(r.vid===''||isVid(r.vid)?{vid:r.vid,vlog:isVid(r.vlog)?r.vlog:''}:{}),carAt:num(r.carAt)})}catch(e){}if(s===null)throw NOT_SAVED;n[s]++;if(step)step(++i,h.runs.length);await new Promise(q=>setTimeout(q))}
+  let i=0;for(const r of h.runs){let s='bad';try{s=await garage.keep(run(r),true,{car:str(r.car,40),drv:str(r.drv,40),...(r.vid===''||isVid(r.vid)?{vid:r.vid,vlog:isVid(r.vlog)||r.vlog==='-'?r.vlog:''}:{}),carAt:num(r.carAt)})}catch(e){}if(s===null)throw NOT_SAVED;n[s]++;if(step)step(++i,h.runs.length);await new Promise(q=>setTimeout(q))}
   const used=new Set((await garage.list()).map(m=>garage.video(m)));n.vid=added.filter(id=>!used.has(id)).length; // 走行に付いている動画は、走行として数える
   return n}
 // ほかのページで読み込んだログを、表示を待たせずに保管庫にも入れる
