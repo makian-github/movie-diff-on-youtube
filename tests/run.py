@@ -542,6 +542,14 @@ def 色が全ページでそろっている(e):
 
 
 @test
+def ホーム画面から開いたとき上端の帯がある(e):
+    # これがないと、iOSが画面の上端をぼかす
+    for p in ROOT.glob('*.html'):
+        g = e.page(p.name, init="Object.defineProperty(navigator,'standalone',{get:()=>true})"); b = g.locator('#edge').bounding_box(); assert b and (b['y'], b['height'], b['width']) == (0, 12, 393), (p.name, b)
+        g = e.page(p.name); assert not g.is_visible('#edge'), p.name
+
+
+@test
 def 横にはみ出さない(e):
     for w, h in ((375, 667), (834, 1100), (800, 370)):
         for p in ('index.html', 'log.html', 'day.html', 'dual.html', 'garage.html'):

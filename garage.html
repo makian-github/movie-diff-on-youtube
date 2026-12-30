@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <meta name="apple-mobile-web-app-title" content="Log Garage">
 <meta name="theme-color" content="#141414">
+<script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
 *{box-sizing:border-box;min-width:0;touch-action:manipulation}
@@ -38,9 +39,12 @@ dialog h2{font-size:19px;margin:0 0 4px}dialog h3{font-size:15px;margin:16px 0 6
 #runB{display:grid;grid-template-columns:1fr 1fr;gap:8px}#runB button{padding:8px 6px}
 .end{display:flex;justify-content:space-between;gap:8px;margin-top:18px}
 nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+/* ホーム画面から開くと、iOSが画面の上端をぼかす。上端に色の付いた帯を固定して防ぐ */
+#edge{display:none}.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}.app main{padding-top:12px}
 </style>
 </head>
 <body>
+<div id="edge" aria-hidden="true"></div>
 <main>
 <header><h1>Log Garage</h1><button class="pri" id="plus">ログを入れる</button></header>
 <p id="msg" role="status" hidden></p>
