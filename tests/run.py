@@ -500,37 +500,57 @@ def Garageに車を入れて車ごとに自己ベストを出す(e):
     r.nth(1).locator('select').select_option('+'); r.nth(1).locator('input').fill('S2000'); g.click('#carOk'); g.wait_for_timeout(400); assert '1本' in g.inner_text('#noCar')
     c = g.locator('.crs').filter(has_text='short'); eq(c.locator('.run').count(), 1); assert '2030/5/1' in c.inner_text()
     c.locator('.cars button', has_text='未設定').click(); g.wait_for_timeout(200); assert '2030/4/1' in c.locator('.run').inner_text(); c.locator('.run').click()
-    eq(g.locator('#runC option').all_inner_texts(), ['未設定', 'S2000', 'GRカート', '自由に入力…']); g.select_option('#runC select', '+'); g.fill('#runC input', 'Ｎ35'); g.click('#runX'); g.wait_for_timeout(400); assert not g.is_visible('#noCar')
+    eq(g.locator('[aria-label=車] option').all_inner_texts(), ['未設定', 'S2000', 'GRカート', '自由に入力…']); g.select_option('[aria-label=車]', '+'); g.fill('[aria-label=車を入力]', 'Ｎ35'); g.click('#runOk'); g.wait_for_timeout(400); assert not g.is_visible('#noCar')
     g.reload(); g.wait_for_timeout(600); eq(sorted(g.evaluate('garage.list().then(l=>l.map(m=>m.car))')), sorted(['S2000', 'GRカート', 'Ｎ35']))
-    g.locator('.run', has_text='2030/6/1').click(); g.select_option('#runC select', '+'); g.fill('#runC input', 'n35'); g.click('#runX'); g.wait_for_timeout(400); eq(sorted(g.evaluate('garage.list().then(l=>l.map(m=>m.car))')), ['S2000', 'Ｎ35', 'Ｎ35'], '表記ゆれは同じ車にする')
+    g.locator('.run', has_text='2030/6/1').click(); g.select_option('[aria-label=車]', '+'); g.fill('[aria-label=車を入力]', 'n35'); g.click('#runOk'); g.wait_for_timeout(400); eq(sorted(g.evaluate('garage.list().then(l=>l.map(m=>m.car))')), ['S2000', 'Ｎ35', 'Ｎ35'], '表記ゆれは同じ車にする')
     g.click('#exp'); g.wait_for_selector('#outF', state='visible')
     with g.expect_download() as d: g.click('#outF')
-    p = D / 'car.garage'; d.value.save_as(p); h = garage(e, 'old.bon4', n=1); h.set_input_files('#fAny', str(p)); until(h, "/2本追加/.test(document.querySelector('#msg').textContent)", ms=20000); eq(h.evaluate('garage.list().then(l=>l.filter(m=>!m.car).length)'), 0)
+    p = D / 'car.garage'; d.value.save_as(p); h = garage(e, 'old.bon4', n=1); h.set_input_files('#fAny', str(p)); until(h, "/2本を追加/.test(document.querySelector('#msg').textContent)", ms=20000); eq(h.evaluate('garage.list().then(l=>l.filter(m=>!m.car).length)'), 0)
 
 
 @test
-def Garageに動画が入り開ける(e):
-    g = two(e); g.click('#addA'); g.click('[data-k=A][data-d="1"]'); g.wait_for_timeout(300); g.click('#addA'); g.goto(e.url + 'garage.html'); g.wait_for_timeout(600)
-    eq(g.locator('.vd').count(), 1, '基準点を付けた動画だけが入る'); t = g.inner_text('.vd'); assert '題名 SLOW_______' in t and '基準点 2個' in t, t
-    g.click('.vd'); g.select_option('[aria-label=コース]', '+'); g.fill('[aria-label=コースを入力]', 'APG'); g.select_option('[aria-label=ドライバー]', '+'); g.fill('[aria-label=ドライバーを入力]', '自分'); g.fill('#vD', '2030-05-01'); g.click('#vOk'); g.wait_for_timeout(300); t = g.inner_text('.vd'); assert '2030/5/1・APG・自分' in t, t
-    g.click('#plus'); g.fill('#vU', 'あいう'); g.click('#vOk'); assert '読み取れません' in g.inner_text('#vE'); g.fill('#vU', 'https://youtu.be/SLOW_______'); g.click('#vOk'); assert 'すでに' in g.inner_text('#vE')
-    g.fill('#vU', 'https://www.youtube.com/watch?v=abcdefghijk&t=5'); g.select_option('[aria-label=コース]', 'c:APG'); g.click('#vOk'); g.wait_for_timeout(500); eq(g.locator('.vd').count(), 2); assert '問い合わせた題名' in g.inner_text('#vids')
-    g.locator('.vd', has_text='問い合わせた').click(); g.click('#vB >> text=Diff Player の B'); g.wait_for_timeout(900); assert 'abcdefghijk' in g.get_attribute('#plB iframe', 'src')
-    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.vd', has_text='SLOW').click(); g.click('#vB >> text=Dual Player の A'); g.wait_for_timeout(900); assert 'SLOW_______' in g.get_attribute('#sA iframe', 'src')
-    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.click('#exp'); g.wait_for_selector('#outF', state='visible'); assert '動画 2本' in g.inner_text('#outT')
+def Garageは動画だけの走行も入り開ける(e):
+    g = two(e); g.click('#addA'); g.click('[data-k=A][data-d="1"]'); g.wait_for_timeout(300); g.click('#addA'); g.click('[data-k=A][data-d="5"]') if g.locator('[data-k=A][data-d="5"]').count() else [g.click('[data-k=A][data-d="1"]') for _ in range(2)]; g.wait_for_timeout(500); g.click('#addA'); g.goto(e.url + 'garage.html'); g.wait_for_timeout(600)
+    eq(g.locator('.run').count(), 1, '基準点を付けた動画だけが入る'); t = g.inner_text('.crs'); assert 'コース未設定' in t and '題名 SLOW_______' in t and '基準点 3個' in t, t
+    g.click('.run'); g.select_option('[aria-label=コース]', '+'); g.fill('[aria-label=コースを入力]', 'APG'); g.fill('[aria-label=走った日]', '2030-05-01'); g.click('#runOk'); g.wait_for_timeout(300); t = g.inner_text('.crs'); assert 'APG' in t and '2030/5/1' in t and '★' not in t, '人の動画かもしれないので自己ベストにしない'
+    g.click('.run'); g.select_option('[aria-label=ドライバー]', 'c:自分'); g.click('#runOk'); g.wait_for_timeout(300); assert '★' in g.inner_text('.run') and '自己ベスト' in g.inner_text('.crs')
+    g.click('#plus'); g.click('#addU'); g.fill('[aria-label=YouTubeのURL]', 'あいう'); g.click('#runOk'); assert '読み取れません' in g.inner_text('#runE'); g.fill('[aria-label=YouTubeのURL]', 'https://youtu.be/SLOW_______'); g.click('#runOk'); assert 'すでに' in g.inner_text('#runE')
+    g.fill('[aria-label=YouTubeのURL]', 'https://www.youtube.com/watch?v=abcdefghijk&t=5'); g.select_option('[aria-label=コース]', 'c:APG'); g.click('#runOk'); g.wait_for_timeout(500); eq(g.locator('.run').count(), 2); assert '問い合わせた題名' in g.inner_text('#list')
+    g.locator('.run', has_text='問い合わせた').click(); eq(g.locator('#runB button').count(), 4, 'ログがないので動画の行き先だけ'); g.click('#runB >> text=Diff Player の B'); g.wait_for_timeout(900); assert 'abcdefghijk' in g.get_attribute('#plB iframe', 'src')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='SLOW').click(); g.click('#runB >> text=Dual Player の A'); g.wait_for_timeout(900); assert 'SLOW_______' in g.get_attribute('#sA iframe', 'src')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.click('#exp'); g.wait_for_selector('#outF', state='visible'); assert '走行 2本' in g.inner_text('#outT')
     with g.expect_download() as d: g.click('#outF')
     p = D / 'v.garage'; d.value.save_as(p); g.wait_for_timeout(300); g.click('#outX'); assert not g.is_visible('#need')
     # 別の端末に足す。情報は後から直したほう、基準点も新しいほうが残る
     h = e.page('garage.html'); h.evaluate("()=>{videos.set('abcdefghijk',{t:'直した題名',crs:'',car:'',drv:'',date:'',at:1,ed:Date.now()+9e6,mk:0});LS.set('marks_SLOW_______','[1]');videos.set('SLOW_______',{t:'古い',at:1,ed:1,mk:1})}"); h.reload(); h.wait_for_timeout(400)
-    h.set_input_files('#fAny', str(p)); until(h, "!document.querySelector('#msg').hidden&&!/読み込んでいます/.test(document.querySelector('#msg').textContent)"); h.wait_for_timeout(300); t = h.inner_text('#vids'); assert '直した題名' in t and '題名 SLOW' in t and '基準点 2個' in t and '自分' in t, t
-    h.locator('.vd', has_text='SLOW').click(); h.click('#vDel'); h.click('#vDel'); h.wait_for_timeout(300); h.reload(); h.wait_for_timeout(500); eq(h.locator('.vd').count(), 1); eq(h.evaluate("LS.get('marks_SLOW_______')"), None)
+    h.set_input_files('#fAny', str(p)); until(h, "!document.querySelector('#msg').hidden&&!/読み込んでいます/.test(document.querySelector('#msg').textContent)"); h.wait_for_timeout(300); t = h.inner_text('#list'); assert '直した題名' in t and '題名 SLOW' in t and '基準点 3個' in t and '自分' in t, t
+    h.locator('.run', has_text='SLOW').click(); h.click('#runDel'); h.click('#runDel'); h.wait_for_timeout(300); h.reload(); h.wait_for_timeout(500); eq(h.locator('.run').count(), 1); eq(h.evaluate("LS.get('marks_SLOW_______')"), None)
+
+
+@test
+def Garageは1つの走行にログと動画を付けられる(e):
+    g = garage(e, 'old.bon4', 'new.bon4', n=2); g.evaluate("()=>{for(const [i,t] of [['aaaaaaaaaaa','動画その1'],['bbbbbbbbbbb','動画その2']]){LS.set('marks_'+i,'[1,40,78]');videos.set(i,{t,car:'S2000',drv:'自分',at:1,ed:1,mk:1})}}"); g.reload(); g.wait_for_timeout(600); eq(g.evaluate("document.querySelectorAll('.run').length+[...document.querySelectorAll('.cars button[aria-pressed=false]')].length"), 4)
+    # ログの側から動画を選ぶ → 1本にまとまり、動画に付けた車とドライバーも引き継ぐ
+    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 5); g.select_option('[aria-label=動画]', 'aaaaaaaaaaa'); g.click('#runOk'); g.wait_for_timeout(400); assert '動画その1' not in g.inner_text('#list')
+    t = g.locator('.run', has_text='2030/5/1').inner_text(); assert 'ログ＋動画' in t and '自分' in t, t
+    # 動画の側からログを選んでも同じ
+    g.locator('.run', has_text='動画その2').click(); g.select_option('[aria-label=走行ログ]', index=1); assert not g.is_visible('[aria-label=コース]'); g.click('#runOk'); g.wait_for_timeout(400); eq(g.locator('.crs').count(), 1); eq(g.locator('.run', has_text='ログ＋動画').count(), 2); eq(g.locator('.run').count(), 2)
+    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 7); g.click('#runB >> text=Diff Player の A'); g.wait_for_timeout(700); assert 'aaaaaaaaaaa' in g.get_attribute('#plA iframe', 'src')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='2030/5/1').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900); assert 'aaaaaaaaaaa' in g.get_attribute('iframe', 'src')
+    # 書き出しても組のまま
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.click('#exp'); g.wait_for_selector('#outF', state='visible')
+    with g.expect_download() as d: g.click('#outF')
+    p = D / 'pair.garage'; d.value.save_as(p); h = e.page('garage.html'); h.set_input_files('#fAny', str(p)); until(h, "/2本を追加/.test(document.querySelector('#msg').textContent)", ms=20000); h.wait_for_timeout(300); eq(h.locator('.run', has_text='ログ＋動画').count(), 2); eq(h.locator('.run').count(), 2)
+    # 動画を外すと、動画だけの走行に戻る。URLを直接入れて付けることもできる
+    h.locator('.run', has_text='2030/5/1').click(); h.select_option('[aria-label=動画]', ''); h.click('#runOk'); h.wait_for_timeout(400); eq(h.locator('.run').count(), 3)
+    h.locator('.run', has_text='2030/5/1').click(); h.select_option('[aria-label=動画]', '+'); h.fill('[aria-label=YouTubeのURL]', 'https://youtu.be/ccccccccccc'); h.click('#runOk'); h.wait_for_timeout(400); eq(h.locator('.run', has_text='ログ＋動画').count(), 2)
 
 
 @test
 def ほかのページのログがGarageに入り開ける(e):
     g = log_player(e); g.wait_for_timeout(1500); g.evaluate("k=>{localStorage.setItem('logVid_'+k,'AAAAAAAAAAA');localStorage.setItem('sync_AAAAAAAAAAA_'+k,'5.000')}", g.evaluate("dbGet('log').then(r=>parseLog(r.b).key)"))
     g.goto(e.url + 'day.html'); g.click('#empty button') if g.is_visible('#empty button') else g.click('#body [data-open]'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(2000)
-    g.goto(e.url + 'garage.html'); until(g, "document.querySelectorAll('.run').length===2"); g.evaluate("()=>{LS.set('marks_AAAAAAAAAAA','[1,2]')}"); g.reload(); g.wait_for_timeout(500); g.click('#tab [data-t=vid]'); g.wait_for_timeout(200); eq(g.locator('.vd').count(), 0, '走行と同期した動画は走行のほうに出す'); g.click('#tab [data-t=run]'); g.locator('.run', has_text='動画').click(); assert g.is_visible('#runV'); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900)
+    g.goto(e.url + 'garage.html'); until(g, "document.querySelectorAll('.run').length===2"); g.evaluate("()=>{LS.set('marks_AAAAAAAAAAA','[1,2]')}"); g.reload(); g.wait_for_timeout(500); eq(g.locator('.run').count(), 2, '同期した動画は同じ走行に付く'); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900)
     assert g.url.endswith('log.html'); close_to(laps(g), [round(t, 2) for t in TRUE['old']]); assert 'AAAAAAAAAAA' in g.get_attribute('iframe', 'src')
     g.goto(e.url + 'dual.html'); g.wait_for_timeout(500); g.click('#ctl [data-open]'); g.wait_for_timeout(300); eq(g.locator('#dS select').first.locator('optgroup option').count(), 2)
 
@@ -541,9 +561,9 @@ def Garageを書き出して別の端末に足せる(e):
     g.evaluate("()=>{LS.set('marks_BBBBBBBBBBB','[1,2]');LS.set('logUrl','x')}"); g.reload(); g.wait_for_timeout(600); g.click('#exp'); g.wait_for_selector('#outF', state='visible')
     with g.expect_download() as d: g.click('#outF')
     p = D / 'x.garage'; d.value.save_as(p); g.wait_for_timeout(300); g.click('#outX'); assert not g.is_visible('#need'); want = run_best(g)
-    h = garage(e, 'long.bon4', files=[], n=1); h.set_input_files('#fAny', str(p)); until(h, "/2本追加/.test(document.querySelector('#msg').textContent)", ms=20000); h.wait_for_timeout(300); eq(h.locator('.run').count(), 3)
+    h = garage(e, 'long.bon4', files=[], n=1); h.set_input_files('#fAny', str(p)); until(h, "/3本を追加/.test(document.querySelector('#msg').textContent)", ms=20000); h.wait_for_timeout(300); eq(h.locator('.run').count(), 4)
     assert set(want) <= set(run_best(h)); eq(h.evaluate("LS.get('marks_BBBBBBBBBBB')"), '[1,2]'); eq(h.evaluate("LS.get('logUrl')"), None); assert 'アクセル・回転数' in h.inner_text('#list'); assert '1本' in h.inner_text('#need')
-    h.set_input_files('#fAny', str(p)); until(h, "/2本はすでに/.test(document.querySelector('#msg').textContent)", ms=20000); p.write_bytes(p.read_bytes()[:3000]); h.set_input_files('#fAny', str(p)); until(h, "/壊れている/.test(document.querySelector('#msg').textContent)"); eq(h.locator('.run').count(), 3)
+    h.set_input_files('#fAny', str(p)); until(h, "/2本はすでに/.test(document.querySelector('#msg').textContent)", ms=20000); p.write_bytes(p.read_bytes()[:3000]); h.set_input_files('#fAny', str(p)); until(h, "/壊れている/.test(document.querySelector('#msg').textContent)"); eq(h.locator('.run').count(), 4)
 
 
 # ===== 全ページ =====

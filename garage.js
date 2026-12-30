@@ -1,7 +1,7 @@
 // 走行の保管庫（Log Garage）。garage.html のほか、ログを読み込む3ページでも使う。
 'use strict';
 // 端末内の保存先：'gr:'+番号 に走行そのもの（racechrono.js の {name,b,rc}）、'gm:'+番号 に一覧用の要約を入れる。
-// 要約：{id, name, abs, end, la, lo, best, bestN, avg, len, laps:[秒], crs:コース図の名前, more:['thr','rpm'], sig, out:書き出し済みか, at, car:車（未設定なら空）, carAt:車を入れた時刻}
+// 要約：{id, name, abs, end, la, lo, best, bestN, avg, len, laps:[秒], crs:コース図の名前, more:['thr','rpm'], sig, out:書き出し済みか, at, car:車, drv:ドライバー（未設定なら空）, vid:付けた動画, carAt:これらを入れた時刻}
 const garage={
   busy:Promise.resolve(),
   // 続けて呼ばれても1つずつ処理する
@@ -27,16 +27,20 @@ const garage={
   keep(rec,out=false,tag={}){return this.run(async()=>{
     const log=openRec(rec).log,L=await this.list(),end=log.abs+log.t[log.t.length-1];let hit=L.find(m=>m.id===log.key),old=hit&&await this.get(hit.id);
     if(!old)for(const m of L){if(Math.min(end,m.end)-Math.max(log.abs,m.abs)<30)continue;const r=await this.get(m.id);if(r&&this.same(rec,log,r)){hit=m;old=r;break}}
-    const car=tag.car&&(tag.carAt||0)>(old&&hit.carAt||0)?{car:tag.car,carAt:tag.carAt||0}:{};
-    let r=rec;if(old){const nb=!old.b&&rec.b,nr=rec.rc&&(!old.rc||old.rc.d.key!==rec.rc.d.key)&&(old.b||rec.b);if(!nb&&!nr){if(car.car&&!await this.put({...hit,...car}))return null;return 'same'}r=old.b?{...old,rc:rec.rc}:{...rec,rc:rec.rc||old.rc}}
+    const car=(tag.carAt||0)>(old&&hit.carAt||0)?{car:tag.car,drv:tag.drv,...(tag.vid==null?{}:{vid:tag.vid,vlog:tag.vlog}),carAt:tag.carAt}:{};
+    let r=rec;if(old){const nb=!old.b&&rec.b,nr=rec.rc&&(!old.rc||old.rc.d.key!==rec.rc.d.key)&&(old.b||rec.b);if(!nb&&!nr){if(car.carAt&&!await this.put({...hit,...car}))return null;return 'same'}r=old.b?{...old,rc:rec.rc}:{...rec,rc:rec.rc||old.rc}}
     const m={...(old?hit:{}),...this.sum(old?openRec(r).log:log),name:r.name||r.rc.name,out,at:Date.now(),...car};
     return await this.put(m,r,old&&hit.id)?(old?'more':'new'):null})},
   // コース図が増えたり選び直されたりした走行だけ、タイムを計算し直す
   async refresh(step){for(const m of await this.list())if(m.sig!==this.sig(m.la,m.lo))await this.run(async()=>{const r=await this.get(m.id);if(!r)return;const n={...(await dbGet('gm:'+m.id)||m),...this.sum(openRec(r).log)};if(n.sig!==this.sig(n.la,n.lo))n.sig=this.sig(n.la,n.lo);n.id=m.id;await this.put(n);if(step)step()})},
   // 走行に車を付ける
   setCar(ids,car){return this.run(async()=>{let ok=true;for(const id of ids){const m=await dbGet('gm:'+id);if(m&&(m.car||'')!==car)ok=await this.put({...m,car,carAt:Date.now(),out:false})&&ok}return ok})},
-  // その走行と同期した動画
-  video(id){const v=LS.get('logVid_'+id);return /^[\w-]{11}$/.test(v||'')&&LS.get('sync_'+v+'_'+id)?v:null}};
+  // 車・ドライバー・動画を付ける。vid を渡さなければ、動画は変えない
+  setInfo(id,{car,drv,vid}){return this.run(async()=>{const m=await dbGet('gm:'+id);if(!m)return false;return this.put({...m,car,drv,...(vid==null?{}:{vid,vlog:this.synced(id)}),carAt:Date.now(),out:false})})},
+  // Log Player などで同期した動画
+  synced(id){const v=LS.get('logVid_'+id);return /^[\w-]{11}$/.test(v||'')&&LS.get('sync_'+v+'_'+id)?v:''},
+  // その走行の動画。手で付けたもの（vid）を使い、そのあと別の動画と同期したら（vlog と違うなら）、同期したほうを使う
+  video(m){const s=this.synced(m.id);return m.vid!=null&&(m.vlog||'')===s?m.vid:s}};
 
 // 一度入れた車の一覧（新しく使った順）。どの走行にも付いていない車は出さない
 const garageCars=list=>{const c=new Map();for(const m of list)if(m.car)c.set(m.car,Math.max(c.get(m.car)||0,m.carAt||0));return [...c].sort((a,b)=>b[1]-a[1]).map(q=>q[0])};
@@ -58,7 +62,7 @@ const MAGIC='LGARAGE1',keepKey=k=>/^(sync_[\w-]{11}_[\w.]+|logVid_[\w.]+|(marks|
 async function garageExport(step){
   const parts=[];let at=0;const bin=b=>{parts.push(new Blob([b]));const r=[at,b.byteLength];at+=b.byteLength;return r};
   const nums=x=>Array.isArray(x)&&x.length>8&&x.every(v=>typeof v==='number')?{$n:bin(new Float64Array(x).buffer)}:Array.isArray(x)?x.map(nums):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,nums(v)])):x;
-  const L=await garage.list(),runs=[],ids=[];for(const m of L){const r=await garage.get(m.id);if(!r)continue;runs.push({name:r.name,car:m.car||'',carAt:m.carAt||0,b:r.b?bin(r.b):null,rc:r.rc?{name:r.rc.name,d:nums(r.rc.d)}:null});ids.push(m.id);if(step)step(runs.length,L.length)}
+  const L=await garage.list(),runs=[],ids=[];for(const m of L){const r=await garage.get(m.id);if(!r)continue;runs.push({name:r.name,car:m.car||'',drv:m.drv||'',vid:m.vid,vlog:m.vlog,carAt:m.carAt||0,b:r.b?bin(r.b):null,rc:r.rc?{name:r.rc.name,d:nums(r.rc.d)}:null});ids.push(m.id);if(step)step(runs.length,L.length)}
   const ls={};try{for(const k of Object.keys(localStorage))if(keepKey(k))ls[k]=localStorage.getItem(k)}catch(e){}
   const head=new TextEncoder().encode(JSON.stringify({v:1,at:Date.now(),runs,courses:courses.list.map(({kind,name,data})=>({kind,name,data})),corners:LS.get('corners'),names:garageNames(),ls}));
   let f=new Blob([MAGIC,new Uint32Array([head.length]),head,...parts]);
@@ -78,16 +82,17 @@ async function garageImport({h,run},step){
   const n={new:0,more:0,same:0,bad:0},pt=p=>Array.isArray(p)&&p.length>1&&isFinite(p[0])&&isFinite(p[1]);
   const c=(h.courses||[]).filter(c=>KIND[c.kind]&&Array.isArray(c.data)&&(c.kind==='pth'?c.data.length&&c.data.every(l=>l.length>1&&l.every(pt)):c.data.length===2&&c.data.every(pt))&&!courses.has(courseId(c.data)));if(c.length)await courses.add(c.map(c=>({kind:c.kind,name:String(c.name),data:c.data})));
   // 動画：情報も基準点も、後から直したほうを残す
-  const S=h.ls||{};n.vid=0;for(const k of Object.keys(S)){if(!/^vid_[\w-]{11}$/.test(k))continue;let q;try{q=JSON.parse(S[k])}catch(e){}if(!q||typeof q!=='object')continue;
-    const id=k.slice(4),o=videos.get(id),str=(x,m)=>typeof x==='string'?x.slice(0,m):'',num=x=>typeof x==='number'&&isFinite(x)?x:0,c={t:str(q.t,200),ch:str(q.ch,100),date:/^\d{4}-\d\d-\d\d$/.test(q.date)?q.date:'',crs:str(q.crs,40),car:str(q.car,40),drv:str(q.drv,40),at:num(q.at),ed:num(q.ed),mk:num(q.mk)};
-    const info=!o||c.ed>num(o.ed),mk=!o||c.mk>num(o.mk);if(!o)n.vid++;if(!info&&!mk)continue;
+  const S=h.ls||{},added=[],isVid=x=>typeof x==='string'&&/^[\w-]{11}$/.test(x),str=(x,m)=>typeof x==='string'?x.slice(0,m):'',num=x=>typeof x==='number'&&isFinite(x)?x:0;for(const k of Object.keys(S)){if(!/^vid_[\w-]{11}$/.test(k))continue;let q;try{q=JSON.parse(S[k])}catch(e){}if(!q||typeof q!=='object')continue;
+    const id=k.slice(4),o=videos.get(id),c={t:str(q.t,200),ch:str(q.ch,100),date:/^\d{4}-\d\d-\d\d$/.test(q.date)?q.date:'',crs:str(q.crs,40),car:str(q.car,40),drv:str(q.drv,40),at:num(q.at),ed:num(q.ed),mk:num(q.mk)};
+    const info=!o||c.ed>num(o.ed),mk=!o||c.mk>num(o.mk);if(!o)added.push(id);if(!info&&!mk)continue;
     if(mk)for(const x of ['marks_','laps_'])if(typeof S[x+id]==='string')LS.set(x+id,S[x+id]);
     if(!videos.set(id,{...(info?{...c,t:c.t||o&&o.t||''}:o),mk:mk?c.mk:o.mk,out:o?!!o.out:true}))throw NOT_SAVED}
   for(const [k,v] of Object.entries(S))if(keepKey(k)&&typeof v==='string'&&LS.get(k)==null)LS.set(k,v);
   const far=(l,x)=>!l.some(q=>Math.hypot((q.la-x.la)*111320,(q.lo-x.lo)*111320*Math.cos(x.la*Math.PI/180))<40);
   try{const l=JSON.parse(LS.get('corners')||'[]'),a=JSON.parse(h.corners||'[]').filter(q=>q&&typeof q.n==='string'&&isFinite(q.la)&&isFinite(q.lo)&&far(l,q));if(a.length)LS.set('corners',JSON.stringify([...l,...a]))}catch(e){}
   const l=garageNames(),a=(h.names||[]).filter(q=>q&&typeof q.n==='string'&&!l.some(x=>sameCourse(x,q)));if(a.length)LS.set('garageNames',JSON.stringify([...l,...a]));
-  let i=0;for(const r of h.runs){let s='bad';try{s=await garage.keep(run(r),true,typeof r.car==='string'&&r.car?{car:r.car.slice(0,40),carAt:+r.carAt||0}:{})}catch(e){}if(s===null)throw NOT_SAVED;n[s]++;if(step)step(++i,h.runs.length);await new Promise(q=>setTimeout(q))}
+  let i=0;for(const r of h.runs){let s='bad';try{s=await garage.keep(run(r),true,{car:str(r.car,40),drv:str(r.drv,40),...(r.vid===''||isVid(r.vid)?{vid:r.vid,vlog:isVid(r.vlog)?r.vlog:''}:{}),carAt:num(r.carAt)})}catch(e){}if(s===null)throw NOT_SAVED;n[s]++;if(step)step(++i,h.runs.length);await new Promise(q=>setTimeout(q))}
+  const used=new Set((await garage.list()).map(m=>garage.video(m)));n.vid=added.filter(id=>!used.has(id)).length; // 走行に付いている動画は、走行として数える
   return n}
 // ほかのページで読み込んだログを、表示を待たせずに保管庫にも入れる
 const toGarage=(rec,say)=>setTimeout(()=>garage.keep(rec).then(r=>{if(r===null)say('この走行のLog Garageへの保存ができませんでした。端末の空き容量を確認してください。')},()=>{}),300);
