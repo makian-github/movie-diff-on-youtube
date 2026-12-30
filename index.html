@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
 *{box-sizing:border-box;min-width:0}
 /* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
-html,body,header,main,.pane,.sync,.row,.marks,.lapbar,dialog,button,select,label{touch-action:manipulation}
+html,body,header,main,.pane,.sync,.row,.marks,.pick,dialog,button,select,label{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 h1{font-size:18px;margin:0 auto 0 0}
@@ -64,9 +64,9 @@ main{max-width:1900px;margin:0 auto;padding:12px}
 .lbl{font-weight:700;width:1.4em;text-align:center}
 .tog{font-size:14px;min-height:36px;padding:4px 10px;color:var(--mute)}
 .closed .ctl{display:none}
-.lapbar{display:flex;gap:4px;overflow-x:auto;align-items:center}
-.lapbar button{flex:none;min-height:34px;padding:4px 10px;font-size:14px;font-variant-numeric:tabular-nums}
-.lapbar button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+/* A・Bの基準点を選ぶ欄と、頭出し */
+.pick{display:flex;gap:4px;align-items:center;flex:1 1 260px;max-width:420px}.pick b{color:var(--acc);width:1.1em;text-align:center}.pick.b b{color:var(--b)}.pick select{flex:1;width:0;font-variant-numeric:tabular-nums}.pick button{flex:none}
+button:disabled,select:disabled{opacity:.45;cursor:default}
 .only-c{display:none}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(560px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -77,7 +77,7 @@ dialog section{margin-bottom:14px}
 .banner{display:none;background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:10px;margin-bottom:10px}
 .banner.show{display:block}
 /* コンパクト表示（スマホ向け：動画2本＋操作パネルを1画面に） */
-body.compact header,.compact .pane>.row:first-child,.compact .marks,.compact .ctl,.compact .tog,.compact .sync h2,.compact #info,.compact .chk{display:none}
+body.compact header,.compact .pane>.row:first-child,.compact .marks,.compact .ctl,.compact .tog,.compact .sync h2,.compact #info{display:none}
 body.compact .only-c{display:inline-flex}
 body.compact main{height:100dvh;display:flex;flex-direction:column;padding:4px;gap:4px}
 .compact .grid,.compact .grid.v{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:4px;max-width:none;margin:0;width:100%}
@@ -92,7 +92,9 @@ body.compact main{height:100dvh;display:flex;flex-direction:column;padding:4px;g
 .compact .sync .row{margin:3px 0;gap:4px;flex-wrap:nowrap;overflow-x:auto}
 .compact .sync button,.compact .sync select{min-height:34px;padding:4px 7px;font-size:14px;flex:none}
 .compact .sync label{white-space:nowrap;display:flex;align-items:center;gap:4px;flex:none}
-.compact .sync .row>span.small,.compact .sync label.chk{display:none}
+.compact .sync .row>span.small{display:none}
+.compact .sync .picks{flex-wrap:wrap}.compact .pick{flex:1 1 150px}.compact .pick{gap:3px}.compact .pick b{width:.9em}.compact .sync .pick select{flex:1;width:0;padding:4px 0 4px 3px;font-size:13px}.compact .sync .pick button{padding:4px 5px;font-size:13px}.compact .sync .chk{font-size:13px}
+@media(orientation:landscape){.compact .sync .picks{flex-wrap:nowrap}}
 label.chk{display:flex;align-items:center;gap:6px;font-size:14px}
 label.chk input{min-height:auto;width:18px;height:18px}
 nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
@@ -135,31 +137,20 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
     <label class="small">速度
       <select id="rate"><option>0.25</option><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
     </label>
-    <label class="chk"><input type="checkbox" id="link" checked>AとBで同じ番号の基準点を連動</label>
   </div>
   <div class="row">
     <span class="small">両方を</span>
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button><button data-s="-0.1">−0.1</button>
     <button data-s="0.1">+0.1</button><button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
   </div>
-  <div class="row"><div class="lapbar" id="lapbar" style="flex:1"></div><button class="only-c" id="shareOpen2">共有</button><button class="only-c" id="compactOff">通常表示</button></div>
-  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★は一番速いラップ）。ラップ表があれば「ラップ表から作る」で一度に記録できます。一覧の基準点を押すと、AとBが同じ番号の位置へ移動します。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
+  <div class="row picks">
+    <div class="pick"><b>A</b><select id="selA" aria-label="Aの基準点"></select><button id="cueA" aria-label="Aを頭出し">頭出し</button></div>
+    <div class="pick b"><b>B</b><select id="selB" aria-label="Bの基準点"></select><button id="cueB" aria-label="Bを頭出し">頭出し</button></div>
+    <label class="chk"><input type="checkbox" id="link" checked>AとBを連動</label><button class="only-c" id="shareOpen2">共有</button><button class="only-c" id="compactOff">通常表示</button></div>
+  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★は一番速いラップ）。ラップ表があれば「ラップ表から作る」で一度に記録できます。A・Bの欄か一覧で基準点を選ぶと、その位置へ移動します。「AとBを連動」が入っていると、もう片方も同じ番号へ移ります。「頭出し」は、選んである基準点へ戻るボタンです。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
 </main>
 <nav class="pages" aria-label="ほかのページ"><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
-
-<dialog id="tblDlg" aria-labelledby="tblH">
-  <h3 id="tblH"></h3>
-  <p class="small">raceLiveなどの、周の番号とラップタイムの表をコピーして貼り付けてください（1台分）。</p>
-  <textarea id="tblT" rows="7" aria-label="ラップ表" placeholder="1	1:20.500&#10;2	1:11.250&#10;…"></textarea>
-  <p id="tblS" role="status" style="margin:6px 0"></p>
-  <div id="tblP" hidden>
-    <label>動画の今の位置（<b id="tblN"></b>）は<br><select id="tblL" style="margin-top:4px"></select></label>
-    <p class="small" style="margin:6px 0 0">先に、コントロールラインを通過する瞬間で動画を止めておいてください。1周目はピットやグリッドから始まることがあるので、2周目以降で合わせるのが確実です。</p>
-    <p id="tblW" style="margin:6px 0 0" hidden></p>
-  </div>
-  <div class="row" style="justify-content:space-between;margin-top:12px"><button id="tblX">やめる</button><button class="pri" id="tblOk" hidden>基準点を作る</button></div>
-</dialog>
 
 <dialog id="shareDlg">
   <section>
@@ -236,17 +227,13 @@ function render(k){
   const on=ol.querySelector('li.on'); if(on&&!document.body.classList.contains('compact')) on.scrollIntoView({block:'nearest'});
   renderLaps();
 }
-function renderLaps(){
-  const n=Math.max(marks.A.length,marks.B.length),bar=$('lapbar');
-  if(isSame()){ // 同じ動画のときは、AとBで別々に選べるように並べる
-    bar.innerHTML=n?KS.map(k=>`<span class="small">${k}</span>`+marks[k].map((_,i)=>`<button data-k2="${k}" data-i="${i}" class="${active[k]===i?'on':''}">L${i+1}</button>`).join('')).join(''):'';return}
-  bar.innerHTML=n?'<span class="small">基準点</span>'+Array.from({length:n},(_,i)=>`<button data-i="${i}" class="${active.A===i||(active.A<0&&active.B===i)?'on':''}">L${i+1}</button>`).join(''):'';
-  const on=bar.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest',inline:'nearest'});
-}
+// 基準点を選ぶ欄。タイムは、そこから始まるラップのもの
+function renderLaps(){for(const k of KS){const m=marks[k],s=$('sel'+k),T=m.map((x,i)=>m[i+1]?m[i+1].t-x.t:null),best=T.length>2?Math.min(...T.filter(t=>t)):0;
+  s.replaceChildren(new Option(m.length?'選ぶ…':'基準点なし',''),...m.map((_,i)=>new Option('L'+(i+1)+(T[i]?' '+lapTm(T[i])+(T[i]===best?' ★':''):''),i)));s.value=active[k]>=0?active[k]:'';s.disabled=!m.length;$('cue'+k).disabled=mk(k)==null}}
 const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 
 function selectMark(k,i){
-  if(!marks[k][i])return;
+  if(!marks[k][i]){render(k);return}
   active[k]=i; seek(k,marks[k][i].t); render(k);
   if($('link').checked&&!isSame()){
     const o=other[k];
@@ -307,30 +294,18 @@ for(const k of KS){
   render(k);
 }
 // ===== ラップ表から基準点を作る =====
-let tb=null; // {k:どちらの動画か, t:開いたときの動画の位置, laps}
-function tblRead(){
-  const s=$('tblT').value;tb.laps=null;$('tblS').textContent='';
-  if(s.trim())try{tb.laps=parseLaps(s)}catch(e){$('tblS').textContent=typeof e==='string'?e:'読み取れませんでした'}
-  const L=tb.laps;$('tblP').hidden=$('tblOk').hidden=!L;if(!L)return;
-  const b=L.reduce((a,q)=>q.t<a.t?q:a),was=$('tblL').value;$('tblS').textContent=L.length+'周を読み取りました。ベストは'+b.n+'周目の '+lapFmt(b.t);
-  $('tblL').replaceChildren(...L.map(q=>new Option(q.n+'周目の始まり',q.n)));$('tblL').value=L.some(q=>q.n===+was)?was:(L[1]||L[0]).n}
 for(const k of KS)$('tbl'+k).onclick=()=>{
   if(!P[k]){info(k+'：先に動画を読み込んでください');return}
-  P[k].cmd('pauseVideo');tb={k,t:ct(k)};$('tblH').textContent=k+'の基準点をラップ表から作る';$('tblN').textContent=fmt(tb.t);$('tblL').replaceChildren();
-  $('tblT').value=LS.get('laps_'+vidOf[k])||'';$('tblW').hidden=!marks[k].length;$('tblW').textContent='今ある基準点（'+marks[k].length+'個）は、新しいものに置き換わります。';tblRead();$('tblDlg').showModal()};
-$('tblT').oninput=tblRead;$('tblX').onclick=()=>$('tblDlg').close();
-$('tblOk').onclick=()=>{
-  const {k,t,laps:L}=tb,i=L.findIndex(q=>q.n===+$('tblL').value),M=[t];
-  for(let j=i;j<L.length;j++)M.push(M[M.length-1]+L[j].t);for(let j=i-1;j>=0;j--)M.unshift(M[0]-L[j].t);
-  // 動画に写っていない周は作らない
-  const end=P[k].dur||1e9,on=M.map((x,j)=>({t:Math.round(x*1000)/1000,n:L[0].n+j})).filter(q=>q.t>=0&&q.t<=end);
-  marks[k]=on.map(q=>({t:q.t}));active[k]=on.findIndex(q=>q.n===L[i].n);saveMarks(k);render(k);LS.set('laps_'+vidOf[k],$('tblT').value.slice(0,20000));$('tblDlg').close();
-  info(k+'に基準点を'+on.length+'個作りました。'+(on.length&&on[0].n!==1?'動画に写っているのは'+on[0].n+'周目からなので、L1が'+on[0].n+'周目です。':'')+'この動画はLog Garageの「動画」にも入りました。最後のほうの基準点を押して、ラインの通過と合っているか確かめてください。ずれていたら、ラインの所で止めて、もう一度「ラップ表から作る」で合わせ直せます。')};
+  P[k].cmd('pauseVideo');lapTable({name:k+'の',vid:vidOf[k],t:ct(k),dur:P[k].dur,had:marks[k].length,done(m,i,note){marks[k]=m.map(t=>({t}));active[k]=i;saveMarks(k);render(k);info(k+'に'+note)}})};
 
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});
 
 const both=f=>{for(const k of KS)if(P[k])f(P[k])};
+for(const k of KS){
+  $('sel'+k).onchange=e=>selectMark(k,e.target.value===''?-1:+e.target.value);
+  $('cue'+k).onclick=()=>{const t=mk(k);if(t!=null)seek(k,t)}}
+$('link').checked=LS.get('diffLink')!=='0';$('link').onchange=()=>LS.set('diffLink',$('link').checked?'1':'0');
 const rate=$('rate');
 $('bothPlay').onclick=()=>{
   const a=mk('A'),b=mk('B');
@@ -356,9 +331,6 @@ function setCtl(open){
 for(const k of KS)$('tog'+k).onclick=()=>setCtl(panes[k].classList.contains('closed'));
 if(LS.get('ctlOpen')==='0')setCtl(false);
 
-$('lapbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
-  if(b.dataset.k2){selectMark(b.dataset.k2,i);return}
-  if(marks.A[i])selectMark('A',i);else if(marks.B[i])selectMark('B',i)};
 function setCompact(on){
   document.body.classList.toggle('compact',on);
   LS.set('compact',on?'1':'0');

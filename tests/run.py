@@ -332,7 +332,7 @@ def Diffは同じ動画の周どうしを比べられる(e):
     g.wait_for_timeout(600); g.click('#addB'); eq((n('A'), n('B')), (2, 2), 'Bで記録してもAの分は消えない')
     g.locator('#listA .go').nth(0).click(); g.locator('#listB .go').nth(1).click(); g.wait_for_timeout(700); a, b = drift(g); assert abs(b - a - 3) < .05, (a, b)
     g.click('#bothPlay'); g.wait_for_timeout(1500); a, b = drift(g); assert a > 10.8 and abs(b - a - 3) < .3, (a, b); g.click('#bothPause')
-    g.reload(); g.wait_for_timeout(900); eq((n('A'), n('B')), (2, 2)); g.click('#compactOn'); eq(g.locator('#lapbar button').count(), 4); g.locator('#lapbar [data-k2=B]').nth(0).click(); eq(g.locator('#lapbar .on').count(), 1)
+    g.reload(); g.wait_for_timeout(900); eq((n('A'), n('B')), (2, 2)); g.click('#compactOn'); eq([g.locator(f'#sel{k} option').count() for k in 'AB'], [3, 3]); g.select_option('#selB', '0'); eq([g.input_value('#sel' + k) for k in 'AB'], ['', '0'], '同じ動画では連動しない')
     g.locator('#compactOff').click(); g.locator('#listA .del').nth(0).click(); eq((n('A'), n('B')), (1, 1), '消すのも共通')
 
 
@@ -347,6 +347,26 @@ def ラップ表から基準点を作る(e):
     g.click('#tblA'); eq(g.input_value('#tblT'), s, '前に貼った表が残る'); assert '6個' in g.inner_text('#tblW')
     for t, w in ((s.replace('3\t1:06.125\n', ''), '3周目がありません'), (s + s, '1台分だけ'), ('あいう', '見つかりません')): g.fill('#tblT', t); assert w in g.inner_text('#tblS') and not g.is_visible('#tblOk'), t
     for t in (s.replace('\t', '\n'), '\n'.join(map(f, T)), s.replace('\t', ' ').replace('\n', ' +0.512\n')): g.fill('#tblT', t); assert '5周を' in g.inner_text('#tblS'), t
+
+
+@test
+def 基準点をAとBで別々に選んで頭出しできる(e):
+    g = two(e); g.evaluate("()=>{LS.set('marks_SLOW_______','[5,25,44]');LS.set('marks_FAST_______','[12,33,52.5]')}"); [g.click('#load' + k) for k in 'AB']; g.wait_for_timeout(700); g.click('#compactOn')
+    sel = lambda: [g.input_value('#sel' + k) for k in 'AB']; at = lambda *t: (g.wait_for_timeout(500), close_to(drift(g), t, .1)); assert g.is_disabled('#cueA') and g.is_visible('#link')
+    g.select_option('#selA', '1'); at(25, 33); eq(sel(), ['1', '1'], '連動'); g.uncheck('#link'); g.select_option('#selB', '0'); at(25, 12); eq(sel(), ['1', '0'], '別々に選べる')
+    g.click('#bothPlay'); g.wait_for_timeout(1800); g.click('#bothPause'); g.wait_for_timeout(400); g.click('#cueA'); g.wait_for_timeout(500); a, b = drift(g); assert abs(a - 25) < .1 and b > 12.5, (a, b); g.click('#cueB'); at(25, 12)
+    g.reload(); g.wait_for_timeout(700); assert not g.is_checked('#link'); eq(g.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+
+
+@test
+def LogPlayerでもラップ表を使える(e):
+    # ログのない動画：表から周を選べる
+    g = e.page('log.html'); g.click('#vph button'); g.fill('#url', 'https://youtu.be/abcdefghijk?t=20'); g.click('#done'); g.wait_for_timeout(700); g.click('#tbl'); g.fill('#tblT', '1\t0:30.500\n2\t0:25.250\n3\t0:28.125\n'); g.click('#tblOk'); g.wait_for_timeout(300)
+    eq(g.locator('#laps button').all_inner_texts()[0].split(), ['L1', '25.25'], '1周目は動画の前なので作らない'); g.locator('#laps button').nth(1).click(); g.wait_for_timeout(500); eq(g.inner_text('#lapL'), 'L2'); assert '28.13' in g.inner_text('#lapT') or '28.12' in g.inner_text('#lapT')
+    # ログのある動画：基準点とラップタイムの並びが合えば、押すだけで同期できる
+    g = log_player(e); T = TRUE['old']; m = [100.0]; [m.append(round(m[-1] + t, 3)) for t in T]; g.evaluate("m=>LS.set('marks_abcdefghijk',JSON.stringify(m))", m); g.fill('#url', 'https://youtu.be/abcdefghijk'); g.click('#done'); g.wait_for_timeout(700)
+    g.click('#syncM'); g.wait_for_timeout(500); assert not g.is_visible('#sync'); close_to([g.evaluate("+Object.entries(localStorage).find(([k])=>k.startsWith('sync_abcdefghijk'))[1]") + g.evaluate("dbGet('log').then(r=>courses.load().then(()=>{const l=parseLog(r.b);return build(l,courses.resolve(l).crs).laps[0].s}))")], [100], .15)
+    g.evaluate("()=>{for(const k of Object.keys(localStorage))if(k.startsWith('sync_'))localStorage.removeItem(k);LS.set('marks_abcdefghijk','[1,50,99,151]')}"); g.reload(); g.wait_for_timeout(800); assert g.is_visible('#sync') and not g.is_visible('#syncM'), '合わない表では出さない'
 
 
 @test
@@ -516,7 +536,7 @@ def Garageは動画だけの走行も入り開ける(e):
     g.click('.run'); g.select_option('[aria-label=ドライバー]', 'c:自分'); g.click('#runOk'); g.wait_for_timeout(300); assert '★' in g.inner_text('.run') and '自己ベスト' in g.inner_text('.crs')
     g.click('#plus'); g.click('#addU'); g.fill('[aria-label=YouTubeのURL]', 'あいう'); g.click('#runOk'); assert '読み取れません' in g.inner_text('#runE'); g.fill('[aria-label=YouTubeのURL]', 'https://youtu.be/SLOW_______'); g.click('#runOk'); assert 'すでに' in g.inner_text('#runE')
     g.fill('[aria-label=YouTubeのURL]', 'https://www.youtube.com/watch?v=abcdefghijk&t=5'); g.select_option('[aria-label=コース]', 'c:APG'); g.click('#runOk'); g.wait_for_timeout(500); eq(g.locator('.run').count(), 2); assert '問い合わせた題名' in g.inner_text('#list')
-    g.locator('.run', has_text='問い合わせた').click(); eq(g.locator('#runB button').count(), 4, 'ログがないので動画の行き先だけ'); g.click('#runB >> text=Diff Player の B'); g.wait_for_timeout(900); assert 'abcdefghijk' in g.get_attribute('#plB iframe', 'src')
+    g.locator('.run', has_text='問い合わせた').click(); eq(g.locator('#runB button').count(), 5, 'ログがないので動画の行き先だけ'); g.click('#runB >> text=Diff Player の B'); g.wait_for_timeout(900); assert 'abcdefghijk' in g.get_attribute('#plB iframe', 'src')
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='SLOW').click(); g.click('#runB >> text=Dual Player の A'); g.wait_for_timeout(900); assert 'SLOW_______' in g.get_attribute('#sA iframe', 'src')
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.click('#exp'); g.wait_for_selector('#outF', state='visible'); assert '走行 2本' in g.inner_text('#outT')
     with g.expect_download() as d: g.click('#outF')

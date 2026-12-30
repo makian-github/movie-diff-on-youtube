@@ -192,7 +192,7 @@ async function save(){
   if(!videos.set(v,{...o,...n,ed:now,out:false})||log&&!await garage.setInfo(log,{car,drv,vid:v}))return bad('この走行を'+NOT_SAVED);return v}
 // 開く先。ログがあればログのページにも、動画があれば Diff Player にも開ける
 function goBtns(e){
-  const L=[];if(e.m)L.push(['Log Player','log','log.html'],['Log Diff の今日','dayNow','day.html'],['Log Diff の過去','dayPast','day.html']);if(e.v)L.push(['Diff Player の A','A','./'],['Diff Player の B','B','./']);L.push(['Dual Player の A','duoA','dual.html'],['Dual Player の B','duoB','dual.html']);
+  const L=[['Log Player','log','log.html']];if(e.m)L.push(['Log Diff の今日','dayNow','day.html'],['Log Diff の過去','dayPast','day.html']);if(e.v)L.push(['Diff Player の A','A','./'],['Diff Player の B','B','./']);L.push(['Dual Player の A','duoA','dual.html'],['Dual Player の B','duoB','dual.html']);
   return L.map(([n,k,url])=>{const b=el('button',n);b.onclick=async()=>{const v=await save();if(v===null)return;const u=v?YT+v:'';
     if(k.length===1)LS.set('url'+k,u);
     else{const r=e.m?await garage.get(e.m.id):null;if(e.m&&!r||!await dbSet(k,r)){$('runD').close();say('開けませんでした。端末の空き容量を確認してください。',true);return}

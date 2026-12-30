@@ -32,6 +32,22 @@ const videos={
   keep(id,p){const o=this.get(id);if(!o&&!this.marks(id).length)return;const now=Date.now();this.set(id,{at:now,ed:0,...o,t:o&&o.t||p&&p.title||'',ch:o&&o.ch||p&&p.by||'',mk:now,out:false})},
   title(id,t,ch){const o=this.get(id);if(o&&!o.t&&t)this.set(id,{...o,t:String(t).slice(0,200),ch:String(ch||'').slice(0,100)})}};
 
+const lapTm=s=>{s=Math.round(s*100)/100;const m=Math.floor(s/60);return m?m+':'+(s%60).toFixed(2).padStart(5,'0'):s.toFixed(2)};
+// ラップ表から基準点を作る画面。o：{name:見出しに付ける名前, vid:動画ID, t:動画の今の位置, dur:動画の長さ（わからなければ0）, had:今ある基準点の数, done(基準点の時刻, 合わせた基準点の番号, 伝えること)}
+function lapTable(o){
+  const css=(e,c)=>{e.style.cssText=c;return e},g=el('dialog'),h=el('h3',(o.name||'')+'基準点をラップ表から作る'),t=el('textarea'),s=css(el('p'),'margin:6px 0'),q=el('div'),l=el('select'),lb=el('label'),ok=el('button','基準点を作る','pri'),no=el('button','やめる'),row=css(el('div'),'display:flex;justify-content:space-between;gap:8px;margin-top:12px'),b=el('b',Math.floor(o.t/60)+':'+(o.t%60).toFixed(1).padStart(4,'0'));let L=null;
+  g.id='tblDlg';h.id='tblH';g.setAttribute('aria-labelledby','tblH');t.id='tblT';t.rows=7;t.setAttribute('aria-label','ラップ表');t.placeholder='1\t1:20.500\n2\t1:11.250\n…';s.id='tblS';s.setAttribute('role','status');l.id='tblL';l.style.marginTop='4px';ok.id='tblOk';no.id='tblX';no.onclick=()=>g.close();
+  lb.append('動画の今の位置（',b,'）は',el('br'),l);q.append(lb,css(el('p','先に、コントロールラインを通過する瞬間で動画を止めておいてください。1周目はピットやグリッドから始まることがあるので、2周目以降で合わせるのが確実です。','small'),'margin:6px 0 0'));
+  if(o.had){const w=css(el('p','今ある基準点（'+o.had+'個）は、新しいものに置き換わります。'),'margin:6px 0 0');w.id='tblW';q.append(w)}
+  const read=()=>{L=null;s.textContent='';if(t.value.trim())try{L=parseLaps(t.value)}catch(e){s.textContent=typeof e==='string'?e:'読み取れませんでした'}
+    q.hidden=ok.hidden=!L;if(!L)return;const f=L.reduce((a,x)=>x.t<a.t?x:a),was=l.value;s.textContent=L.length+'周を読み取りました。ベストは'+f.n+'周目の '+lapTm(f.t);
+    l.replaceChildren(...L.map(x=>new Option(x.n+'周目の始まり',x.n)));l.value=L.some(x=>x.n===+was)?was:(L[1]||L[0]).n};
+  ok.onclick=()=>{const i=L.findIndex(x=>x.n===+l.value),M=[o.t];for(let j=i;j<L.length;j++)M.push(M[M.length-1]+L[j].t);for(let j=i-1;j>=0;j--)M.unshift(M[0]-L[j].t);
+    const on=M.map((x,j)=>({t:Math.round(x*1000)/1000,n:L[0].n+j})).filter(x=>x.t>=0&&x.t<=(o.dur||1e9)); // 動画に写っていない周は作らない
+    LS.set('laps_'+o.vid,t.value.slice(0,20000));g.close();
+    o.done(on.map(x=>x.t),on.findIndex(x=>x.n===L[i].n),'基準点を'+on.length+'個作りました。'+(on.length&&on[0].n!==1?'動画に写っているのは'+on[0].n+'周目からなので、L1が'+on[0].n+'周目です。':'')+'この動画はLog Garageにも入りました。最後のほうの基準点を押して、ラインの通過と合っているか確かめてください。ずれていたら、ラインの所で止めて、もう一度「ラップ表から作る」で合わせ直せます。')};
+  g.append(h,css(el('p','raceLiveなどの、周の番号とラップタイムの表をコピーして貼り付けてください（1台分）。','small'),'margin:0 0 6px'),t,s,q,row);row.append(no,ok);t.oninput=read;t.value=LS.get('laps_'+o.vid)||'';read();g.onclose=()=>g.remove();document.body.append(g);g.showModal()}
+
 // ===== 描画 =====
 function canvas2d(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight,W=Math.round(w*r),H=Math.round(h*r);if(!w||!h)return null;
   if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return {g,w,h}}
