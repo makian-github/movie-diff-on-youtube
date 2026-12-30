@@ -22,11 +22,16 @@ p{margin:0}.small{font-size:14px;color:var(--mute)}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0}h1{font-size:20px;margin:0}.row{display:flex;flex-wrap:wrap;gap:8px}
 #msg{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px;overflow-wrap:anywhere}#msg.bad{border-color:var(--acc)}
 #need,#noCar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px;font-size:15px}#need button,#noCar button{flex:none}
-#empty{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 16px;display:grid;gap:14px;justify-items:start}
+#empty,.none{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 16px;display:grid;gap:14px;justify-items:start}
 #list{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
 .crs{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .crs>header{padding:12px 12px 0 14px;align-items:flex-start}.crs h2{font-size:18px;margin:0;overflow-wrap:anywhere}.crs>header button{min-height:38px;padding:4px 10px;font-size:14px;flex:none}
 .pb{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;padding:0 14px 8px}.pb b{font-size:32px;font-variant-numeric:tabular-nums}
+#tab{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}#tab button{border:0;border-radius:0}#tab button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.vd{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:10px 14px;align-items:start}.vd:first-child{border-top:0}
+.vd img,.vd i{display:block;width:112px;height:63px;object-fit:cover;border-radius:8px;background:var(--line)}.vd b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.35}.vd .small{display:block}
+#vF{display:grid;gap:10px;margin-top:10px}#vF label,#vF .car{display:grid;gap:4px;font-size:14px;color:var(--mute)}#vF input[type=date]{-webkit-appearance:none;appearance:none}
+.go{display:grid;grid-template-columns:1fr 1fr;gap:8px}.go button{padding:8px 6px}
 /* 車の切り替え */
 .cars{display:flex;flex-wrap:wrap;gap:6px;padding:4px 14px 8px}.cars button{min-height:38px;padding:4px 12px;font-size:15px}.cars button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 .car{display:grid;gap:6px}#carL{display:grid;gap:14px;margin-top:12px;max-height:56vh;overflow:auto;padding:4px}#carL label{display:grid;gap:4px}
@@ -49,9 +54,11 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 <header><h1>Log Garage</h1><button class="pri" id="plus">ログを入れる</button></header>
 <p id="msg" role="status" hidden></p>
 <div id="need" hidden><span id="needT"></span><button id="needB">書き出す</button></div>
+<div id="tab" role="group" aria-label="一覧の種類"><button data-t="run"></button><button data-t="vid"></button></div>
 <div id="noCar" hidden><span id="noCarT"></span><button id="noCarB">車を入れる</button></div>
 <div id="empty" hidden><p>走行をためておく場所です。Log Player、Log Diff、Dual Playerで読み込んだログは、自動でここにも入ります。</p><p class="small">過去のログは「ログを入れる」からまとめて選べます。.bnx4 は、中の走行が全部入ります。</p></div>
 <div id="list"></div>
+<div id="vids" hidden></div>
 <div class="row" style="margin-top:16px"><button id="exp">全部を書き出す</button><button id="imp">書き出したファイルを読み込む</button></div>
 <p class="small" style="margin-top:8px">書き出したファイルを別の端末で読み込むと、今あるデータに足されます。走行の位置とコース図が入るので、人に見える場所には置かないでください。</p>
 <p class="small" id="offMsg" hidden></p>
@@ -62,7 +69,15 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
   <h2 id="runT"></h2><p class="small" id="runS" style="overflow-wrap:anywhere"></p>
   <h3 id="runCH">車</h3><div class="car" id="runC"></div>
   <h3>この走行を開く</h3><div id="runB"></div>
+  <div id="runV" hidden><h3>同期した動画だけを開く</h3><div class="go" id="runVB"></div></div>
   <div class="end"><button id="runDel">消す</button><button id="runX">閉じる</button></div>
+</dialog>
+<dialog id="vidD" aria-labelledby="vT">
+  <h2 id="vT"></h2><p class="small" id="vS" style="overflow-wrap:anywhere"></p>
+  <div id="vO"><h3>この動画を開く</h3><div class="go" id="vB"></div><h3>動画の情報</h3></div>
+  <div id="vF"><label id="vUL">YouTubeのURL<input type="text" id="vU" autocomplete="off"></label><label>題名<input type="text" id="vN" maxlength="200" autocomplete="off"></label><label>走った日<input type="date" id="vD"></label><div class="car" id="vC"></div></div>
+  <p id="vE" role="alert" style="color:var(--acc);margin-top:8px" hidden></p>
+  <div class="end"><button id="vDel">消す</button><button id="vX">やめる</button><button class="pri" id="vOk">保存</button></div>
 </dialog>
 <dialog id="carD" aria-labelledby="carH"><h2 id="carH">車を入れる</h2><p class="small">日とコースごとにまとめて入れます。1本だけ違うときは、あとで一覧からその走行を押すと直せます。</p><div id="carL"></div><div class="end"><button id="carX">やめる</button><button class="pri" id="carOk">保存</button></div></dialog>
 <dialog id="nmD" aria-labelledby="nmT"><h2 id="nmT">コースの名前</h2><input type="text" id="nmI" maxlength="40" aria-label="コースの名前"><p class="small" style="margin-top:6px">空にすると、コース図のファイル名に戻ります。</p><div class="end"><button id="nmX">やめる</button><button class="pri" id="nmOk">保存</button></div></dialog>
@@ -78,12 +93,14 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 const tm=t=>t>=60?Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0'):t.toFixed(2);
 const dy=a=>{const w=new Date(a*1000);return w.getFullYear()+'/'+(w.getMonth()+1)+'/'+w.getDate()+'（'+'日月火水木金土'[w.getDay()]+'）'};
 const say=(t,bad)=>{$('msg').textContent=t;$('msg').hidden=!t;$('msg').className=bad?'bad':'';if(bad)$('msg').scrollIntoView({block:'nearest'})};
-const SHOW=5,open=new Set(),view={};let G=[],cars=[],sel=null,made=null;
+const SHOW=5,open=new Set(),view={};let G=[],V=[],cars=[],sel=null,made=null,tab=LS.get('garageTab')==='vid'?'vid':'run',picked=false;
 
 // ===== 一覧 =====
 async function draw(){
-  const L=await garage.list();G=garageGroups(L);cars=garageCars(L);const u=L.filter(m=>!m.car).length;$('noCar').hidden=!u;$('noCarT').textContent='車が未設定の走行が '+u+'本 あります';$('empty').hidden=L.length>0;$('exp').hidden=!L.length;
-  const n=L.filter(m=>!m.out).length;$('need').hidden=!n;$('needT').textContent=L.some(m=>m.out)?'前回の書き出しから '+n+'本 増えたか変わっています':n+'本の走行は、まだこの端末にしかありません';
+  const L=await garage.list();G=garageGroups(L);V=vidList(L);if(tab==='run'&&!L.length&&V.length&&!picked)tab='vid';const run=tab==='run';cars=garageCars([...L,...V.map(v=>({car:v.car,carAt:v.ed}))]);const u=L.filter(m=>!m.car).length;$('noCar').hidden=!u||!run;$('noCarT').textContent='車が未設定の走行が '+u+'本 あります';
+  press('#tab button','t',tab);document.querySelector('#tab [data-t=run]').textContent='走行（'+L.length+'）';document.querySelector('#tab [data-t=vid]').textContent='動画（'+V.length+'）';
+  $('plus').textContent=run?'ログを入れる':'動画を入れる';$('list').hidden=!run;$('vids').hidden=run;$('empty').hidden=!run||L.length>0;$('exp').hidden=!L.length&&!V.length;drawVids();
+  const n=L.filter(m=>!m.out).length,nv=V.filter(v=>!v.out).length,nt=[n?'走行'+n+'本':'',nv?'動画'+nv+'本':''].filter(Boolean).join('、');$('need').hidden=!nt;$('needT').textContent=[...L,...V].some(m=>m.out)?'前回の書き出しから、'+nt+'が増えたか変わっています':nt+'は、まだこの端末にしかありません';
   $('list').replaceChildren(...G.map(card));paint()}
 function card(g){
   const s=el('section','','crs'),h=el('header'),b=el('button','名前'),k=String(g.runs[g.runs.length-1].id);g.k=k;
@@ -107,14 +124,48 @@ function paint(){for(const g of G){if(!g.c)continue;const q=canvas2d(g.c);if(!q)
   const s=m=>{const w=new Date(m.abs*1000);return String(w.getFullYear()).slice(2)+'/'+md(m.abs)};x.fillStyle=mu;x.textAlign='left';x.fillText(s(R[0]),l,h-8);x.textAlign='center';x.fillText('下ほど速い',(l+r)/2,h-8);x.textAlign='right';x.fillText(s(R[R.length-1]),r,h-8)}}
 new ResizeObserver(()=>requestAnimationFrame(paint)).observe($('list'));matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
 
+// ===== 動画 =====
+// 走行と同期した動画は走行のほうに出すので、ここには入れない
+const linked=(L,id)=>L.some(m=>LS.get('sync_'+id+'_'+m.id)!=null),NOW='https://youtu.be/';
+function vidList(L){
+  for(const id of videos.ids('marks_'))if(!videos.get(id))videos.keep(id); // この機能ができる前に基準点を付けた動画
+  return videos.ids('vid_').filter(id=>!linked(L,id)).map(id=>{const o=videos.get(id)||{},m=videos.marks(id),T=m.slice(1).map((t,i)=>t-m[i]);return {date:'',crs:'',car:'',drv:'',ed:0,...o,id,n:m.length,best:T.length>1?Math.min(...T):null}}).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.at-a.at)}
+let vCrs=null;
+function drawVids(){
+  const B=$('vids');if(!V.length){const d=el('div','','none');d.append(el('p','ログのない動画を残しておく場所です。Diff PlayerやDual Playerで基準点を付けた動画は、自動でここに入ります。'),el('p','「動画を入れる」から、URLだけ先に入れておくこともできます。','small'));B.replaceChildren(d);return}
+  const cs=[...new Set(V.map(v=>v.crs))].sort((a,b)=>!a-!b||a.localeCompare(b,'ja')),out=[];if(!cs.includes(vCrs))vCrs=null;
+  if(cs.length>1){const w=el('div','','cars');w.style.padding='0 0 10px';for(const c of [null,...cs]){const q=el('button',(c===null?'すべて':c||'コース未設定')+'（'+(c===null?V:V.filter(v=>v.crs===c)).length+'本）');q.setAttribute('aria-pressed',c===vCrs);q.onclick=()=>{vCrs=c;drawVids()};w.append(q)}out.push(w)}
+  const s=el('section','','crs');for(const v of V.filter(v=>vCrs===null||v.crs===vCrs)){const r=el('button','','vd'),t=el('span'),i=el('img');i.alt='';i.loading='lazy';i.onerror=()=>i.replaceWith(el('i'));i.src='https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg';
+    t.append(el('b',v.t||'題名なし（'+v.id+'）'),el('span',[v.date.replaceAll('-','/').replace(/\/0/g,'/'),v.crs,v.car,v.drv].filter(Boolean).join('・'),'small'),el('span',[v.n?'基準点 '+v.n+'個':'基準点なし',v.best?'ベスト '+tm(v.best):''].filter(Boolean).join('・'),'small'));r.append(i,t);r.onclick=()=>showVid(v);s.append(r)}
+  out.push(s);B.replaceChildren(...out)}
+document.querySelectorAll('#tab button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;picked=true;LS.set('garageTab',tab);say('');draw()});
+// 開く先。Dual Player では、その側に入っていたログを外す（別の走行のログが残ると、合わない比較になるため）
+const VTO=[['Diff Player の A','A',0],['Diff Player の B','B',0],['Dual Player の A','A',1],['Dual Player の B','B',1]];
+const vidBtns=(box,id,to)=>box.replaceChildren(...to.map(([n,k,dual])=>{const b=el('button',n);b.onclick=async()=>{const u=NOW+id();if(dual){await dbSet('duo'+k,null);LS.set('duoLap'+k,'');LS.set('duoUrl'+k,u)}else LS.set('url'+k,u);location.href=dual?'dual.html':'./'};return b}));
+let vid=null,vb=null; // vid：開いている動画（新しく入れるときは null）
+vidBtns($('vB'),()=>vid.id,VTO);vidBtns($('runVB'),()=>garage.video(sel.id),VTO.slice(0,2));
+function showVid(v){
+  vid=v;const o=v||{},uniq=k=>[...new Set(V.map(x=>x[k]).filter(Boolean))];$('vT').textContent=v?v.t||'題名なし':'動画を入れる';$('vS').textContent=v?[v.ch,NOW+v.id].filter(Boolean).join('　'):'';$('vO').hidden=$('vDel').hidden=!v;$('vUL').hidden=!!v;$('vU').value='';$('vN').value=o.t||'';$('vN').placeholder=v?'':'空なら、YouTubeの題名を使います';$('vD').value=o.date||'';$('vE').hidden=true;
+  vb={crs:carBox(o.crs||'','コース',()=>{},[...new Set([...G.map(g=>g.name).filter(Boolean),...uniq('crs')])],'例：APG'),car:carBox(o.car||'','車'),drv:carBox(o.drv||'','ドライバー',()=>{},uniq('drv'),'例：自分')};
+  $('vC').replaceChildren(...[['コース','crs'],['車','car'],['ドライバー','drv']].flatMap(([n,k])=>[el('span',n),...vb[k].els]));$('vDel').textContent='消す';delete $('vDel').dataset.arm;$('vidD').showModal()}
+$('vX').onclick=()=>$('vidD').close();
+$('vOk').onclick=()=>{const bad=t=>{$('vE').textContent=t;$('vE').hidden=false};let id=vid&&vid.id;
+  if(!id){const u=ytId($('vU').value);if(!u)return bad('URLを読み取れませんでした。YouTubeの動画のURLを入れてください。');id=u.id;if(videos.get(id))return bad('この動画はすでに入っています。')}
+  const o=videos.get(id)||{at:Date.now(),mk:0,ch:''};if(!videos.set(id,{...o,t:$('vN').value.trim(),date:$('vD').value,crs:vb.crs.value(),car:vb.car.value(),drv:vb.drv.value(),ed:Date.now(),out:false}))return bad('動画を'+NOT_SAVED);
+  $('vidD').close();draw().then(names)};
+$('vDel').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent=vid.n?'もう一度押すと、基準点も消す':'もう一度押すと消す';return}try{for(const k of ['vid_','marks_','laps_'])localStorage.removeItem(k+vid.id)}catch(x){}$('vidD').close();draw()};
+// 題名がまだない動画は、YouTubeに問い合わせる。取れなくても、動画を一度開けば入る
+let asked=new Set();
+async function names(){let hit=false;for(const v of V){if(v.t||asked.has(v.id)||navigator.onLine===false)continue;asked.add(v.id);try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+v.id));if(r.ok){const j=await r.json();if(typeof j.title==='string'){videos.title(v.id,j.title,j.author_name);hit=true}}}catch(e){}}if(hit)draw()}
+
 // ===== 車 =====
 // 選ぶ欄。「自由に入力」を選ぶと、文字を入れる欄が出る。value() で今の車を返す
 const NEW='+';
-function carBox(now,label,change=()=>{}){
-  const s=el('select'),i=el('input'),o={els:[s,i],value:()=>s.value===NEW?carName(i.value,cars):s.value.slice(2),
+function carBox(now,label,change=()=>{},list=cars,ph='例：S2000、N35、GRカート'){
+  const s=el('select'),i=el('input'),o={els:[s,i],value:()=>s.value===NEW?carName(i.value,list):s.value.slice(2),
     fill(l,v){s.replaceChildren(new Option('未設定','c:'),...l.map(c=>new Option(c,'c:'+c)),new Option('自由に入力…',NEW));s.value=v}};
-  i.type='text';i.maxLength=40;i.placeholder='例：S2000、N35、GRカート';i.hidden=true;i.autocomplete='off';s.setAttribute('aria-label',label);i.setAttribute('aria-label',label+'を入力');
-  s.onchange=()=>{i.hidden=s.value!==NEW;if(!i.hidden){i.value='';i.focus()}else change(o)};i.onchange=()=>change(o);i.onkeydown=e=>{if(e.key==='Enter')i.blur()};o.input=i;o.select=s;o.fill(cars,'c:'+now);return o}
+  i.type='text';i.maxLength=40;i.placeholder=ph;i.hidden=true;i.autocomplete='off';s.setAttribute('aria-label',label);i.setAttribute('aria-label',label+'を入力');
+  s.onchange=()=>{i.hidden=s.value!==NEW;if(!i.hidden){i.value='';i.focus()}else change(o)};i.onchange=()=>change(o);i.onkeydown=e=>{if(e.key==='Enter')i.blur()};o.input=i;o.select=s;o.fill(list,'c:'+now);return o}
 let runCar=null;
 const saveCar=async()=>{const o=runCar,m=sel;if(!o||!m||o.select.value===NEW&&!o.input.value.trim())return;const v=o.value();if(v===(m.car||''))return;m.car=v;if(!await garage.setCar([m.id],v))say('車を'+NOT_SAVED,true);draw()};
 $('noCarB').onclick=()=>{
@@ -129,18 +180,21 @@ $('carX').onclick=()=>$('carD').close();
 
 // ===== 走行を開く・消す =====
 const TO=[['Log Player','log','log.html'],['Log Diff の今日','dayNow','day.html'],['Log Diff の過去','dayPast','day.html'],['Dual Player の A','duoA','dual.html'],['Dual Player の B','duoB','dual.html']];
-function show(m){sel=m;runCar=carBox(m.car||'','車',saveCar);$('runC').replaceChildren(...runCar.els);$('runT').textContent=dy(m.abs)+' '+hm(m.abs)+'〜'+hm(m.end);$('runS').textContent=[m.best?'ベスト '+tm(m.best)+'（'+m.bestN+'周目）':'',m.name].filter(Boolean).join('　');$('runDel').textContent='消す';delete $('runDel').dataset.arm;$('runD').showModal()}
+function show(m){sel=m;$('runV').hidden=!garage.video(m.id);runCar=carBox(m.car||'','車',saveCar);$('runC').replaceChildren(...runCar.els);$('runT').textContent=dy(m.abs)+' '+hm(m.abs)+'〜'+hm(m.end);$('runS').textContent=[m.best?'ベスト '+tm(m.best)+'（'+m.bestN+'周目）':'',m.name].filter(Boolean).join('　');$('runDel').textContent='消す';delete $('runDel').dataset.arm;$('runD').showModal()}
 $('runB').append(...TO.map(([n,k,url])=>{const b=el('button',n);b.onclick=async()=>{await saveCar();const r=await garage.get(sel.id),v=garage.video(sel.id),u=v?'https://youtu.be/'+v:'';if(!r||!await dbSet(k,r)){$('runD').close();say('開けませんでした。端末の空き容量を確認してください。',true);return}
   if(k==='log')LS.set('logUrl',u);if(k.startsWith('duo')){LS.set('duoLap'+k.slice(3),'');LS.set('duoUrl'+k.slice(3),u)}location.href=url};return b}));
 $('runDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと消す';return}const id=sel.id;runCar=null;await garage.busy;await garage.remove(id);$('runD').close();say('');draw()};
 $('runX').onclick=()=>$('runD').close();$('runD').onclose=saveCar;
 $('nmX').onclick=()=>$('nmD').close();
-$('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=garageNames().filter(n=>!sameCourse(n,sel));if(v)l.push({n:v,la:sel.la,lo:sel.lo,len:sel.len});LS.set('garageNames',JSON.stringify(l));$('nmD').close();draw()};
+$('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=garageNames().filter(n=>!sameCourse(n,sel));if(v)l.push({n:v,la:sel.la,lo:sel.lo,len:sel.len});LS.set('garageNames',JSON.stringify(l));
+  // 動画に付けたコース名もそろえる
+  if(v&&sel.name&&v!==sel.name)for(const q of V)if(q.crs===sel.name)videos.set(q.id,{...videos.get(q.id),crs:v,ed:Date.now(),out:false});
+  $('nmD').close();draw()};
 
 // ===== 入れる =====
-$('plus').onclick=$('imp').onclick=()=>$('fAny').click();
+$('plus').onclick=()=>tab==='vid'?showVid(null):$('fAny').click();$('imp').onclick=()=>$('fAny').click();
 $('fAny').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
-  const n={new:0,more:0,same:0,bad:0},no=[],crs=[],recs=[];say('読み込んでいます…');
+  const n={new:0,more:0,same:0,bad:0,vid:0},no=[],crs=[],recs=[];say('読み込んでいます…');
   try{for(const f of fs){const q='「'+f.name+'」';if(f.size>1e9){no.push(q+'は大きすぎます。');continue}const b=await f.arrayBuffer();let z;
       try{z=await garageRead(b)}catch(x){no.push(typeof x==='string'?x:q+'は壊れているようです。');continue}
       if(z){const r=await garageImport(z,(i,t)=>say('読み込んでいます… '+i+' / '+t));for(const k in n)n[k]+=r[k];continue}
@@ -150,13 +204,13 @@ $('fAny').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!
     if(crs.length&&!await courses.add(crs))throw NOT_SAVED;
     recs.sort((a,b)=>!a.b-!b.b);let i=0;for(const r of recs){say('読み込んでいます… '+(++i)+' / '+recs.length);await new Promise(q=>setTimeout(q));let s='bad';try{s=await garage.keep(r)}catch(x){}if(s===null)throw NOT_SAVED;n[s]++}
     await garage.refresh();
-    say([n.new?n.new+'本を追加しました。':'',n.more?n.more+'本に、足りなかったデータを足しました。':'',n.same?n.same+'本はすでに入っています。':'',n.bad?n.bad+'本は読み取れませんでした。':'',crs.length?'コース図と計測線を'+crs.length+'件入れました。':'',...no].filter(Boolean).join(' ')||'追加するものはありませんでした。',no.length||n.bad)}
-  catch(x){say(typeof x==='string'?x:'読み込めませんでした。',true)}draw()};
+    say([n.vid?'動画を'+n.vid+'本追加しました。':'',n.new?'走行を'+n.new+'本追加しました。':'',n.more?n.more+'本に、足りなかったデータを足しました。':'',n.same?n.same+'本はすでに入っています。':'',n.bad?n.bad+'本は読み取れませんでした。':'',crs.length?'コース図と計測線を'+crs.length+'件入れました。':'',...no].filter(Boolean).join(' ')||'追加するものはありませんでした。',no.length||n.bad)}
+  catch(x){say(typeof x==='string'?x:'読み込めませんでした。',true)}draw().then(names)};
 
 // ===== 書き出す =====
 // 共有の画面は押した直後にしか出せないので、先にファイルを作ってから、もう一度押してもらう
 $('exp').onclick=$('needB').onclick=async()=>{made=null;$('outS').hidden=$('outF').hidden=true;$('outT').textContent='作っています…';$('outD').showModal();
-  try{made=await garageExport((i,n)=>{$('outT').textContent='作っています… '+i+' / '+n});const f=made.file;$('outT').textContent='できました。走行 '+made.ids.length+'本、'+(f.size/1e6).toFixed(1)+'MB';$('outF').hidden=false;$('outS').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(x){$('outT').textContent='書き出せませんでした。'}};
+  try{made=await garageExport((i,n)=>{$('outT').textContent='作っています… '+i+' / '+n});const f=made.file;$('outT').textContent='できました。走行 '+made.ids.length+'本、動画 '+V.length+'本、'+(f.size/1e6).toFixed(1)+'MB';$('outF').hidden=false;$('outS').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(x){$('outT').textContent='書き出せませんでした。'}};
 const outDone=async t=>{await garageOut(made.ids);$('outT').textContent=t;draw()};
 $('outS').onclick=()=>navigator.share({files:[made.file]}).then(()=>outDone('共有しました。'),()=>{});
 $('outF').onclick=()=>{const a=el('a'),u=URL.createObjectURL(made.file);a.href=u;a.download=made.file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);outDone('「'+made.file.name+'」を保存しました。iPhoneやiPadでは「ファイル」の「ダウンロード」に入ります。')};
@@ -167,7 +221,7 @@ document.querySelectorAll('dialog').forEach(d=>{let on=false;d.addEventListener(
   await courses.load();await draw();
   // 初めて開いたときは、ほかのページで読み込み済みのログを入れる
   if(!LS.get('garageInit')){let ok=true;for(const k of ['log','dayPast','dayNow','duoA','duoB']){const r=await dbGet(k);if(r)try{if(await garage.keep(r)===null)ok=false}catch(e){}}if(ok)LS.set('garageInit','1');await draw()}
-  await garage.refresh();draw()})();
+  await garage.refresh();await draw();names()})();
 saveOffline('garage.html');
 }
 </script>

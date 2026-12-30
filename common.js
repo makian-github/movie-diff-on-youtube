@@ -21,6 +21,17 @@ function parseLaps(s){
   for(let i=1;i<R.length;i++){if(R[i].n===R[i-1].n)throw R[i].n+'周目が2つあります。1台分だけを貼り付けてください。';if(R[i].n!==R[i-1].n+1)throw (R[i-1].n+1)+'周目がありません。途中の周が抜けると位置がずれるので、続けてコピーしてください。'}
   return R}
 
+// ===== 動画の記録（Log Garage の「動画」）=====
+// 'vid_'+動画ID に {t:題名, ch:チャンネル, date, crs:コース, car:車, drv:ドライバー, at:入れた時刻, ed:情報を直した時刻, mk:基準点を変えた時刻, out:書き出し済みか}。基準点は 'marks_'、貼ったラップ表は 'laps_'
+const videos={
+  get(id){try{const o=JSON.parse(LS.get('vid_'+id)||'null');return o&&typeof o==='object'?o:null}catch(e){return null}},
+  set(id,o){LS.set('vid_'+id,JSON.stringify(o));return !!LS.get('vid_'+id)},
+  marks(id){try{const a=JSON.parse(LS.get('marks_'+id)||'[]');return Array.isArray(a)?a.filter(t=>typeof t==='number').sort((x,y)=>x-y):[]}catch(e){return []}},
+  ids(p){try{return Object.keys(localStorage).filter(k=>k.startsWith(p)&&k.length===p.length+11).map(k=>k.slice(p.length))}catch(e){return []}},
+  // 基準点を変えたとき。初めて基準点を付けた動画は、ここで一覧に入る
+  keep(id,p){const o=this.get(id);if(!o&&!this.marks(id).length)return;const now=Date.now();this.set(id,{at:now,ed:0,...o,t:o&&o.t||p&&p.title||'',ch:o&&o.ch||p&&p.by||'',mk:now,out:false})},
+  title(id,t,ch){const o=this.get(id);if(o&&!o.t&&t)this.set(id,{...o,t:String(t).slice(0,200),ch:String(ch||'').slice(0,100)})}};
+
 // ===== 描画 =====
 function canvas2d(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight,W=Math.round(w*r),H=Math.round(h*r);if(!w||!h)return null;
   if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return {g,w,h}}
@@ -43,7 +54,7 @@ function ytPlayer(box,v,tag,giveUp){
   box.querySelectorAll('iframe').forEach(e=>e.remove());
   const f=el('iframe');f.src='https://www.youtube.com/embed/'+v.id+'?enablejsapi=1&playsinline=1&rel=0&start='+v.t+(/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'');
   f.title='YouTubeの動画';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;box.append(f);
-  const p={f,t:v.t,ts:performance.now(),state:-1,rate:1,alive:false,hold:0,sent:0,pend:null,
+  const p={f,id:v.id,title:'',by:'',t:v.t,ts:performance.now(),state:-1,rate:1,alive:false,hold:0,sent:0,pend:null,
     send(o){try{f.contentWindow.postMessage(JSON.stringify(o),'*')}catch(e){}},cmd(func,args=[]){this.send({event:'command',func,args})},
     now(){return this.state===1?this.t+(performance.now()-this.ts)/1000*this.rate:this.t},
     mark(){this.t=this.now();this.ts=performance.now()}, // 時計を今の時刻で打ち直す
@@ -54,16 +65,17 @@ function ytPlayer(box,v,tag,giveUp){
       const go=()=>{this.sent=performance.now();this.cmd('seekTo',[s,true])},w=180-(performance.now()-this.sent);w>0?this.pend=setTimeout(go,w):go()},
     // 動画から届いた知らせ（ytMessage の結果）を取り込む
     // YouTubeが知らせる時刻は少し前に測った値のことがあるので、測ってからの経過（最大1秒）を足す。公式の部品（getCurrentTime）と同じ計算
-    take(d){this.alive=true;const n=d.now;if(d.state!=null)this.setState(d.state);if(n.duration>0)this.dur=n.duration;if(typeof n.playbackRate==='number'&&n.playbackRate!==this.rate){this.mark();this.rate=n.playbackRate}
+    take(d){this.alive=true;const n=d.now;if(d.video&&!this.title){this.title=d.video.title;this.by=d.video.author;videos.title(this.id,this.title,this.by)}if(d.state!=null)this.setState(d.state);if(n.duration>0)this.dur=n.duration;if(typeof n.playbackRate==='number'&&n.playbackRate!==this.rate){this.mark();this.rate=n.playbackRate}
       if(typeof n.currentTime==='number'&&performance.now()>this.hold){const m=n.currentTimeLastUpdated_,late=typeof m==='number'?Math.min(1000,Math.max(0,Date.now()-m*1000)):0;this.t=n.currentTime;this.ts=performance.now()-late}}};
   // 返事が来るまで呼びかける
   const hi=()=>p.send({event:'listening',id:tag,channel:'widget'});let tries=0;
   const h=setInterval(()=>{if(p.alive||!f.isConnected){clearInterval(h);return}if(giveUp&&document.visibilityState==='visible'&&++tries>45){clearInterval(h);giveUp();return}hi()},400);
   f.addEventListener('load',hi);return p}
-// 動画から届いた知らせを読む。event：種類、info：中身、state：再生状態、now：いまの状態の一覧
+// 動画から届いた知らせを読む。event：種類、info：中身、state：再生状態、video：題名とチャンネル（届いたときだけ）、now：いまの状態の一覧
 function ytMessage(e){let host='',d;try{host=new URL(e.origin).hostname;if(!/(^|\.)youtube(-nocookie)?\.com$/.test(host))return null;d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(_){return null}
   if(!d)return null;const num=v=>typeof v==='number'?v:null,now=d.event==='infoDelivery'&&d.info&&typeof d.info==='object'?d.info:{};
-  return {event:d.event,info:d.info,now,state:num(d.event==='onStateChange'?d.info:now.playerState)}}
+  const q=d.info&&typeof d.info==='object'&&d.info.videoData;
+  return {event:d.event,info:d.info,now,video:q&&typeof q.title==='string'&&q.title?{title:q.title,author:typeof q.author==='string'?q.author:''}:null,state:num(d.event==='onStateChange'?d.info:now.playerState)}}
 
 // ===== 圏外でも開けるように、ページを端末に保存 =====
 // page を渡すと、保存できたことを #offMsg に出す

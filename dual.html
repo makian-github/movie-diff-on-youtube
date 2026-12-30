@@ -136,7 +136,7 @@ function videoFor(key,now){let l=[];try{l=Object.keys(localStorage).filter(k=>k.
   const last=LS.get('logVid_'+key),lp=ytId(LS.get('logUrl')||'');return l.includes(now)?now:l.includes(last)?last:lp&&l.includes(lp.id)?lp.id:l[l.length-1]||null}
 function loadMarks(s){s.marks=[];if(!s.vid)return;try{s.marks=JSON.parse(LS.get('marks_'+s.vid)||'[]').filter(t=>typeof t==='number').sort((a,b)=>a-b)}catch(e){}} // Diff Player の基準点と共通
 // 計測線の記録を変える。同じ動画を両側に出しているときは、反対側にも反映する。選んでいる周は変えない
-function setMarks(s,m){m.sort((a,b)=>a-b);LS.set('marks_'+s.vid,JSON.stringify(m));for(const q of KS.map(k=>S[k]))if(q.vid===s.vid&&q.vid){const t=q.marks[q.n-1];q.marks=[...m];if(!q.O&&t!=null)q.n=Math.max(1,m.indexOf(t)+1)}}
+function setMarks(s,m){m.sort((a,b)=>a-b);LS.set('marks_'+s.vid,JSON.stringify(m));videos.keep(s.vid,s.P);for(const q of KS.map(k=>S[k]))if(q.vid===s.vid&&q.vid){const t=q.marks[q.n-1];q.marks=[...m];if(!q.O&&t!=null)q.n=Math.max(1,m.indexOf(t)+1)}}
 function setVideo(k,v){
   const s=S[k];s.box.querySelectorAll('iframe').forEach(e=>e.remove());s.P=null;s.vid=v?v.id:null;
   if(v&&navigator.onLine===false){s.phT.textContent='圏外のため、動画は出せません。';v=null;s.vid=null}else s.phT.textContent='';

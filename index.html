@@ -222,7 +222,7 @@ const lapFmt=s=>{s=Math.round(s*100)/100;const m=Math.floor(s/60);return m>0?m+'
 // AとBが同じ動画か（1本の動画の中の、周どうしを比べる）。このときは基準点の一覧を共有し、選ぶ基準点は別々にする
 const isSame=()=>!!vidOf.A&&vidOf.A===vidOf.B;
 function saveMarks(k){
-  if(!vidOf[k])return;LS.set('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)));
+  if(!vidOf[k])return;LS.set('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)));videos.keep(vidOf[k],P[k]);
   if(isSame()){const o=other[k],t=mk(o);marks[o]=marks[k].map(m=>({...m}));active[o]=t==null?-1:marks[o].findIndex(m=>m.t===t);render(o)}
 }
 function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(LS.get('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
@@ -325,7 +325,7 @@ $('tblOk').onclick=()=>{
   // 動画に写っていない周は作らない
   const end=P[k].dur||1e9,on=M.map((x,j)=>({t:Math.round(x*1000)/1000,n:L[0].n+j})).filter(q=>q.t>=0&&q.t<=end);
   marks[k]=on.map(q=>({t:q.t}));active[k]=on.findIndex(q=>q.n===L[i].n);saveMarks(k);render(k);LS.set('laps_'+vidOf[k],$('tblT').value.slice(0,20000));$('tblDlg').close();
-  info(k+'に基準点を'+on.length+'個作りました。'+(on.length&&on[0].n!==1?'動画に写っているのは'+on[0].n+'周目からなので、L1が'+on[0].n+'周目です。':'')+'最後のほうの基準点を押して、ラインの通過と合っているか確かめてください。ずれていたら、ラインの所で止めて、もう一度「ラップ表から作る」で合わせ直せます。')};
+  info(k+'に基準点を'+on.length+'個作りました。'+(on.length&&on[0].n!==1?'動画に写っているのは'+on[0].n+'周目からなので、L1が'+on[0].n+'周目です。':'')+'この動画はLog Garageの「動画」にも入りました。最後のほうの基準点を押して、ラインの通過と合っているか確かめてください。ずれていたら、ラインの所で止めて、もう一度「ラップ表から作る」で合わせ直せます。')};
 
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});

@@ -54,7 +54,7 @@ function garageGroups(list){
 
 // ===== 書き出しと読み込み =====
 // 形式：'LGARAGE1'、見出しの長さ（4バイト）、見出し（JSON）、数字の並びとログの中身。全体を gzip で縮める
-const MAGIC='LGARAGE1',keepKey=k=>/^(sync_[\w-]{11}_[\w.]+|logVid_[\w.]+|(marks|laps)_[\w-]{11})$/.test(k);
+const MAGIC='LGARAGE1',keepKey=k=>/^(sync_[\w-]{11}_[\w.]+|logVid_[\w.]+|(marks|laps|vid)_[\w-]{11})$/.test(k);
 async function garageExport(step){
   const parts=[];let at=0;const bin=b=>{parts.push(new Blob([b]));const r=[at,b.byteLength];at+=b.byteLength;return r};
   const nums=x=>Array.isArray(x)&&x.length>8&&x.every(v=>typeof v==='number')?{$n:bin(new Float64Array(x).buffer)}:Array.isArray(x)?x.map(nums):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,nums(v)])):x;
@@ -64,7 +64,8 @@ async function garageExport(step){
   let f=new Blob([MAGIC,new Uint32Array([head.length]),head,...parts]);
   if('CompressionStream'in window)f=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
   const w=new Date(),p=n=>String(n).padStart(2,'0');return {file:new File([f],'LogGarage_'+w.getFullYear()+p(w.getMonth()+1)+p(w.getDate())+'.garage',{type:'application/octet-stream'}),ids}}
-async function garageOut(ids){for(const m of await garage.list())if(ids.includes(m.id)&&!m.out)await garage.put({...m,out:true})}
+async function garageOut(ids){for(const id of videos.ids('vid_')){const o=videos.get(id);if(o&&!o.out)videos.set(id,{...o,out:true})}
+  for(const m of await garage.list())if(ids.includes(m.id)&&!m.out)await garage.put({...m,out:true})}
 // 書き出したファイルなら中身を返す。違うファイルなら null
 async function garageRead(b){
   let u=new Uint8Array(b,0,Math.min(12,b.byteLength));if(u[0]===0x1f&&u[1]===0x8b){b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();u=new Uint8Array(b,0,Math.min(12,b.byteLength))}
@@ -76,7 +77,13 @@ async function garageRead(b){
 async function garageImport({h,run},step){
   const n={new:0,more:0,same:0,bad:0},pt=p=>Array.isArray(p)&&p.length>1&&isFinite(p[0])&&isFinite(p[1]);
   const c=(h.courses||[]).filter(c=>KIND[c.kind]&&Array.isArray(c.data)&&(c.kind==='pth'?c.data.length&&c.data.every(l=>l.length>1&&l.every(pt)):c.data.length===2&&c.data.every(pt))&&!courses.has(courseId(c.data)));if(c.length)await courses.add(c.map(c=>({kind:c.kind,name:String(c.name),data:c.data})));
-  for(const [k,v] of Object.entries(h.ls||{}))if(keepKey(k)&&typeof v==='string'&&LS.get(k)==null)LS.set(k,v);
+  // 動画：情報も基準点も、後から直したほうを残す
+  const S=h.ls||{};n.vid=0;for(const k of Object.keys(S)){if(!/^vid_[\w-]{11}$/.test(k))continue;let q;try{q=JSON.parse(S[k])}catch(e){}if(!q||typeof q!=='object')continue;
+    const id=k.slice(4),o=videos.get(id),str=(x,m)=>typeof x==='string'?x.slice(0,m):'',num=x=>typeof x==='number'&&isFinite(x)?x:0,c={t:str(q.t,200),ch:str(q.ch,100),date:/^\d{4}-\d\d-\d\d$/.test(q.date)?q.date:'',crs:str(q.crs,40),car:str(q.car,40),drv:str(q.drv,40),at:num(q.at),ed:num(q.ed),mk:num(q.mk)};
+    const info=!o||c.ed>num(o.ed),mk=!o||c.mk>num(o.mk);if(!o)n.vid++;if(!info&&!mk)continue;
+    if(mk)for(const x of ['marks_','laps_'])if(typeof S[x+id]==='string')LS.set(x+id,S[x+id]);
+    if(!videos.set(id,{...(info?{...c,t:c.t||o&&o.t||''}:o),mk:mk?c.mk:o.mk,out:o?!!o.out:true}))throw NOT_SAVED}
+  for(const [k,v] of Object.entries(S))if(keepKey(k)&&typeof v==='string'&&LS.get(k)==null)LS.set(k,v);
   const far=(l,x)=>!l.some(q=>Math.hypot((q.la-x.la)*111320,(q.lo-x.lo)*111320*Math.cos(x.la*Math.PI/180))<40);
   try{const l=JSON.parse(LS.get('corners')||'[]'),a=JSON.parse(h.corners||'[]').filter(q=>q&&typeof q.n==='string'&&isFinite(q.la)&&isFinite(q.lo)&&far(l,q));if(a.length)LS.set('corners',JSON.stringify([...l,...a]))}catch(e){}
   const l=garageNames(),a=(h.names||[]).filter(q=>q&&typeof q.n==='string'&&!l.some(x=>sameCourse(x,q)));if(a.length)LS.set('garageNames',JSON.stringify([...l,...a]));
