@@ -335,6 +335,19 @@ def Diffは同じ動画の周どうしを比べられる(e):
 
 
 @test
+def ラップ表から基準点を作る(e):
+    T = [80.5, 71.25, 66.125, 63.5, 60.25]; f = lambda t: f'{int(t // 60)}:{t % 60:06.3f}'; s = ''.join(f'{i + 1}\t{f(t)}\n' for i, t in enumerate(T))
+    g = two(e); M = lambda k='A': g.evaluate("k=>JSON.parse(LS.get('marks_'+(k==='A'?'SLOW_______':'FAST_______'))||'[]')", k); at = drift(g)[0]
+    g.click('#tblA'); assert not g.is_visible('#tblOk'); g.fill('#tblT', s); assert '5周' in g.inner_text('#tblS') and '5周目の 1:00.25' in g.inner_text('#tblS'); eq(g.input_value('#tblL'), '2')
+    g.select_option('#tblL', '1'); g.click('#tblOk'); m = M(); eq(len(m), 6); assert abs(m[0] - at) < .1, (m[0], at); close_to([b - a for a, b in zip(m, m[1:])], T, .0021); assert '★' in g.locator('#listA li').nth(4).inner_text() and '1:00.25' in g.locator('#listA li').nth(4).inner_text()
+    # 動画が3周目の途中から始まるとき：写っていない周は作らない
+    g.click('#tblB'); g.fill('#tblT', s); g.select_option('#tblL', '4'); g.click('#tblOk'); eq(len(M('B')), 3); assert 'L1が4周目' in g.inner_text('#info')
+    g.click('#tblA'); eq(g.input_value('#tblT'), s, '前に貼った表が残る'); assert '6個' in g.inner_text('#tblW')
+    for t, w in ((s.replace('3\t1:06.125\n', ''), '3周目がありません'), (s + s, '1台分だけ'), ('あいう', '見つかりません')): g.fill('#tblT', t); assert w in g.inner_text('#tblS') and not g.is_visible('#tblOk'), t
+    for t in (s.replace('\t', '\n'), '\n'.join(map(f, T)), s.replace('\t', ' ').replace('\n', ' +0.512\n')): g.fill('#tblT', t); assert '5周を' in g.inner_text('#tblS'), t
+
+
+@test
 def 開き直しても操作できる(e):
     # 前回の動画・基準点・表示が残った状態で開き直しても、すべてのボタンが動く
     g = two(e); g.click('#addA'); g.click('#addB'); g.reload(); g.wait_for_timeout(900)

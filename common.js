@@ -11,6 +11,16 @@ const NOT_SAVED='この端末に保存できませんでした。今は使えま
 const b64e=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=c=>new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),q=>q.charCodeAt(0)));
 
+// ===== ラップ表（raceLive などからコピーした「周の番号とタイム」）=====
+// 結果は1周ずつの {n:周の番号, t:秒}。番号とタイムが別の行に分かれていても読める。読めないときは理由を投げる
+function parseLaps(s){
+  const w=s.normalize('NFKC').replace(/['′]/g,':').split(/[\s,|]+/).filter(Boolean),L=[],sec=x=>{const m=x.match(/^(?:(?:(\d+):)?(\d+):)?(\d+\.\d+)$/);return m?(m[1]||0)*3600+(m[2]||0)*60+ +m[3]:0};
+  w.forEach((x,i)=>{const t=sec(x);if(t>=5)L.push({n:/^\d{1,4}$/.test(w[i-1]||'')?+w[i-1]:0,t})});
+  const R=L.some(q=>q.n)?L.filter(q=>q.n).sort((a,b)=>a.n-b.n):L.map((q,i)=>({n:i+1,t:q.t}));
+  if(!R.length)throw 'ラップタイムが見つかりません。周の番号とタイムの表を貼り付けてください。';
+  for(let i=1;i<R.length;i++){if(R[i].n===R[i-1].n)throw R[i].n+'周目が2つあります。1台分だけを貼り付けてください。';if(R[i].n!==R[i-1].n+1)throw (R[i-1].n+1)+'周目がありません。途中の周が抜けると位置がずれるので、続けてコピーしてください。'}
+  return R}
+
 // ===== 描画 =====
 function canvas2d(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight,W=Math.round(w*r),H=Math.round(h*r);if(!w||!h)return null;
   if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return {g,w,h}}
@@ -44,7 +54,7 @@ function ytPlayer(box,v,tag,giveUp){
       const go=()=>{this.sent=performance.now();this.cmd('seekTo',[s,true])},w=180-(performance.now()-this.sent);w>0?this.pend=setTimeout(go,w):go()},
     // 動画から届いた知らせ（ytMessage の結果）を取り込む
     // YouTubeが知らせる時刻は少し前に測った値のことがあるので、測ってからの経過（最大1秒）を足す。公式の部品（getCurrentTime）と同じ計算
-    take(d){this.alive=true;const n=d.now;if(d.state!=null)this.setState(d.state);if(typeof n.playbackRate==='number'&&n.playbackRate!==this.rate){this.mark();this.rate=n.playbackRate}
+    take(d){this.alive=true;const n=d.now;if(d.state!=null)this.setState(d.state);if(n.duration>0)this.dur=n.duration;if(typeof n.playbackRate==='number'&&n.playbackRate!==this.rate){this.mark();this.rate=n.playbackRate}
       if(typeof n.currentTime==='number'&&performance.now()>this.hold){const m=n.currentTimeLastUpdated_,late=typeof m==='number'?Math.min(1000,Math.max(0,Date.now()-m*1000)):0;this.t=n.currentTime;this.ts=performance.now()-late}}};
   // 返事が来るまで呼びかける
   const hi=()=>p.send({event:'listening',id:tag,channel:'widget'});let tries=0;

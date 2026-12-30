@@ -54,6 +54,7 @@ main{max-width:1900px;margin:0 auto;padding:12px}
 .marks .go{flex:1;text-align:left;padding:4px 6px;min-height:36px;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.25}
 .marks .go small{display:block;color:var(--mute);font-size:12px}
 .marks .del{min-height:36px;padding:4px 8px;font-size:14px;color:var(--mute)}
+.marks .tbl{font-size:14px;min-height:36px;padding:4px 8px}
 .marks .clr{font-size:13px;min-height:32px;padding:4px 8px;color:var(--mute)}
 .empty{font-size:12px;color:var(--mute);margin:0}
 .t{font-variant-numeric:tabular-nums;font-weight:700}
@@ -142,10 +143,23 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
     <button data-s="0.1">+0.1</button><button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
   </div>
   <div class="row"><div class="lapbar" id="lapbar" style="flex:1"></div><button class="only-c" id="shareOpen2">共有</button><button class="only-c" id="compactOff">通常表示</button></div>
-  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字はそのラップのタイム）。一覧の基準点を押すと、AとBが同じ番号の位置へ移動します。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
+  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★は一番速いラップ）。ラップ表があれば「ラップ表から作る」で一度に記録できます。一覧の基準点を押すと、AとBが同じ番号の位置へ移動します。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
 </main>
 <nav class="pages" aria-label="ほかのページ"><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
+
+<dialog id="tblDlg" aria-labelledby="tblH">
+  <h3 id="tblH"></h3>
+  <p class="small">raceLiveなどの、周の番号とラップタイムの表をコピーして貼り付けてください（1台分）。</p>
+  <textarea id="tblT" rows="7" aria-label="ラップ表" placeholder="1	1:20.500&#10;2	1:11.250&#10;…"></textarea>
+  <p id="tblS" role="status" style="margin:6px 0"></p>
+  <div id="tblP" hidden>
+    <label>動画の今の位置（<b id="tblN"></b>）は<br><select id="tblL" style="margin-top:4px"></select></label>
+    <p class="small" style="margin:6px 0 0">先に、コントロールラインを通過する瞬間で動画を止めておいてください。1周目はピットやグリッドから始まることがあるので、2周目以降で合わせるのが確実です。</p>
+    <p id="tblW" style="margin:6px 0 0" hidden></p>
+  </div>
+  <div class="row" style="justify-content:space-between;margin-top:12px"><button id="tblX">やめる</button><button class="pri" id="tblOk" hidden>基準点を作る</button></div>
+</dialog>
 
 <dialog id="shareDlg">
   <section>
@@ -184,6 +198,7 @@ for(const k of KS){
       <button class="add" id="add${k}">＋ 基準点を記録</button>
       <ol id="list${k}"></ol>
       <p class="empty" id="empty${k}">まだ基準点がありません</p>
+      <button class="tbl" id="tbl${k}">ラップ表から作る</button>
       <button class="clr" id="clr${k}">すべて消去</button>
     </aside>
     <div class="vid" id="pl${k}"></div>
@@ -201,7 +216,7 @@ for(const k of KS){
 }
 
 const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')};
-const lapFmt=s=>{const m=Math.floor(s/60);return m>0?m+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1)+'秒'};
+const lapFmt=s=>{s=Math.round(s*100)/100;const m=Math.floor(s/60);return m>0?m+':'+(s%60).toFixed(2).padStart(5,'0'):s.toFixed(2)+'秒'};
 
 // 基準点の保存・表示
 // AとBが同じ動画か（1本の動画の中の、周どうしを比べる）。このときは基準点の一覧を共有し、選ぶ基準点は別々にする
@@ -212,9 +227,9 @@ function saveMarks(k){
 }
 function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(LS.get('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
 function render(k){
-  const ol=$('list'+k);
+  const ol=$('list'+k),T=marks[k].map((m,i,a)=>a[i+1]?a[i+1].t-m.t:null),best=T.length>2?Math.min(...T.filter(t=>t)):0; // T：そこから始まるラップのタイム
   ol.innerHTML=marks[k].map((m,i)=>{
-    const lap=i>0?'<small>ラップ '+lapFmt(m.t-marks[k][i-1].t)+'</small>':'<small>スタート</small>';
+    const lap='<small>'+(T[i]?'ラップ '+lapFmt(T[i])+(T[i]===best?' ★':''):'最後の通過')+'</small>';
     return `<li class="${i===active[k]?'on':''}"><button class="go" data-i="${i}">L${i+1}　${fmt(m.t)}${lap}</button><button class="del" data-i="${i}" aria-label="L${i+1}を削除">×</button></li>`;
   }).join('');
   $('empty'+k).style.display=marks[k].length?'none':'';
@@ -291,6 +306,27 @@ for(const k of KS){
   };
   render(k);
 }
+// ===== ラップ表から基準点を作る =====
+let tb=null; // {k:どちらの動画か, t:開いたときの動画の位置, laps}
+function tblRead(){
+  const s=$('tblT').value;tb.laps=null;$('tblS').textContent='';
+  if(s.trim())try{tb.laps=parseLaps(s)}catch(e){$('tblS').textContent=typeof e==='string'?e:'読み取れませんでした'}
+  const L=tb.laps;$('tblP').hidden=$('tblOk').hidden=!L;if(!L)return;
+  const b=L.reduce((a,q)=>q.t<a.t?q:a),was=$('tblL').value;$('tblS').textContent=L.length+'周を読み取りました。ベストは'+b.n+'周目の '+lapFmt(b.t);
+  $('tblL').replaceChildren(...L.map(q=>new Option(q.n+'周目の始まり',q.n)));$('tblL').value=L.some(q=>q.n===+was)?was:(L[1]||L[0]).n}
+for(const k of KS)$('tbl'+k).onclick=()=>{
+  if(!P[k]){info(k+'：先に動画を読み込んでください');return}
+  P[k].cmd('pauseVideo');tb={k,t:ct(k)};$('tblH').textContent=k+'の基準点をラップ表から作る';$('tblN').textContent=fmt(tb.t);$('tblL').replaceChildren();
+  $('tblT').value=LS.get('laps_'+vidOf[k])||'';$('tblW').hidden=!marks[k].length;$('tblW').textContent='今ある基準点（'+marks[k].length+'個）は、新しいものに置き換わります。';tblRead();$('tblDlg').showModal()};
+$('tblT').oninput=tblRead;$('tblX').onclick=()=>$('tblDlg').close();
+$('tblOk').onclick=()=>{
+  const {k,t,laps:L}=tb,i=L.findIndex(q=>q.n===+$('tblL').value),M=[t];
+  for(let j=i;j<L.length;j++)M.push(M[M.length-1]+L[j].t);for(let j=i-1;j>=0;j--)M.unshift(M[0]-L[j].t);
+  // 動画に写っていない周は作らない
+  const end=P[k].dur||1e9,on=M.map((x,j)=>({t:Math.round(x*1000)/1000,n:L[0].n+j})).filter(q=>q.t>=0&&q.t<=end);
+  marks[k]=on.map(q=>({t:q.t}));active[k]=on.findIndex(q=>q.n===L[i].n);saveMarks(k);render(k);LS.set('laps_'+vidOf[k],$('tblT').value.slice(0,20000));$('tblDlg').close();
+  info(k+'に基準点を'+on.length+'個作りました。'+(on.length&&on[0].n!==1?'動画に写っているのは'+on[0].n+'周目からなので、L1が'+on[0].n+'周目です。':'')+'最後のほうの基準点を押して、ラインの通過と合っているか確かめてください。ずれていたら、ラインの所で止めて、もう一度「ラップ表から作る」で合わせ直せます。')};
+
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});
 
