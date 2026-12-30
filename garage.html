@@ -238,7 +238,7 @@ document.querySelectorAll('dialog').forEach(d=>{let on=false;d.addEventListener(
   await courses.load();await draw();
   // 初めて開いたときは、ほかのページで読み込み済みのログを入れる
   if(!LS.get('garageInit')){let ok=true;for(const k of ['log','dayPast','dayNow','duoA','duoB']){const r=await dbGet(k);if(r)try{if(await garage.keep(r)===null)ok=false}catch(e){}}if(ok)LS.set('garageInit','1');await draw()}
-  await garage.refresh();await draw();names()})();
+  await garage.link().catch(()=>{});await garage.refresh();await draw();names()})();
 saveOffline('garage.html');
 }
 </script>

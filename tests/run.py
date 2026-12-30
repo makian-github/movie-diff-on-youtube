@@ -576,6 +576,21 @@ def ほかのページのログがGarageに入り開ける(e):
 
 
 @test
+def まとめた走行でも動画との同期が残る(e):
+    # .rcz だけで同期した走行が、Garageで .bon4 や .bnx4 と1本になっても、動画が付いたまま開ける
+    def sync(g, n=2):
+        g.wait_for_timeout(300); g.click('#vph button'); g.set_input_files('#fLog', F('gps20.rcz')); g.wait_for_timeout(900); g.fill('#url', 'https://youtu.be/abcdefghijk?t=50'); g.click('#done'); g.wait_for_timeout(800); g.select_option('#syncLap', str(n)); g.wait_for_timeout(300)
+        t = g.frame_locator('iframe').locator('#o').evaluate('()=>{tick();return t}'); g.click('#syncGo'); g.wait_for_timeout(1500); return t
+    def check(g, t, n=2):  # 同じ周の頭が、動画の同じ位置になる
+        g.goto(e.url + 'garage.html'); g.wait_for_timeout(1500); r = g.locator('.run', has_text='ログ＋動画'); eq(r.count(), 1); r.click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(1200); eq(g.locator('iframe').count(), 1); assert not g.is_visible('#sync')
+        g.locator('#laps button').nth(n - 1).click(); g.wait_for_timeout(600); close_to([g.frame_locator('iframe').locator('#o').evaluate('()=>{tick();return t}')], [t], .15)
+    for f in ('new.bon4', 'pc.bnx4'): g = garage(e, f); g.goto(e.url + 'log.html'); check(g, sync(g))
+    g = e.page('log.html'); g.set_input_files('#fCrs', ALL); g.wait_for_timeout(300); t = sync(g); g.goto(e.url + 'garage.html'); g.wait_for_timeout(900); g.set_input_files('#fAny', F('new.bon4')); until(g, "/足りなかった/.test(document.querySelector('#msg').textContent)"); check(g, t)
+    # すでに外れてしまった走行も戻る（番号を覚える前の状態を作る）
+    g = garage(e, 'new.bon4'); g.goto(e.url + 'log.html'); t = sync(g); g.evaluate("()=>garage.busy.then(()=>garage.list()).then(async l=>{for(const m of l){delete m.alt;await garage.put(m)}for(const k of Object.keys(localStorage))if(k.startsWith('got_')||/_\\d+_/.test(k)&&!k.includes('rc_'))localStorage.removeItem(k)})"); check(g, t)
+
+
+@test
 def Garageを書き出して別の端末に足せる(e):
     g = garage(e, 'old.bon4', 'new.bon4', 'new.rcz', n=2); assert '2本' in g.inner_text('#need')
     g.evaluate("()=>{LS.set('marks_BBBBBBBBBBB','[1,2]');LS.set('logUrl','x')}"); g.reload(); g.wait_for_timeout(600); g.click('#exp'); g.wait_for_selector('#outF', state='visible')

@@ -1,12 +1,12 @@
 // 走行の保管庫（Log Garage）。garage.html のほか、ログを読み込む3ページでも使う。
 'use strict';
 // 端末内の保存先：'gr:'+番号 に走行そのもの（racechrono.js の {name,b,rc}）、'gm:'+番号 に一覧用の要約を入れる。
-// 要約：{id, name, abs, end, la, lo, best, bestN, avg, len, laps:[秒], crs:コース図の名前, more:['thr','rpm'], sig, out:書き出し済みか, at, car:車, drv:ドライバー（未設定なら空）, vid:付けた動画, carAt:これらを入れた時刻}
+// 要約：{id, name, abs, end, la, lo, best, bestN, avg, len, laps:[秒], crs:コース図の名前, more:['thr','rpm'], sig, out:書き出し済みか, at, car:車, drv:ドライバー（未設定なら空）, vid:付けた動画, carAt:これらを入れた時刻, alt:[{k,d}]：同じ走行の別のログの番号と、時刻の差（この走行の時刻 = 別のログの時刻 + d）}
 const garage={
   busy:Promise.resolve(),
   // 続けて呼ばれても1つずつ処理する
   run(f){const p=this.busy.then(f);this.busy=p.catch(()=>{});return p},
-  async list(){const z=await dbDo('readonly',s=>s.getAll(IDBKeyRange.bound('gm:','gm:\uffff')));return z?z.v.sort((a,b)=>a.abs-b.abs):[]},
+  async list(){const z=await dbDo('readonly',s=>s.getAll(IDBKeyRange.bound('gm:','gm:\uffff')));const L=z?z.v.sort((a,b)=>a.abs-b.abs):[];for(const m of L)this.adopt(m);return L},
   get:id=>dbGet('gr:'+id),
   async put(m,rec,oldId){return !!await dbDo('readwrite',s=>{if(oldId&&oldId!==m.id){s.delete('gr:'+oldId);s.delete('gm:'+oldId)}if(rec)s.put(rec,'gr:'+m.id);return s.put(m,'gm:'+m.id)})},
   remove:id=>dbDo('readwrite',s=>{s.delete('gr:'+id);return s.delete('gm:'+id)}),
@@ -22,15 +22,31 @@ const garage={
     if(!a.b&&!b.b)return false;if(!a.b)return !!syncRc(parseLog(b.b),a.rc.d);const x=parseLog(a.b);if(!b.b)return !!syncRc(x,b.rc.d);
     const y=parseLog(b.b),k=Math.cos(x.la[0]*Math.PI/180)*111320,s=Math.max(x.abs,y.abs),e=Math.min(x.abs+x.t[x.t.length-1],y.abs+y.t[y.t.length-1]);let d=0,n=0;
     for(let t=s;t<e;t+=(e-s)/200){const q=(l,c)=>lerpAt(l.t,l[c],t-l.abs),g=Math.hypot((q(x,'la')-q(y,'la'))*111320,(q(x,'lo')-q(y,'lo'))*k);if(isFinite(g)){d+=g;n++}}return n>50&&d/n<15},
+  // 同じ走行の2つのログの、時刻の差（M の時刻 = A の時刻 + 結果）。A の時計のずれも含む
+  gap(M,A){const t=A.t.map(x=>x+A.abs),s=syncRc(M,{ch:{},gps:{t,la:A.la,lo:A.lo,v:A.v}})||syncRc(M,{ch:{spd:{t,v:A.v}},gps:{t}});return A.abs-M.abs+(s?s.off:0)},
+  // 別のログの番号で動画と同期してあれば、この走行に引き継ぐ。前に引き継いだものと同じなら何もしない
+  adopt(m){for(const {k,d} of m.alt||[]){const v=this.synced(k);if(!v)continue;const o=+LS.get('sync_'+v+'_'+k),g='got_'+m.id+'_'+k,now=v+'_'+o,was=LS.get(g);if(was===now||!isFinite(o))continue;
+    if(was!=null||!this.synced(m.id)){LS.set('sync_'+v+'_'+m.id,(o-d).toFixed(3));LS.set('logVid_'+m.id,v)}LS.set(g,now)}},
   // 走行を入れる。結果：'new'（追加）、'more'（すでにある走行に、足りないデータを足した）、'same'（すでにある）、null（保存できない）
   // tag：書き出したファイルに入っていた車。両方にあるときは、新しく入れたほうを残す
   keep(rec,out=false,tag={}){return this.run(async()=>{
     const log=openRec(rec).log,L=await this.list(),end=log.abs+log.t[log.t.length-1];let hit=L.find(m=>m.id===log.key),old=hit&&await this.get(hit.id);
     if(!old)for(const m of L){if(Math.min(end,m.end)-Math.max(log.abs,m.abs)<30)continue;const r=await this.get(m.id);if(r&&this.same(rec,log,r)){hit=m;old=r;break}}
     const car=(tag.carAt||0)>(old&&hit.carAt||0)?{car:tag.car,drv:tag.drv,...(tag.vid==null?{}:{vid:tag.vid,vlog:tag.vlog}),carAt:tag.carAt}:{};
-    let r=rec;if(old){const nb=!old.b&&rec.b,nr=rec.rc&&(!old.rc||old.rc.d.key!==rec.rc.d.key)&&(old.b||rec.b);if(!nb&&!nr){if(car.carAt&&!await this.put({...hit,...car}))return null;return 'same'}r=old.b?{...old,rc:rec.rc}:{...rec,rc:rec.rc||old.rc}}
-    const m={...(old?hit:{}),...this.sum(old?openRec(r).log:log),name:r.name||r.rc.name,out,at:Date.now(),...car};
+    // 別の番号のログとして入ってきたら、番号を覚えておく
+    const has=(l,k)=>l.some(a=>a.k===k);let alt=old&&hit.alt||[];
+    let r=rec;if(old){const nb=!old.b&&rec.b,nr=rec.rc&&(!old.rc||old.rc.d.key!==rec.rc.d.key)&&(old.b||rec.b);if(!nb&&!nr){const add=log.key!==hit.id&&!has(alt,log.key);if(add)alt=[...alt,{k:log.key,d:this.gap(openRec(old).log,log)}];if((car.carAt||add)&&!await this.put({...hit,...car,alt}))return null;return 'same'}r=old.b?{...old,rc:rec.rc}:{...rec,rc:rec.rc||old.rc}}
+    const M=old?openRec(r).log:log;
+    if(old&&M.key!==hit.id){const d=this.gap(M,openRec(old).log);alt=[...alt.map(a=>({k:a.k,d:a.d+d})),{k:hit.id,d}]}
+    if(M.key!==log.key&&!has(alt,log.key))alt=[...alt,{k:log.key,d:this.gap(M,log)}];
+    alt=this.rcAlt(r,M,alt);
+    const m={...(old?hit:{}),...this.sum(M),alt,name:r.name||r.rc.name,out,at:Date.now(),...car};
     return await this.put(m,r,old&&hit.id)?(old?'more':'new'):null})},
+  // 組にしてある RaceChrono を単独で開いたときの番号
+  rcAlt(r,M,alt){if(r.b&&r.rc&&!alt.some(a=>a.k===r.rc.d.key))try{return [...alt,{k:r.rc.d.key,d:this.gap(M,rcLog(r.rc.d))}]}catch(e){}return alt},
+  // この仕組みができる前に入れた走行にも、番号を覚えさせる
+  async link(){for(const m of await this.list())if(!m.alt)await this.run(async()=>{const r=await this.get(m.id),n=await dbGet('gm:'+m.id);if(r&&n)await this.put({...n,alt:this.rcAlt(r,openRec(r).log,[])})});
+    const L=await this.list();for(const k of ['log','duoA','duoB']){const r=await dbGet(k);if(!r)continue;const id=openRec(r).log.key;if(!L.some(m=>m.id===id||(m.alt||[]).some(a=>a.k===id))&&this.synced(id))await this.keep(r)}},
   // コース図が増えたり選び直されたりした走行だけ、タイムを計算し直す
   async refresh(step){for(const m of await this.list())if(m.sig!==this.sig(m.la,m.lo))await this.run(async()=>{const r=await this.get(m.id);if(!r)return;const n={...(await dbGet('gm:'+m.id)||m),...this.sum(openRec(r).log)};if(n.sig!==this.sig(n.la,n.lo))n.sig=this.sig(n.la,n.lo);n.id=m.id;await this.put(n);if(step)step()})},
   // 走行に車を付ける
