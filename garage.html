@@ -28,7 +28,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;pad
 .crs>header{padding:12px 12px 0 14px;align-items:flex-start}.crs h2{font-size:18px;margin:0;overflow-wrap:anywhere}.crs>header button{min-height:38px;padding:4px 10px;font-size:14px;flex:none}
 .pb{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;padding:0 14px 8px}.pb b{font-size:32px;font-variant-numeric:tabular-nums}
 #F{display:grid;gap:10px}#F>div{display:grid;gap:4px}#F label{font-size:14px;color:var(--mute)}#F input[type=date]{-webkit-appearance:none;appearance:none}
-.go{display:grid;grid-template-columns:1fr 1fr;gap:8px}.go button{padding:8px 6px}
+.goR{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.goR:last-child{border-bottom:1px solid var(--line)}.goR>div{display:flex;gap:8px}.goR button{flex:1;padding:6px 4px;font-size:15px}
 /* 車の切り替え */
 .cars{display:flex;flex-wrap:wrap;gap:6px;padding:4px 14px 8px}.cars button{min-height:38px;padding:4px 12px;font-size:15px}.cars button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 .car{display:grid;gap:6px}#carL{display:grid;gap:14px;margin-top:12px;max-height:56vh;overflow:auto;padding:4px}#carL label{display:grid;gap:4px}
@@ -179,18 +179,20 @@ async function save(){
   if(!videos.set(v,{...o,...n,ed:now,out:false})||log&&!await garage.setInfo(log,{car,drv,vid:v}))return bad('この走行を'+NOT_SAVED);return v}
 // 開く先。ログがあればログのページにも、動画があれば Diff Player にも開ける
 function goBtns(e){
-  const L=[['Log Player','log','log.html']];if(e.m)L.push(['Log Diff の今日','dayNow','day.html'],['Log Diff の過去','dayPast','day.html']);if(e.v)L.push(['Diff Player の A','A','./'],['Diff Player の B','B','./']);L.push(['Dual Player の A','duoA','dual.html'],['Dual Player の B','duoB','dual.html']);
-  const D=[];if(e.m&&e.m.best){const b=el('button','まとめ');b.onclick=()=>openDigest(e);D.push(b)}
-  return [...D,...L.map(([n,k,url])=>{const b=el('button',n);b.onclick=async()=>{const v=await save();if(v===null)return;const u=v?YT+v:'';
+  // [ページの名前, [[ボタンの文字, 保存先, 開くページ]…]]
+  const L=[['Log Player',[['開く','log','log.html']]]];if(e.m)L.push(['Log Diff',[['今日に入れる','dayNow','day.html'],['過去に入れる','dayPast','day.html']]]);if(e.v)L.push(['Diff Player',[['A','A','./'],['B','B','./']]]);L.push(['Dual Player',[['A','duoA','dual.html'],['B','duoB','dual.html']]]);
+  const line=(n,...b)=>{const d=el('div','','goR'),w=el('div');b.forEach(x=>{x.setAttribute('aria-label',n+' '+x.textContent)});w.append(...b);d.append(el('b',n),w);return d},D=[];
+  if(e.m&&e.m.best){const b=el('button','開く');b.onclick=()=>openDigest(e);D.push(line('まとめ',b))}
+  return [...D,...L.map(([n,z])=>line(n,...z.map(([t,k,url])=>{const b=el('button',t);b.onclick=async()=>{const v=await save();if(v===null)return;const u=v?YT+v:'';
     if(k.length===1)LS.set('url'+k,u);
     else{const r=e.m?await garage.get(e.m.id):null;if(e.m&&!r||!await dbSet(k,r)){$('runD').close();say('開けませんでした。端末の空き容量を確認してください。',true);return}
-      if(k==='log')LS.set('logUrl',u);if(k.startsWith('duo')){LS.set('duoLap'+k.slice(3),'');LS.set('duoUrl'+k.slice(3),u)}}
-    location.href=url};return b})]}
+      if(k==='log')LS.set('logUrl',u);if(k.startsWith('day'))LS.set('dayLast',k==='dayPast'?'past':'now');if(k.startsWith('duo')){LS.set('duoLap'+k.slice(3),'');LS.set('duoUrl'+k.slice(3),u)}}
+    location.href=url};return b})))]}
 // まとめを開く。コーナーを押したら、Log Diff の今日に入れて、そのコーナーを開く
 async function openDigest(e){
   if(await save()===null)return;const r=await garage.get(e.m.id);$('runD').close();await draw();
   try{const {log}=openRec(r),o=build(log,courses.resolve(log).crs),cs=corners(o),c=G.find(g=>g.E.some(x=>x.m&&x.m.id===e.m.id));
-    showDigest({o,cs,log,id:e.m.id,title:c&&c.name,label:i=>cornerLabel(o,cs,i),go:async q=>{if(!await dbSet('dayNow',r)){say('開けませんでした。端末の空き容量を確認してください。',true);return}LS.set('dayGo',JSON.stringify({m:(q.c.s+q.c.e)/2,n:q.n}));location.href='day.html'}})}catch(x){say('この走行のまとめを作れませんでした。',true)}}
+    showDigest({o,cs,log,id:e.m.id,title:c&&c.name,label:i=>cornerLabel(o,cs,i),go:async q=>{if(!await dbSet('dayNow',r)){say('開けませんでした。端末の空き容量を確認してください。',true);return}LS.set('dayLast','now');LS.set('dayGo',JSON.stringify({m:(q.c.s+q.c.e)/2,n:q.n}));location.href='day.html'}})}catch(x){say('この走行のまとめを作れませんでした。',true)}}
 $('runOk').onclick=async()=>{if(await save()===null)return;$('runD').close();draw().then(names)};
 $('runX').onclick=()=>$('runD').close();
 $('runDel').onclick=async x=>{const b=x.currentTarget,{e}=ed;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと、'+(e.m&&e.v?'ログも動画の基準点も消す':e.m?'ログを消す':'動画の基準点も消す');return}

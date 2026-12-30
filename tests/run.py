@@ -302,7 +302,21 @@ def 走行直後のまとめが開く(e):
     n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(500); eq(g.locator('#dig').count(), 0); assert n in g.inner_text('.item.on .hd') and '★' in g.inner_text('#pkA') and '2nd' in g.inner_text('#pkB'), 'ベストの周がそのコーナーでも最速なら、2番目に速い周と比べる'
     g.click('#digB'); g.uncheck('#dig input'); g.click('#digX'); g.click('#body [data-open]'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_timeout(300); eq(g.locator('#dig').count(), 0, '自動で開くのを止められる')
     # Log Garage からも開け、コーナーを押すと Log Diff に移る
-    g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='2030/4/1').click(); g.click('#runB >> text=まとめ'); g.wait_for_timeout(700); assert f"{min(TRUE['old']):.2f}" in g.inner_text('#dig'); n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(1000); assert g.url.endswith('day.html') and n in g.inner_text('.item.on .hd')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='2030/4/1').click(); g.click('#runB [aria-label="まとめ 開く"]'); g.wait_for_timeout(700); assert f"{min(TRUE['old']):.2f}" in g.inner_text('#dig'); n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(1000); assert g.url.endswith('day.html') and n in g.inner_text('.item.on .hd')
+
+
+@test
+def まとめから開いた走行がLogDiffに出る(e):
+    # 前に見ていた「過去」が、別のコースでも、同じ走行でも、開いた走行のほうを出す
+    for past in ('away.bon4', 'long.bon4', 'old.bon4', 'new.bon4', None):
+        g = garage(e, 'old.bon4', n=1); g.goto(e.url + 'day.html'); g.wait_for_timeout(300)
+        if past: g.click('#empty button'); g.set_input_files('#fPast', F(past)); g.wait_for_timeout(900); g.click('#done'); g.wait_for_timeout(200)
+        g.goto(e.url + 'garage.html'); g.wait_for_timeout(800); g.locator('.run', has_text='2030/4/1').click(); g.click('#runB [aria-label="まとめ 開く"]'); g.wait_for_timeout(700); r = g.locator('#dig .dgR').first; n = r.inner_text().split('\n')[0]; r.click(); g.wait_for_timeout(1200)
+        t = g.inner_text('#pkA') + g.inner_text('#pkB'); assert t.count('今日') == 2 and '49.08' in t and n in g.inner_text('.item.on .hd'), (past, t)
+        if past == 'away.bon4': assert 'コースが違う' in g.inner_text('#note')
+    # 「過去に入れる」で開いたときは、過去のほうを出す
+    g = garage(e, 'away.bon4', n=1); g.goto(e.url + 'day.html'); g.wait_for_timeout(300); g.click('#empty button'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(900)
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(800); g.locator('.run', has_text='49.0').click(); g.click('#runB [aria-label="Log Diff 過去に入れる"]'); g.wait_for_timeout(1000); assert '過去' in g.inner_text('#pkA') and '49.0' in g.inner_text('#pkA'), g.inner_text('#pkA')
 
 
 # ===== Diff Player =====
@@ -566,8 +580,8 @@ def Garageは動画だけの走行も入り開ける(e):
     g.click('.run'); g.select_option('[aria-label=ドライバー]', 'c:自分'); g.click('#runOk'); g.wait_for_timeout(300); assert '★' in g.inner_text('.run') and '自己ベスト' in g.inner_text('.crs')
     g.click('#plus'); g.click('#addU'); g.fill('[aria-label=YouTubeのURL]', 'あいう'); g.click('#runOk'); assert '読み取れません' in g.inner_text('#runE'); g.fill('[aria-label=YouTubeのURL]', 'https://youtu.be/SLOW_______'); g.click('#runOk'); assert 'すでに' in g.inner_text('#runE')
     g.fill('[aria-label=YouTubeのURL]', 'https://www.youtube.com/watch?v=abcdefghijk&t=5'); g.select_option('[aria-label=コース]', 'c:APG'); g.click('#runOk'); g.wait_for_timeout(500); eq(g.locator('.run').count(), 2); assert '問い合わせた題名' in g.inner_text('#list')
-    g.locator('.run', has_text='問い合わせた').click(); eq(g.locator('#runB button').count(), 5, 'ログがないので動画の行き先だけ'); g.click('#runB >> text=Diff Player の B'); g.wait_for_timeout(900); assert 'abcdefghijk' in g.get_attribute('#plB iframe', 'src')
-    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='SLOW').click(); g.click('#runB >> text=Dual Player の A'); g.wait_for_timeout(900); assert 'SLOW_______' in g.get_attribute('#sA iframe', 'src')
+    g.locator('.run', has_text='問い合わせた').click(); eq(g.locator('#runB button').count(), 5, 'ログがないので動画の行き先だけ'); g.click('#runB [aria-label="Diff Player B"]'); g.wait_for_timeout(900); assert 'abcdefghijk' in g.get_attribute('#plB iframe', 'src')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='SLOW').click(); g.click('#runB [aria-label="Dual Player A"]'); g.wait_for_timeout(900); assert 'SLOW_______' in g.get_attribute('#sA iframe', 'src')
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.click('#exp'); g.wait_for_selector('#outF', state='visible'); assert '走行 2本' in g.inner_text('#outT')
     with g.expect_download() as d: g.click('#outF')
     p = D / 'v.garage'; d.value.save_as(p); g.wait_for_timeout(300); g.click('#outX'); assert not g.is_visible('#need')
@@ -585,8 +599,8 @@ def Garageは1つの走行にログと動画を付けられる(e):
     t = g.locator('.run', has_text='2030/5/1').inner_text(); assert 'ログ＋動画' in t and '自分' in t, t
     # 動画の側からログを選んでも同じ
     g.locator('.run', has_text='動画その2').click(); g.select_option('[aria-label=走行ログ]', index=1); assert not g.is_visible('[aria-label=コース]'); g.click('#runOk'); g.wait_for_timeout(400); eq(g.locator('.crs').count(), 1); eq(g.locator('.run', has_text='ログ＋動画').count(), 2); eq(g.locator('.run').count(), 2)
-    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 8); g.click('#runB >> text=Diff Player の A'); g.wait_for_timeout(700); assert 'aaaaaaaaaaa' in g.get_attribute('#plA iframe', 'src')
-    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='2030/5/1').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900); assert 'aaaaaaaaaaa' in g.get_attribute('iframe', 'src')
+    g.locator('.run', has_text='2030/5/1').click(); eq(g.locator('#runB button').count(), 8); g.click('#runB [aria-label="Diff Player A"]'); g.wait_for_timeout(700); assert 'aaaaaaaaaaa' in g.get_attribute('#plA iframe', 'src')
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.locator('.run', has_text='2030/5/1').click(); g.click('#runB [aria-label="Log Player 開く"]'); g.wait_for_timeout(900); assert 'aaaaaaaaaaa' in g.get_attribute('iframe', 'src')
     # 書き出しても組のまま
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(500); g.click('#exp'); g.wait_for_selector('#outF', state='visible')
     with g.expect_download() as d: g.click('#outF')
@@ -600,7 +614,7 @@ def Garageは1つの走行にログと動画を付けられる(e):
 def ほかのページのログがGarageに入り開ける(e):
     g = log_player(e); g.wait_for_timeout(1500); g.evaluate("k=>{localStorage.setItem('logVid_'+k,'AAAAAAAAAAA');localStorage.setItem('sync_AAAAAAAAAAA_'+k,'5.000')}", g.evaluate("dbGet('log').then(r=>parseLog(r.b).key)"))
     g.goto(e.url + 'day.html'); g.click('#empty button') if g.is_visible('#empty button') else g.click('#body [data-open]'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(2000)
-    g.goto(e.url + 'garage.html'); until(g, "document.querySelectorAll('.run').length===2"); g.evaluate("()=>{LS.set('marks_AAAAAAAAAAA','[1,2]')}"); g.reload(); g.wait_for_timeout(500); eq(g.locator('.run').count(), 2, '同期した動画は同じ走行に付く'); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900)
+    g.goto(e.url + 'garage.html'); until(g, "document.querySelectorAll('.run').length===2"); g.evaluate("()=>{LS.set('marks_AAAAAAAAAAA','[1,2]')}"); g.reload(); g.wait_for_timeout(500); eq(g.locator('.run').count(), 2, '同期した動画は同じ走行に付く'); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB [aria-label="Log Player 開く"]'); g.wait_for_timeout(900)
     assert g.url.endswith('log.html'); close_to(laps(g), [round(t, 2) for t in TRUE['old']]); assert 'AAAAAAAAAAA' in g.get_attribute('iframe', 'src')
     g.goto(e.url + 'dual.html'); g.wait_for_timeout(500); g.click('#ctl [data-open]'); g.wait_for_timeout(300); eq(g.locator('#dS select').first.locator('optgroup option').count(), 2)
 
@@ -612,7 +626,7 @@ def まとめた走行でも動画との同期が残る(e):
         g.wait_for_timeout(300); g.click('#vph button'); g.set_input_files('#fLog', F('gps20.rcz')); g.wait_for_timeout(900); g.fill('#url', 'https://youtu.be/abcdefghijk?t=50'); g.click('#done'); g.wait_for_timeout(800); g.select_option('#syncLap', str(n)); g.wait_for_timeout(300)
         t = g.frame_locator('iframe').locator('#o').evaluate('()=>{tick();return t}'); g.click('#syncGo'); g.wait_for_timeout(1500); return t
     def check(g, t, n=2):  # 同じ周の頭が、動画の同じ位置になる
-        g.goto(e.url + 'garage.html'); g.wait_for_timeout(1500); r = g.locator('.run', has_text='ログ＋動画'); eq(r.count(), 1); r.click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(1200); eq(g.locator('iframe').count(), 1); assert not g.is_visible('#sync')
+        g.goto(e.url + 'garage.html'); g.wait_for_timeout(1500); r = g.locator('.run', has_text='ログ＋動画'); eq(r.count(), 1); r.click(); g.click('#runB [aria-label="Log Player 開く"]'); g.wait_for_timeout(1200); eq(g.locator('iframe').count(), 1); assert not g.is_visible('#sync')
         g.locator('#laps button').nth(n - 1).click(); g.wait_for_timeout(600); close_to([g.frame_locator('iframe').locator('#o').evaluate('()=>{tick();return t}')], [t], .15)
     for f in ('new.bon4', 'pc.bnx4'): g = garage(e, f); g.goto(e.url + 'log.html'); check(g, sync(g))
     g = e.page('log.html'); g.set_input_files('#fCrs', ALL); g.wait_for_timeout(300); t = sync(g); g.goto(e.url + 'garage.html'); g.wait_for_timeout(900); g.set_input_files('#fAny', F('new.bon4')); until(g, "/足りなかった/.test(document.querySelector('#msg').textContent)"); check(g, t)
@@ -626,10 +640,10 @@ def 同期の前でも古い記録でも動画が付く(e):
     for first in ('url', 'log'):
         g = log_player(e, log=None); do = {'url': lambda: (g.fill('#url', 'https://youtu.be/abcdefghijk'), g.dispatch_event('#url', 'change'), g.wait_for_timeout(500)), 'log': lambda: (g.set_input_files('#fLog', F('new.bon4')), g.wait_for_timeout(900))}
         for k in (first, 'log' if first == 'url' else 'url'): do[k]()
-        g.wait_for_timeout(900); g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900); eq(g.locator('iframe').count(), 1); assert g.is_visible('#sync'), 'まだ同期していないので、同期の画面が出る'
+        g.wait_for_timeout(900); g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB [aria-label="Log Player 開く"]'); g.wait_for_timeout(900); eq(g.locator('iframe').count(), 1); assert g.is_visible('#sync'), 'まだ同期していないので、同期の画面が出る'
         g.click('.tools [data-open]'); g.set_input_files('#fLog', F('old.bon4')); g.wait_for_timeout(1500); g.click('#done'); g.wait_for_timeout(300); g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); eq(g.locator('.run', has_text='ログ＋動画').count(), 1, '前のログの動画が残っているだけなら、次のログには付けない')
     # 以前の版で同期した動画（どの動画かの記録がない）も戻る
-    g = garage(e, 'new.bon4'); g.evaluate("()=>garage.list().then(([m])=>LS.set('sync_bbbbbbbbbbb_'+m.id,'12.500'))"); g.reload(); g.wait_for_timeout(700); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900); assert 'bbbbbbbbbbb' in g.get_attribute('iframe', 'src') and not g.is_visible('#sync')
+    g = garage(e, 'new.bon4'); g.evaluate("()=>garage.list().then(([m])=>LS.set('sync_bbbbbbbbbbb_'+m.id,'12.500'))"); g.reload(); g.wait_for_timeout(700); g.locator('.run', has_text='ログ＋動画').click(); g.click('#runB [aria-label="Log Player 開く"]'); g.wait_for_timeout(900); assert 'bbbbbbbbbbb' in g.get_attribute('iframe', 'src') and not g.is_visible('#sync')
 
 
 @test

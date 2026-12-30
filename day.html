@@ -295,7 +295,7 @@ function draw(){
       c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>rename(r.i);
       const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'),b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
     return it}));
-  const cross=B&&A.k!==B.k;const hasP=w=>O[w.k].more.length>0;$('note').textContent=(B&&hasP(A)!==hasP(B)?'アクセルと回転数のコメントは、両方の周にRaceChronoのデータがあるときに出ます。':'')+(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
+  const cross=B&&A.k!==B.k;const hasP=w=>O[w.k].more.length>0;$('note').textContent=alone+(B&&hasP(A)!==hasP(B)?'アクセルと回転数のコメントは、両方の周にRaceChronoのデータがあるときに出ます。':'')+(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMs();drawMap();drawSpeed()}
 // ===== Claudeに相談する文 =====
 const advice=()=>{const side=w=>w&&{q:w.q,O:O[w.k],name:JP[w.k]+' '+w.q.n+'周',when:raw[w.k].log.when,rough:!!raw[w.k].log.rough,parts:cs.map(c=>{const p=part(w.q,c,base.len);p.exit=exitPart(p,c);return p})};
@@ -337,15 +337,20 @@ function sel(){A=find(ch.A);B=find(ch.B);
 document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;fill()});
 
 // ===== 読み込み =====
+// 過去と今日を一緒に使えないとき（コースが違う、同じログなど）は、最後に入れたほうだけを使う
+let alone=''; // 片方だけを使っているときの説明
+const lastIn=()=>LS.get('dayLast')==='past'?'past':'now';
 function rebuild(){
-  O={past:null,now:null};A=B=base=crs=null;$('err').textContent='';
-  const first=raw.past||raw.now;if(first){
-    try{crs=courses.resolve(first.log);base=build(first.log,crs.crs);O[raw.past?'past':'now']=base;cs=corners(base)}catch(e){base=null;$('err').textContent=typeof e==='string'?e:'ログを解析できませんでした'}
-    if(base&&raw.past&&raw.now){
-      if(raw.past.log.key===raw.now.log.key)$('err').textContent='過去と今日に、同じログが入っています。';
-      else if(awayFrom(raw.past.log,raw.now.log.lo.filter((_,i)=>i%50===0).map((x,i)=>[x,raw.now.log.la[i*50]]))>FAR)$('err').textContent='過去と今日で、コースが違うようです。今日のログは使っていません。';
-      else try{O.now=build(raw.now.log,crs.crs,base)}catch(e){$('err').textContent='今日のログ：'+(typeof e==='string'?e:'解析できませんでした')}
-      if(raw.now.log.when<raw.past.log.when)$('err').textContent+=' 「今日」のほうが古いログです。入れ違いかもしれません。'}}
+  O={past:null,now:null};A=B=base=crs=null;$('err').textContent=alone='';
+  const only=(k,why)=>{alone=why+'「'+JP[k]+'」のログだけを表示しています。';$('err').textContent=alone;return k},{past:p,now:n}=raw;let use=null;
+  if(p&&n){if(p.log.key===n.log.key)use=only(lastIn(),'過去と今日に、同じログが入っています。');
+    else if(awayFrom(p.log,n.log.lo.filter((_,i)=>i%50===0).map((x,i)=>[x,n.log.la[i*50]]))>FAR)use=only(lastIn(),'過去と今日で、コースが違うようです。')}
+  const start=k=>{crs=courses.resolve(raw[k].log);base=build(raw[k].log,crs.crs);O={past:null,now:null,[k]:base};cs=corners(base)},txt=(e,t)=>typeof e==='string'?e:t;
+  const first=use||(p?'past':n?'now':'');
+  if(first)try{start(first);
+      if(p&&n&&!use)try{O.now=build(n.log,crs.crs,base)}catch(e){const k=lastIn();if(k==='now')start('now');only(k,'もう片方のログは一緒に使えません（'+txt(e,'解析できませんでした')+'）。')}}
+    catch(e){base=null;O={past:null,now:null};$('err').textContent=txt(e,'ログを解析できませんでした')}
+  if(p&&n&&n.log.when<p.log.when)$('err').textContent+=' 「今日」のほうが古いログです。入れ違いかもしれません。';
   status();
   base?fill():draw()}
 function status(){
@@ -363,12 +368,12 @@ for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{c
   const list=[];for(const f of fs){let why='';const r=await inspect(f,fs).catch(x=>{why=typeof x==='string'?x:'';return {}});
     if(r.kind==='none')return;
     if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.bnx4、.rcz、.csv）として読み取れません。'+(why||(r.kind?KIND[r.kind].n+'のファイルのようです。':'')));return}list.push(r)}
-  let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true}}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();if(k==='now'&&O.now)fresh=true;
+  let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true};LS.set('dayLast',k)}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();if(k==='now'&&O.now)fresh=true;
   if(!await dbSet(k==='now'?'dayNow':'dayPast',q.rec)){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED);return}
   const p=toGarage(q.rec,say);if(k==='now')kept=p};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
-$('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;rebuild();
+$('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;LS.set('dayLast','past');rebuild();
   if(raw.past.saved&&d&&await dbSet('dayPast',d))dbSet('dayNow',null);else{raw.past.saved=false;status();say('入れ替えを'+NOT_SAVED)}};
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('crsNote').textContent='';$('dlg').showModal()});
 $('done').onclick=()=>$('dlg').close();
