@@ -144,7 +144,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
     <button id="share" hidden>共有</button><button id="resync" hidden>同期をやり直す</button><button data-open>読み込み</button>
   </div>
   <p class="small" id="msg" role="status"></p>
-  <nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a></nav>
+  <nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
 </div>
 </main>
 <dialog id="dlg">
@@ -178,6 +178,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 <script src="runlog.js"></script>
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
+<script src="garage.js"></script>
 <script>
 {
 const msg=m=>{$('msg').textContent=m};
@@ -336,7 +337,8 @@ async function apply(list){
   if(cs.length&&!await courses.add(cs.map(r=>({kind:r.kind,name:r.f.name,data:r.data}))))fail('コース図を'+NOT_SAVED);
   const old=raw;
   try{if(lg.length){const rec=addAll(raw.rec,lg),o=openRec(rec);raw={rec,log:o.log,logName:o.name,saved:true};ownPick=false}rebuild()}catch(x){raw=old;try{rebuild()}catch(_){}fail(x);names();return}
-  names();if(lg.length&&!await dbSet('log',raw.rec)){raw.saved=false;fail('走行ログを'+NOT_SAVED);names()}}
+  names();if(lg.length&&!await dbSet('log',raw.rec)){raw.saved=false;fail('走行ログを'+NOT_SAVED);names();return}
+  if(lg.length)toGarage(raw.rec,fail)}
 $('fLog').onchange=async e=>{const fs=[...e.target.files];await choose(fs);e.target.value=''};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('err').textContent='';$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length){ownPick=false;try{rebuild()}catch(x){fail(x)}names()}$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};

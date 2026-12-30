@@ -103,7 +103,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <p class="small" id="note"></p>
   <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
 </div>
-<nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="dual.html">Dual Player</a></nav>
+<nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
 </main>
 <dialog id="dlg">
   <h2>ログの読み込み</h2>
@@ -134,6 +134,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 <script src="runlog.js"></script>
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
+<script src="garage.js"></script>
 <script src="corners.js"></script>
 <script src="consult.js"></script>
 <script>
@@ -372,7 +373,8 @@ for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{c
     if(r.kind==='none')return;
     if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.bnx4、.rcz、.csv）として読み取れません。'+(why||(r.kind?KIND[r.kind].n+'のファイルのようです。':'')));return}list.push(r)}
   let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true}}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();
-  if(!await dbSet(k==='now'?'dayNow':'dayPast',q.rec)){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED)}};
+  if(!await dbSet(k==='now'?'dayNow':'dayPast',q.rec)){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED);return}
+  toGarage(q.rec,say)};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
 $('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;rebuild();

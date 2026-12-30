@@ -74,7 +74,7 @@ main{--h:100dvh;gap:6px 8px;padding:6px 8px;min-height:calc(var(--h) + 60px);gri
 <div class="box" id="gr"><div class="al ms" role="group" aria-label="グラフの値"><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="cw"><canvas id="ch" role="img" aria-label="コース上の位置ごとの値。青がA、赤がB。左右になぞると、2本の動画が同じ場所に移る"></canvas></div></div>
 <div id="segs" role="group" aria-label="見る区間"></div>
 <div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><p class="small" id="msg" role="status"></p><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
-<div id="foot"><nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a></nav></div>
+<div id="foot"><nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="garage.html">Log Garage</a></nav></div>
 </main>
 <dialog id="dlg">
   <h2>動画とログの読み込み</h2>
@@ -90,6 +90,7 @@ main{--h:100dvh;gap:6px 8px;padding:6px 8px;min-height:calc(var(--h) + 60px);gri
 <script src="runlog.js"></script>
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
+<script src="garage.js"></script>
 <script src="corners.js"></script>
 <script>
 {
@@ -268,10 +269,10 @@ async function setRec(k,rec){const s=S[k];let o=null;try{o=rec?openRec(rec):null
 async function takeLog(k,files){const list=[];for(const f of files){let why='';const r=await inspect(f,files).catch(x=>{why=typeof x==='string'?x:'';return {}});
     if(r.kind==='none')return;
     if(r.kind!=='log'&&r.kind!=='rc'){say('「'+f.name+'」は走行ログ（.bon4、.bnx4、.rcz、.csv）として読み取れません。'+why);return}list.push(r)}
-  let rec;try{rec=addAll(S[k].rec,list)}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}await setRec(k,rec)}
+  let rec;try{rec=addAll(S[k].rec,list)}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}await setRec(k,rec);if(S[k].rec===rec&&S[k].saved)toGarage(rec,say)}
 // ほかのページや、反対側で読み込んだログを使う
 const SRC=[['log','Log Player'],['dayNow','Log Diff の今日'],['dayPast','Log Diff の過去'],['duoA','A'],['duoB','B']];
-async function saved(){const r=await Promise.all(SRC.map(([d])=>dbGet(d)));for(const k of KS)S[k].src.replaceChildren(new Option('保存済みのログから選ぶ…',''),...SRC.map(([d,n],i)=>r[i]&&d!=='duo'+k?new Option(n+'：'+(r[i].name||r[i].rc&&r[i].rc.name),d):null).filter(Boolean),...(S[k].rec?[new Option('ログを外す','-')]:[]))}
+async function saved(){const [r,gl]=await Promise.all([Promise.all(SRC.map(([d])=>dbGet(d))),garage.list()]);const gg=garageGroups(gl).map(g=>{const o=el('optgroup');o.label='Log Garage：'+(g.name||'名前のないコース');o.append(...g.runs.map(m=>new Option(new Date(m.abs*1000).getFullYear()+'/'+md(m.abs)+' '+hm(m.abs)+(m.best?'　'+m.best.toFixed(2):''),'gr:'+m.id)));return o});for(const k of KS)S[k].src.replaceChildren(new Option('保存済みのログから選ぶ…',''),...SRC.map(([d,n],i)=>r[i]&&d!=='duo'+k?new Option(n+'：'+(r[i].name||r[i].rc&&r[i].rc.name),d):null).filter(Boolean),...gg.map(o=>o.cloneNode(true)),...(S[k].rec?[new Option('ログを外す','-')]:[]))}
 async function copyFrom(k){const s=S[k],o=S[other[k]];if(!o.vid&&!o.log){say(other[k]+'の動画かログを先に選んでください');return}
   await setRec(k,o.rec);if(s.vid!==o.vid){s.url.value=o.url.value;setUrl(k)}s.auto=false;ui()}
 async function useSaved(k,d){if(!d)return;await setRec(k,d==='-'?null:await dbGet(d))}

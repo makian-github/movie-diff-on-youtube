@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log Garage</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-title" content="Log Garage">
+<meta name="theme-color" content="#141414">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:0 10px 32px}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--b);outline-offset:1px}
+p{margin:0}.small{font-size:14px;color:var(--mute)}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0}h1{font-size:20px;margin:0}.row{display:flex;flex-wrap:wrap;gap:8px}
+#msg{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px;overflow-wrap:anywhere}#msg.bad{border-color:var(--acc)}
+#need{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px;font-size:15px}#need button{flex:none}
+#empty{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 16px;display:grid;gap:14px;justify-items:start}
+#list{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.crs{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.crs>header{padding:12px 12px 0 14px;align-items:flex-start}.crs h2{font-size:18px;margin:0;overflow-wrap:anywhere}.crs>header button{min-height:38px;padding:4px 10px;font-size:14px;flex:none}
+.pb{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;padding:0 14px 8px}.pb b{font-size:32px;font-variant-numeric:tabular-nums}
+.crs canvas{display:block;width:100%;height:120px}
+.run{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:10px 14px;align-items:center}
+.run b{font-size:20px;font-variant-numeric:tabular-nums;text-align:right}.run .small{grid-column:1/-1}.run.top b{color:var(--good)}
+.all{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:15px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(480px,94vw)}dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{font-size:19px;margin:0 0 4px}dialog h3{font-size:15px;margin:16px 0 6px}dialog input{width:100%;font-size:16px}
+#runB{display:grid;grid-template-columns:1fr 1fr;gap:8px}#runB button{padding:8px 6px}
+.end{display:flex;justify-content:space-between;gap:8px;margin-top:18px}
+nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Log Garage</h1><button class="pri" id="plus">ログを入れる</button></header>
+<p id="msg" role="status" hidden></p>
+<div id="need" hidden><span id="needT"></span><button id="needB">書き出す</button></div>
+<div id="empty" hidden><p>走行をためておく場所です。Log Player、Log Diff、Dual Playerで読み込んだログは、自動でここにも入ります。</p><p class="small">過去のログは「ログを入れる」からまとめて選べます。.bnx4 は、中の走行が全部入ります。</p></div>
+<div id="list"></div>
+<div class="row" style="margin-top:16px"><button id="exp">全部を書き出す</button><button id="imp">書き出したファイルを読み込む</button></div>
+<p class="small" style="margin-top:8px">書き出したファイルを別の端末で読み込むと、今あるデータに足されます。走行の位置とコース図が入るので、人に見える場所には置かないでください。</p>
+<p class="small" id="offMsg" hidden></p>
+<nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a></nav>
+<input type="file" id="fAny" multiple hidden aria-label="ログを入れる">
+</main>
+<dialog id="runD" aria-labelledby="runT">
+  <h2 id="runT"></h2><p class="small" id="runS" style="overflow-wrap:anywhere"></p>
+  <h3>この走行を開く</h3><div id="runB"></div>
+  <div class="end"><button id="runDel">消す</button><button id="runX">閉じる</button></div>
+</dialog>
+<dialog id="nmD" aria-labelledby="nmT"><h2 id="nmT">コースの名前</h2><input type="text" id="nmI" maxlength="40" aria-label="コースの名前"><p class="small" style="margin-top:6px">空にすると、コース図のファイル名に戻ります。</p><div class="end"><button id="nmX">やめる</button><button class="pri" id="nmOk">保存</button></div></dialog>
+<dialog id="outD" aria-labelledby="outH"><h2 id="outH">書き出し</h2><p id="outT" role="status"></p><div class="row" style="margin-top:14px"><button class="pri" id="outS" hidden>共有…</button><button id="outF" hidden>この端末に保存</button></div><div class="end"><span></span><button id="outX">閉じる</button></div></dialog>
+<script src="common.js"></script>
+<script src="runlog.js"></script>
+<script src="racechrono.js"></script>
+<script src="courses.js"></script>
+<script src="garage.js"></script>
+<script>
+'use strict';
+{
+const tm=t=>t>=60?Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0'):t.toFixed(2);
+const dy=a=>{const w=new Date(a*1000);return w.getFullYear()+'/'+(w.getMonth()+1)+'/'+w.getDate()+'（'+'日月火水木金土'[w.getDay()]+'）'};
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').hidden=!t;$('msg').className=bad?'bad':'';if(bad)$('msg').scrollIntoView({block:'nearest'})};
+const SHOW=5,open=new Set();let G=[],sel=null,made=null;
+
+// ===== 一覧 =====
+async function draw(){
+  const L=await garage.list();G=garageGroups(L);$('empty').hidden=L.length>0;$('exp').hidden=!L.length;
+  const n=L.filter(m=>!m.out).length;$('need').hidden=!n;$('needT').textContent=L.some(m=>m.out)?'前回の書き出しから '+n+'本 増えています':n+'本の走行は、まだこの端末にしかありません';
+  $('list').replaceChildren(...G.map(card));paint()}
+function card(g){
+  const s=el('section','','crs'),h=el('header'),b=el('button','名前'),k=String(g.runs[g.runs.length-1].id);g.k=k;
+  b.setAttribute('aria-label',(g.name||'コース')+'の名前を変える');b.onclick=()=>{sel=g;$('nmI').value=g.name;$('nmD').showModal()};h.append(el('h2',g.name||'名前のないコース'),b);s.append(h);
+  const p=el('div','','pb');if(g.best)p.append(el('b',tm(g.best.best)),el('span','自己ベスト　'+dy(g.best.abs),'small'));else p.append(el('span','周回が見つかった走行はありません','small'));s.append(p);
+  if(g.runs.filter(m=>m.best).length>1){const c=el('canvas');c.setAttribute('role','img');c.setAttribute('aria-label','走行ごとのベストタイムの推移。自己ベストは '+tm(g.best.best)+'秒');g.c=c;s.append(c)}
+  const all=open.has(k)||g.runs.length<=SHOW+1;
+  for(const m of all?g.runs:g.runs.slice(0,SHOW)){const r=el('button','',m===g.best?'run top':'run');
+    r.append(el('span',dy(m.abs)+' '+hm(m.abs)),el('b',m.best?(m===g.best?'★ ':'')+tm(m.best):'–'),el('span',[m.laps.length?m.laps.length+'周':'周回なし',m.avg?'平均 '+tm(m.avg):'',m.more.length?'アクセル・回転数':'',garage.video(m.id)?'動画':''].filter(Boolean).join('・'),'small'));r.onclick=()=>show(m);s.append(r)}
+  if(!all){const a=el('button','すべて表示（'+g.runs.length+'本）','all');a.onclick=()=>{open.add(k);draw()};s.append(a)}
+  return s}
+// 走行ごとのベストの推移。点が各走行、線がその時点の自己ベスト
+function paint(){for(const g of G){if(!g.c)continue;const q=canvas2d(g.c);if(!q)continue;const {g:x,w,h}=q,R=g.runs.filter(m=>m.best).reverse(),lo=Math.min(...R.map(m=>m.best)),hi=Math.min(Math.max(...R.map(m=>m.best)),lo*1.12),d=Math.max(hi-lo,.3);
+  const l=52,r=w-14,X=i=>l+8+(r-l-16)*(R.length>1?i/(R.length-1):0),Y=t=>14+(h-44)*(1-(Math.min(t,hi)-lo)/d),mu=col('mute');
+  x.font='12px system-ui,sans-serif';x.fillStyle=mu;x.strokeStyle=col('line');x.lineWidth=1;x.textAlign='right';for(const t of [lo,lo+d]){x.beginPath();x.moveTo(l,Y(t));x.lineTo(r,Y(t));x.stroke();x.fillText(tm(t),l-5,Y(t)+4)}
+  let b=1e9;const P=[];R.forEach((m,i)=>{if(i)P.push([X(i),Y(b)]);b=Math.min(b,m.best);P.push([X(i),Y(b)])});poly(x,P,p=>p,col('good'),2);
+  R.forEach((m,i)=>{x.beginPath();x.arc(X(i),Y(m.best),m===g.best?5:3.5,0,7);x.fillStyle=col(m===g.best?'good':'b');x.fill()});
+  const s=m=>{const w=new Date(m.abs*1000);return String(w.getFullYear()).slice(2)+'/'+md(m.abs)};x.fillStyle=mu;x.textAlign='left';x.fillText(s(R[0]),l,h-8);x.textAlign='center';x.fillText('下ほど速い',(l+r)/2,h-8);x.textAlign='right';x.fillText(s(R[R.length-1]),r,h-8)}}
+new ResizeObserver(()=>requestAnimationFrame(paint)).observe($('list'));matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
+
+// ===== 走行を開く・消す =====
+const TO=[['Log Player','log','log.html'],['Log Diff の今日','dayNow','day.html'],['Log Diff の過去','dayPast','day.html'],['Dual Player の A','duoA','dual.html'],['Dual Player の B','duoB','dual.html']];
+function show(m){sel=m;$('runT').textContent=dy(m.abs)+' '+hm(m.abs)+'〜'+hm(m.end);$('runS').textContent=[m.best?'ベスト '+tm(m.best)+'（'+m.bestN+'周目）':'',m.name].filter(Boolean).join('　');$('runDel').textContent='消す';delete $('runDel').dataset.arm;$('runD').showModal()}
+$('runB').append(...TO.map(([n,k,url])=>{const b=el('button',n);b.onclick=async()=>{const r=await garage.get(sel.id),v=garage.video(sel.id),u=v?'https://youtu.be/'+v:'';if(!r||!await dbSet(k,r)){$('runD').close();say('開けませんでした。端末の空き容量を確認してください。',true);return}
+  if(k==='log')LS.set('logUrl',u);if(k.startsWith('duo')){LS.set('duoLap'+k.slice(3),'');LS.set('duoUrl'+k.slice(3),u)}location.href=url};return b}));
+$('runDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと消す';return}await garage.remove(sel.id);$('runD').close();say('');draw()};
+$('runX').onclick=()=>$('runD').close();
+$('nmX').onclick=()=>$('nmD').close();
+$('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=garageNames().filter(n=>!sameCourse(n,sel));if(v)l.push({n:v,la:sel.la,lo:sel.lo,len:sel.len});LS.set('garageNames',JSON.stringify(l));$('nmD').close();draw()};
+
+// ===== 入れる =====
+$('plus').onclick=$('imp').onclick=()=>$('fAny').click();
+$('fAny').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  const n={new:0,more:0,same:0,bad:0},no=[],crs=[],recs=[];say('読み込んでいます…');
+  try{for(const f of fs){const q='「'+f.name+'」';if(f.size>1e9){no.push(q+'は大きすぎます。');continue}const b=await f.arrayBuffer();let z;
+      try{z=await garageRead(b)}catch(x){no.push(typeof x==='string'?x:q+'は壊れているようです。');continue}
+      if(z){const r=await garageImport(z,(i,t)=>say('読み込んでいます… '+i+' / '+t));for(const k in n)n[k]+=r[k];continue}
+      if(isDump(b,extOf(f.name))){const runs=parseDump(b);if(!runs.length)no.push(q+'には走行の記録が見つかりませんでした。');for(const r of runs)recs.push({name:f.name+' '+md(r.when)+' '+hm(r.when),b:toBon4(r)});continue}
+      let why='';const r=await inspect(f,null).catch(x=>{why=typeof x==='string'?x:'';return {}});
+      if(r.kind==='log')recs.push({name:f.name,b:r.buf});else if(r.kind==='rc')recs.push({rc:{name:f.name,d:r.data}});else if(r.kind)crs.push({kind:r.kind,name:f.name,data:r.data});else no.push(q+'は走行ログとして読み取れません。'+why)}
+    if(crs.length&&!await courses.add(crs))throw NOT_SAVED;
+    recs.sort((a,b)=>!a.b-!b.b);let i=0;for(const r of recs){say('読み込んでいます… '+(++i)+' / '+recs.length);await new Promise(q=>setTimeout(q));let s='bad';try{s=await garage.keep(r)}catch(x){}if(s===null)throw NOT_SAVED;n[s]++}
+    await garage.refresh();
+    say([n.new?n.new+'本を追加しました。':'',n.more?n.more+'本に、足りなかったデータを足しました。':'',n.same?n.same+'本はすでに入っています。':'',n.bad?n.bad+'本は読み取れませんでした。':'',crs.length?'コース図と計測線を'+crs.length+'件入れました。':'',...no].filter(Boolean).join(' ')||'追加するものはありませんでした。',no.length||n.bad)}
+  catch(x){say(typeof x==='string'?x:'読み込めませんでした。',true)}draw()};
+
+// ===== 書き出す =====
+// 共有の画面は押した直後にしか出せないので、先にファイルを作ってから、もう一度押してもらう
+$('exp').onclick=$('needB').onclick=async()=>{made=null;$('outS').hidden=$('outF').hidden=true;$('outT').textContent='作っています…';$('outD').showModal();
+  try{made=await garageExport((i,n)=>{$('outT').textContent='作っています… '+i+' / '+n});const f=made.file;$('outT').textContent='できました。走行 '+made.ids.length+'本、'+(f.size/1e6).toFixed(1)+'MB';$('outF').hidden=false;$('outS').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(x){$('outT').textContent='書き出せませんでした。'}};
+const outDone=async t=>{await garageOut(made.ids);$('outT').textContent=t;draw()};
+$('outS').onclick=()=>navigator.share({files:[made.file]}).then(()=>outDone('共有しました。'),()=>{});
+$('outF').onclick=()=>{const a=el('a'),u=URL.createObjectURL(made.file);a.href=u;a.download=made.file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);outDone('「'+made.file.name+'」を保存しました。iPhoneやiPadでは「ファイル」の「ダウンロード」に入ります。')};
+$('outX').onclick=()=>$('outD').close();
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+
+(async()=>{
+  await courses.load();await draw();
+  // 初めて開いたときは、ほかのページで読み込み済みのログを入れる
+  if(!LS.get('garageInit')){let ok=true;for(const k of ['log','dayPast','dayNow','duoA','duoB']){const r=await dbGet(k);if(r)try{if(await garage.keep(r)===null)ok=false}catch(e){}}if(ok)LS.set('garageInit','1');await draw()}
+  await garage.refresh();draw()})();
+saveOffline('garage.html');
+}
+</script>
+</body>
+</html>

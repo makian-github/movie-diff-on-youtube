@@ -453,11 +453,56 @@ def Dualは動画がなくてもログだけで動く(e):
     g.click('#play'); g.wait_for_timeout(1200); assert float(g.inner_text('#eA')) > .8; g.click('#play'); eq(g.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
 
 
+# ===== Log Garage =====
+def garage(e, *f, files=ALL, n=None):
+    g = e.page('garage.html'); g.set_input_files('#fAny', files + F(*f)); until(g, "!document.querySelector('#msg').hidden&&!/読み込んでいます/.test(document.querySelector('#msg').textContent)", ms=20000); g.wait_for_timeout(200)
+    if n is not None: eq(g.locator('.run').count(), n)
+    return g
+
+
+run_best = lambda g: [t.replace('★ ', '') for t in g.locator('.run b').all_inner_texts()]
+
+
+@test
+def Garageはコースごとに分けて自己ベストを出す(e):
+    g = garage(e, 'old.bon4', 'new.bon4', 'long.bon4', 'away.bon4', n=4); eq(g.locator('.crs').count(), 3, '同じ場所でもレイアウトが違えば別のコース')
+    c = g.locator('.crs').filter(has_text='short').filter(has_text='2030/5/1'); eq(c.locator('.run').count(), 2); close_to([float(t.replace('★ ', '')) for t in c.locator('.run b').all_inner_texts()], [min(TRUE['new']), min(TRUE['old'])])
+    c.locator('header button').click(); g.fill('#nmI', 'テストコース'); g.click('#nmOk'); g.reload(); g.wait_for_timeout(600); assert 'テストコース' in g.inner_text('#list')
+    r = g.locator('.run').first; r.click(); g.click('#runDel'); eq(g.locator('.run').count(), 4); g.click('#runDel'); g.wait_for_timeout(300); eq(g.locator('.run').count(), 3)
+
+
+@test
+def Garageは同じ走行を二重に入れない(e):
+    g = garage(e, 'pc.bnx4', n=2); g.set_input_files('#fAny', F('new.bon4', 'old.bon4')); until(g, "/すでに/.test(document.querySelector('#msg').textContent)"); g.wait_for_timeout(200); eq(g.locator('.run').count(), 2)
+    g.set_input_files('#fAny', F('new.rcz')); until(g, "/足りなかった/.test(document.querySelector('#msg').textContent)"); g.wait_for_timeout(200); eq(g.locator('.run').count(), 2); assert 'アクセル・回転数' in g.locator('.run').first.inner_text()
+    g = garage(e, 'new.rcz', n=1); g.set_input_files('#fAny', F('new.bon4')); until(g, "/足りなかった/.test(document.querySelector('#msg').textContent)"); g.wait_for_timeout(200); eq(g.locator('.run').count(), 1); close_to([float(run_best(g)[0].split(':')[-1])], [min(TRUE['new'])])
+
+
+@test
+def ほかのページのログがGarageに入り開ける(e):
+    g = log_player(e); g.wait_for_timeout(1500); g.evaluate("k=>{localStorage.setItem('logVid_'+k,'AAAAAAAAAAA');localStorage.setItem('sync_AAAAAAAAAAA_'+k,'5.000')}", g.evaluate("dbGet('log').then(r=>parseLog(r.b).key)"))
+    g.goto(e.url + 'day.html'); g.click('#empty button') if g.is_visible('#empty button') else g.click('#body [data-open]'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(2000)
+    g.goto(e.url + 'garage.html'); until(g, "document.querySelectorAll('.run').length===2"); g.locator('.run', has_text='動画').click(); g.click('#runB >> text=Log Player'); g.wait_for_timeout(900)
+    assert g.url.endswith('log.html'); close_to(laps(g), [round(t, 2) for t in TRUE['old']]); assert 'AAAAAAAAAAA' in g.get_attribute('iframe', 'src')
+    g.goto(e.url + 'dual.html'); g.wait_for_timeout(500); g.click('#ctl [data-open]'); g.wait_for_timeout(300); eq(g.locator('#dS select').first.locator('optgroup option').count(), 2)
+
+
+@test
+def Garageを書き出して別の端末に足せる(e):
+    g = garage(e, 'old.bon4', 'new.bon4', 'new.rcz', n=2); assert '2本' in g.inner_text('#need')
+    g.evaluate("()=>{LS.set('marks_BBBBBBBBBBB','[1,2]');LS.set('logUrl','x')}"); g.click('#exp'); g.wait_for_selector('#outF', state='visible')
+    with g.expect_download() as d: g.click('#outF')
+    p = D / 'x.garage'; d.value.save_as(p); g.wait_for_timeout(300); g.click('#outX'); assert not g.is_visible('#need'); want = run_best(g)
+    h = garage(e, 'long.bon4', files=[], n=1); h.set_input_files('#fAny', str(p)); until(h, "/2本を追加/.test(document.querySelector('#msg').textContent)", ms=20000); h.wait_for_timeout(300); eq(h.locator('.run').count(), 3)
+    assert set(want) <= set(run_best(h)); eq(h.evaluate("LS.get('marks_BBBBBBBBBBB')"), '[1,2]'); eq(h.evaluate("LS.get('logUrl')"), None); assert 'アクセル・回転数' in h.inner_text('#list'); assert '1本' in h.inner_text('#need')
+    h.set_input_files('#fAny', str(p)); until(h, "/2本はすでに/.test(document.querySelector('#msg').textContent)", ms=20000); p.write_bytes(p.read_bytes()[:3000]); h.set_input_files('#fAny', str(p)); until(h, "/壊れている/.test(document.querySelector('#msg').textContent)"); eq(h.locator('.run').count(), 3)
+
+
 # ===== 全ページ =====
 @test
 def 圏外でも開ける(e):
     g = log_player(e, sw=True); g.wait_for_timeout(800); assert '圏外でも開けます' in g.inner_text('#offMsg'); g.context.set_offline(True)
-    for p, q in (('log.html', '#laps button'), ('day.html', '.hd'), ('index.html', '#loadA'), ('dual.html', '#sA .pk')): g.goto(e.url + p); g.wait_for_timeout(500); assert g.locator(q).count() > 0, p
+    for p, q in (('log.html', '#laps button'), ('day.html', '.hd'), ('index.html', '#loadA'), ('dual.html', '#sA .pk'), ('garage.html', '.run')): g.goto(e.url + p); g.wait_for_timeout(500); assert g.locator(q).count() > 0, p
 
 
 @test
@@ -484,7 +529,7 @@ def 色が全ページでそろっている(e):
 @test
 def 横にはみ出さない(e):
     for w, h in ((375, 667), (834, 1100), (800, 370)):
-        for p in ('index.html', 'log.html', 'day.html', 'dual.html'):
+        for p in ('index.html', 'log.html', 'day.html', 'dual.html', 'garage.html'):
             g = e.page(p, w=w, h=h); assert g.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, (p, w)
 
 
