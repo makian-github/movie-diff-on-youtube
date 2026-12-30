@@ -187,10 +187,10 @@ function adjust(s){
     r.append(pp,b('ここで通過（記録）','pri',()=>{const t=Math.round(s.P.now()*1000)/1000;if(s.marks.every(x=>Math.abs(x-t)>.2)){setMarks(s,[...s.marks,t]);refresh()}}));A.append(r,m)}}
 
 // ===== 周と区間 =====
-const byTime=s=>lapsOf(s).filter(q=>q.T).sort((a,b)=>a.T-b.T),rank=(s,q)=>['★','2nd','3rd','4th','5th'][byTime(s).indexOf(q)]||'';
+const byTime=s=>lapsOf(s).filter(q=>q.T).sort((a,b)=>a.T-b.T),rank=(s,q)=>{const l=lapsOf(s);return ranks(l.map(x=>x.T))[l.findIndex(x=>x.n===q.n)]||''};
 const lapTxt=(s,q)=>(s.O?q.n+'周':'L'+q.n)+' '+(q.T?tm(q.T):'')+' '+(byTime(s).findIndex(x=>x.n===q.n)===0?'★':'');
-function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';const bt=byTime(s).map(q=>q.n);
-  L.replaceChildren(...lapsOf(s).map(q=>{const b=el('button');b.setAttribute('aria-pressed',q.n===s.n);b.append(el('span',(s.O?q.n+'周':'L'+q.n)),el('span',q.T?tm(q.T):'–'),el('span',['★','2nd','3rd','4th','5th'][bt.indexOf(q.n)]||''));
+function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';
+  L.replaceChildren(...lapsOf(s).map(q=>{const b=el('button');b.setAttribute('aria-pressed',q.n===s.n);b.append(el('span',(s.O?q.n+'周':'L'+q.n)),el('span',q.T?tm(q.T):'–'),el('span',rank(s,q)));
     b.onclick=()=>{s.n=q.n;LS.set('duoLap'+k,q.n);$('pl').close();running=false;cmdAll('pauseVideo');refresh();toHead()};return b}));
   if(!lapsOf(s).length){if(s.P&&!s.O){s.adj=true;ui()}else openDlg();return}
   $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c)c.scrollIntoView({block:'center'})}

@@ -11,6 +11,9 @@ const NOT_SAVED='この端末に保存できませんでした。今は使えま
 const b64e=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=c=>new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),q=>q.charCodeAt(0)));
 
+// タイムの一覧から、速い順の印（★、2nd〜5th）を作る。タイムがないもの（null など）と6番目以降は空
+const ranks=T=>{const o=T.map((t,i)=>i).filter(i=>T[i]>0).sort((a,b)=>T[a]-T[b]);return T.map((_,i)=>['★','2nd','3rd','4th','5th'][o.indexOf(i)]||'')};
+
 // ===== ラップ表（raceLive などからコピーした「周の番号とタイム」）=====
 // 結果は1周ずつの {n:周の番号, t:秒}。番号とタイムが別の行に分かれていても読める。読めないときは理由を投げる
 function parseLaps(s){

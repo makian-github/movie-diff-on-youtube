@@ -370,6 +370,14 @@ def LogPlayerでもラップ表を使える(e):
 
 
 @test
+def 周を選ぶ欄に速い順の印が出る(e):
+    g = two(e); g.evaluate("()=>LS.set('marks_SLOW_______','[0,61,121,184,243,307,369]')"); g.click('#loadA'); g.wait_for_timeout(500); eq([t.split()[2:] for t in g.locator('#selA option').all_inner_texts()[1:]], [['3rd'], ['2nd'], ['5th'], ['★'], [], ['4th'], []]); assert '2nd' in g.locator('#listA li').nth(1).inner_text()
+    T = TRUE['old']; want = [(['★', '2nd', '3rd', '4th', '5th'] + [''] * 9)[sorted(T).index(t)] for t in T]
+    g = log_player(e); eq([(t.split() + [''])[2] for t in g.locator('#ghost option').all_inner_texts()[1:]], want)
+    g = log_diff(e, now=None); g.click('#done'); g.click('#pkB'); eq([b.locator('span').nth(3).inner_text() for b in g.locator('#plL button').all()[1:]], want)
+
+
+@test
 def 開き直しても操作できる(e):
     # 前回の動画・基準点・表示が残った状態で開き直しても、すべてのボタンが動く
     g = two(e); g.click('#addA'); g.click('#addB'); g.reload(); g.wait_for_timeout(900)

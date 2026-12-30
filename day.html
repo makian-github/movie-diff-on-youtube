@@ -331,7 +331,7 @@ $('nmOk').onclick=()=>{const v=$('nmI').value.trim(),l=names().filter(n=>!near(n
 const ch={A:'',B:''};let mode='x',ks=[]; // ks：選べるログ
 const find=v=>{const [k,n]=v.split(':'),q=O[k]&&O[k].laps[n-1];return q?{k,q}:null};
 const tm=t=>t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
-const byTime=k=>[...O[k].laps].sort((a,b)=>a.T-b.T),rank=(k,q)=>['★','2nd','3rd','4th','5th'][byTime(k).indexOf(q)]||''; // ログごとの速い順
+const byTime=k=>[...O[k].laps].sort((a,b)=>a.T-b.T),rank=(k,q)=>ranks(O[k].laps.map(l=>l.T))[O[k].laps.indexOf(q)]; // ログごとの速い順
 function fill(){
   const both=O.past&&O.now;ks=!both?[O.now?'now':'past']:mode==='x'?['now','past']:[mode];
   $('mode').hidden=!both;press('#mode button','m',mode);

@@ -147,7 +147,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
     <div class="pick"><b>A</b><select id="selA" aria-label="Aの基準点"></select><button id="cueA" aria-label="Aを頭出し">頭出し</button></div>
     <div class="pick b"><b>B</b><select id="selB" aria-label="Bの基準点"></select><button id="cueB" aria-label="Bを頭出し">頭出し</button></div>
     <label class="chk"><input type="checkbox" id="link" checked>AとBを連動</label><button class="only-c" id="shareOpen2">共有</button><button class="only-c" id="compactOff">通常表示</button></div>
-  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★は一番速いラップ）。ラップ表があれば「ラップ表から作る」で一度に記録できます。A・Bの欄か一覧で基準点を選ぶと、その位置へ移動します。「AとBを連動」が入っていると、もう片方も同じ番号へ移ります。「頭出し」は、選んである基準点へ戻るボタンです。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
+  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★、2nd〜5thは速い順）。ラップ表があれば「ラップ表から作る」で一度に記録できます。A・Bの欄か一覧で基準点を選ぶと、その位置へ移動します。「AとBを連動」が入っていると、もう片方も同じ番号へ移ります。「頭出し」は、選んである基準点へ戻るボタンです。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
 </main>
 <nav class="pages" aria-label="ほかのページ"><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
@@ -218,9 +218,9 @@ function saveMarks(k){
 }
 function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(LS.get('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
 function render(k){
-  const ol=$('list'+k),T=marks[k].map((m,i,a)=>a[i+1]?a[i+1].t-m.t:null),best=T.length>2?Math.min(...T.filter(t=>t)):0; // T：そこから始まるラップのタイム
+  const ol=$('list'+k),T=marks[k].map((m,i,a)=>a[i+1]?a[i+1].t-m.t:null),R=T.length>2?ranks(T):[]; // T：そこから始まるラップのタイム、R：速い順の印
   ol.innerHTML=marks[k].map((m,i)=>{
-    const lap='<small>'+(T[i]?'ラップ '+lapFmt(T[i])+(T[i]===best?' ★':''):'最後の通過')+'</small>';
+    const lap='<small>'+(T[i]?'ラップ '+lapFmt(T[i])+(R[i]?' '+R[i]:''):'最後の通過')+'</small>';
     return `<li class="${i===active[k]?'on':''}"><button class="go" data-i="${i}">L${i+1}　${fmt(m.t)}${lap}</button><button class="del" data-i="${i}" aria-label="L${i+1}を削除">×</button></li>`;
   }).join('');
   $('empty'+k).style.display=marks[k].length?'none':'';
@@ -228,8 +228,8 @@ function render(k){
   renderLaps();
 }
 // 基準点を選ぶ欄。タイムは、そこから始まるラップのもの
-function renderLaps(){for(const k of KS){const m=marks[k],s=$('sel'+k),T=m.map((x,i)=>m[i+1]?m[i+1].t-x.t:null),best=T.length>2?Math.min(...T.filter(t=>t)):0;
-  s.replaceChildren(new Option(m.length?'選ぶ…':'基準点なし',''),...m.map((_,i)=>new Option('L'+(i+1)+(T[i]?' '+lapTm(T[i])+(T[i]===best?' ★':''):''),i)));s.value=active[k]>=0?active[k]:'';s.disabled=!m.length;$('cue'+k).disabled=mk(k)==null}}
+function renderLaps(){for(const k of KS){const m=marks[k],s=$('sel'+k),T=m.map((x,i)=>m[i+1]?m[i+1].t-x.t:null),R=T.length>2?ranks(T):[];
+  s.replaceChildren(new Option(m.length?'選ぶ…':'基準点なし',''),...m.map((_,i)=>new Option('L'+(i+1)+(T[i]?' '+lapTm(T[i])+(R[i]?' '+R[i]:''):''),i)));s.value=active[k]>=0?active[k]:'';s.disabled=!m.length;$('cue'+k).disabled=mk(k)==null}}
 const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 
 function selectMark(k,i){
