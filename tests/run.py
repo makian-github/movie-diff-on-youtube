@@ -479,6 +479,21 @@ def Garageは同じ走行を二重に入れない(e):
 
 
 @test
+def Garageに車を入れて車ごとに自己ベストを出す(e):
+    g = garage(e, 'old.bon4', 'new.bon4', 'long.bon4', n=3); assert '3本' in g.inner_text('#noCar'); g.click('#noCarB'); r = g.locator('#carL .car'); eq(r.count(), 3)
+    r.nth(0).locator('select').select_option('+'); r.nth(0).locator('input').fill('GRカート'); r.nth(0).locator('input').press('Enter'); assert 'GRカート' in r.nth(2).inner_text()
+    r.nth(1).locator('select').select_option('+'); r.nth(1).locator('input').fill('S2000'); g.click('#carOk'); g.wait_for_timeout(400); assert '1本' in g.inner_text('#noCar')
+    c = g.locator('.crs').filter(has_text='short'); eq(c.locator('.run').count(), 1); assert '2030/5/1' in c.inner_text()
+    c.locator('.cars button', has_text='未設定').click(); g.wait_for_timeout(200); assert '2030/4/1' in c.locator('.run').inner_text(); c.locator('.run').click()
+    eq(g.locator('#runC option').all_inner_texts(), ['未設定', 'S2000', 'GRカート', '自由に入力…']); g.select_option('#runC select', '+'); g.fill('#runC input', 'Ｎ35'); g.click('#runX'); g.wait_for_timeout(400); assert not g.is_visible('#noCar')
+    g.reload(); g.wait_for_timeout(600); eq(sorted(g.evaluate('garage.list().then(l=>l.map(m=>m.car))')), sorted(['S2000', 'GRカート', 'Ｎ35']))
+    g.locator('.run', has_text='2030/6/1').click(); g.select_option('#runC select', '+'); g.fill('#runC input', 'n35'); g.click('#runX'); g.wait_for_timeout(400); eq(sorted(g.evaluate('garage.list().then(l=>l.map(m=>m.car))')), ['S2000', 'Ｎ35', 'Ｎ35'], '表記ゆれは同じ車にする')
+    g.click('#exp'); g.wait_for_selector('#outF', state='visible')
+    with g.expect_download() as d: g.click('#outF')
+    p = D / 'car.garage'; d.value.save_as(p); h = garage(e, 'old.bon4', n=1); h.set_input_files('#fAny', str(p)); until(h, "/2本を追加/.test(document.querySelector('#msg').textContent)", ms=20000); eq(h.evaluate('garage.list().then(l=>l.filter(m=>!m.car).length)'), 0)
+
+
+@test
 def ほかのページのログがGarageに入り開ける(e):
     g = log_player(e); g.wait_for_timeout(1500); g.evaluate("k=>{localStorage.setItem('logVid_'+k,'AAAAAAAAAAA');localStorage.setItem('sync_AAAAAAAAAAA_'+k,'5.000')}", g.evaluate("dbGet('log').then(r=>parseLog(r.b).key)"))
     g.goto(e.url + 'day.html'); g.click('#empty button') if g.is_visible('#empty button') else g.click('#body [data-open]'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(2000)
