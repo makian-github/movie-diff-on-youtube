@@ -50,6 +50,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 .scroll button{flex:none;min-height:40px;padding:3px 9px;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
 .scroll button small{display:block;font-size:12px;color:var(--mute)}
 .scroll button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.scroll button.on small{color:var(--on)}
+#cnr{align-items:center}#cnr span{flex:none;font-size:13px;color:var(--mute);margin-right:2px}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
 .sync{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
 .sync p,dialog p{margin:0}
@@ -139,6 +140,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <canvas id="chart" role="img" aria-label="距離ごとの車速・アクセル・回転数。赤が今の周、青が基準の周"></canvas>
   <div class="seek"><button class="pri" id="play">再生</button><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="再生位置"><span id="now">0:00.0</span></div>
   <div class="scroll" id="laps"></div>
+  <div class="scroll" id="cnr" role="group" aria-label="コーナーを繰り返し再生" hidden></div>
   <div class="row tools">
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
     <button id="tbl" hidden>ラップ表から作る</button><button id="share" hidden>共有</button><button id="resync" hidden>同期をやり直す</button><button data-open>読み込み</button>
@@ -179,6 +181,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
 <script src="garage.js"></script>
+<script src="corners.js"></script>
 <script>
 {
 const msg=m=>{$('msg').textContent=m};
@@ -227,12 +230,20 @@ function matchMarks(){
 $('syncM').onclick=()=>{const o=matchMarks();if(o==null)return;setSync(o,L.laps.find(q=>q.s+o>=0)||L.laps[0]);P.seek(T+offset);msg('動画の基準点とログのラップタイムを突き合わせて同期しました。ずれていたら「同期をやり直す」で合わせ直せます。')};
 const playing=()=>P?P.state===1:run;
 function seekLog(s){if(!L)return;T=clamp(s,0,L.t.at(-1));if(synced())P.seek(T+offset)}
+// ===== コーナーの繰り返し再生：選んだ周の、選んだコーナーの1秒前から0.5秒後まで =====
+let CN=[],lp=-1,lpN=1,lpAt=0; // CN：コーナー、lp：繰り返すコーナーの番号（-1はなし）、lpN：その周、lpAt：最後に頭へ戻した時刻
+const lpR=()=>{const q=L.laps[lpN-1],c=CN[lp],t=m=>q.s+pick(q.p,'m',m).t;return [Math.max(q.s+.01,t(c.a)-1),Math.min(q.e-.02,t(c.b)+.5)]};
+const drawCn=()=>{$('cnr').hidden=!L||!CN.length||!!P&&(!synced()||redo);$('cnr').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===lp))};
+function setLp(i,n){lp=i;drawn='';if(i>=0){lpN=n;lpAt=performance.now();seekLog(lpR()[0]);if(P)P.cmd('playVideo');else run=true}drawCn()}
+$('cnr').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.c;setLp(i===lp?-1:i,(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
+// 位置を大きく動かしたら、繰り返しをやめる
+const lpOut=()=>{if(lp<0)return;const [a,b]=lpR();if(T<a-1||T>b+1)setLp(-1)};
 function ui(){
-  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('tbl').hidden=!P||!!L;$('syncM').hidden=$('sync').hidden||matchMarks()==null;drawVM();$('view').hidden=!L;drawZoom();drawMs();
+  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('tbl').hidden=!P||!!L;$('syncM').hidden=$('sync').hidden||matchMarks()==null;drawVM();drawCn();$('view').hidden=!L;drawZoom();drawMs();
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
   if(P&&L&&offset==null)seekLog(L.laps[$('syncLap').value-1||0].s)}
 $('play').onclick=()=>{if(P){if(synced()&&T+offset<0)T=Math.max(T,-offset);P.cmd(P.state===1?'pauseVideo':'playVideo')}else if(L){if(T>=L.t.at(-1))T=0;run=!run}else $('dlg').showModal()};
-$('seek').oninput=e=>{if(P&&!L){P.seek(+e.target.value);return}if(P&&!synced()){msg('先に動画とログを同期してください');return}seekLog(+e.target.value)};$('seek').onchange=()=>{drawn=''};
+$('seek').oninput=e=>{if(P&&!L){P.seek(+e.target.value);return}if(P&&!synced()){msg('先に動画とログを同期してください');return}seekLog(+e.target.value);lpOut()};$('seek').onchange=()=>{drawn=''};
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(P&&!synced())P.seek(P.now()+ +b.dataset.s);else seekLog(T+ +b.dataset.s)});
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{if(!P)return;P.cmd('pauseVideo');P.seek(P.now()+ +b.dataset.n)});
 $('rate').onchange=()=>{if(P)P.setRate(+$('rate').value)};
@@ -241,7 +252,7 @@ const setSync=(o,q)=>{offset=o;LS.set(offKey(),o.toFixed(3));LS.set('logVid_'+L.
 $('syncGo').onclick=()=>{const q=L.laps[$('syncLap').value-1];setSync(P.now()-q.s,q);msg(q.n+'周目で同期しました。ずれていたら「同期をやり直す」で合わせ直せます。')};
 $('resync').onclick=()=>{redo=true;const c=lapAt(T);if(c)$('syncLap').value=c.n;ui()};
 $('syncNo').onclick=()=>{redo=false;ui()};
-$('laps').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!L){if(P)P.seek(VM[b.dataset.i-1]);return}if(P&&!synced()){$('syncLap').value=b.dataset.i;ui();return}seekLog(L.laps[b.dataset.i-1].s)};
+$('laps').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!L){if(P)P.seek(VM[b.dataset.i-1]);return}if(P&&!synced()){$('syncLap').value=b.dataset.i;ui();return}if(lp>=0){setLp(lp,+b.dataset.i);return}seekLog(L.laps[b.dataset.i-1].s)};
 $('ghost').onchange=()=>{ghostN=+$('ghost').value};
 // 「車を追う」の表示倍率。100%は短いほうの辺が約90m
 const ZOOMS=[50,75,100,150,200];let zi=ZOOMS.indexOf(+LS.get('logZoom'));if(zi<0)zi=2;
@@ -285,11 +296,12 @@ let mt=LS.get('logCh')||'v';const mk=()=>L&&L.more.includes(mt)?mt:'v';
 document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mt=b.dataset.mt;LS.set('logCh',mt);drawn='';drawMs()});
 const drawMs=()=>{document.querySelector('.ms').hidden=!L||!L.more.length;press('[data-mt]','mt',mk());for(const k of ['thr','rpm']){const on=!!L&&L.more.includes(k);$(k+'B').hidden=!on;document.querySelector('[data-mt='+k+']').hidden=!on}$('gearB').hidden=!L||!L.laps.some(q=>q.p.some(p=>isFinite(p.gear)))};
 function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M=mk(),mm=METRIC[M],top=o=>o?o.p.reduce((a,p)=>p[M]>a?p[M]:a,0):0;const {g,w,h}=q,l=30,b=16,mx=M==='v'?Math.ceil(top(L.best)/20)*20+10:M==='thr'?104:(Math.max(top(L.best),top(lap),top(gh))/1000+.3)*1.6,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
+  if(lp>=0){g.globalAlpha=.12;g.fillStyle=C.ink;g.fillRect(X(CN[lp].a),4,X(CN[lp].b)-X(CN[lp].a),h-b-4);g.globalAlpha=1}
   gridY(g,l,w-6,Y,0,M==='rpm'?mx/1.6:mx,mm.st,C.line,C.mute);
   g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',X(m),h-3);
   const at=a=>[X(a.m),Y(a[M]/mm.k)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}
   if(M==='rpm'){if(gh)gearBand(g,gearRuns(gh.p),X,0,L.len,2,C.b);if(lap)gearBand(g,gearRuns(lap.p),X,0,L.len,gh?18:2,C.acc)}}
-{let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t))};
+{let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t));lpOut()};
 c.onpointerdown=e=>{q=L&&!(P&&!synced())?lapAt(T):null;if(q&&e.pointerType==='mouse')c.setPointerCapture(e.pointerId);if(e.pointerType==='mouse')go(e)};
 c.onpointermove=e=>{if(q&&e.buttons)go(e)};c.onpointerup=e=>{go(e);q=null};c.onpointercancel=()=>{q=null}}
 let shown=null;
@@ -301,6 +313,7 @@ function frame(ts){
   const d=Math.min(.2,(ts-lt)/1000);lt=ts;
   if(L){
     if(synced()&&!redo)T=clamp(P.now()-offset,0,L.t.at(-1));else if(!P&&run){T+=d*+$('rate').value;if(T>=L.t.at(-1)){T=L.t.at(-1);run=false}}
+    if(lp>=0&&!redo&&playing()&&ts-lpAt>800){const [a,b]=lpR();if(T>=b){lpAt=ts;seekLog(a);if(!P)run=true}}
     // 前と同じなら描かない（停止中の電池の消費を抑える）
     const state=[T,ghostN,$('view').value,zi].join();if(state!==drawn){drawn=state;show()}}
   else if(P){const t=P.now();if(t!==VM.at){VM.at=t;showVideo()}}
@@ -320,9 +333,9 @@ function onLap(n){if(n!==shown){shown=n;$('laps').querySelectorAll('button').for
 // ===== 読み込み =====
 const empty=()=>({rec:null,log:null,logName:'',saved:true});let raw=empty(),crs=null,ownPick=false; // crs：このログに使うコース図（courses.resolve の結果）、ownPick：共有の指定より自分の選択を使う
 function rebuild(){
-  if(!raw.log){L=crs=null;ui();return}
+  lp=-1;CN=[];if(!raw.log){L=crs=null;ui();return}
   const f=need&&!ownPick&&need.f.log.h===raw.log.key?need.f:{};
-  crs=courses.resolve(raw.log,{pth:f.pth&&f.pth.h,cln:f.cln&&f.cln.h});L=build(raw.log,crs.crs);const R=ranks(L.laps.map(q=>q.T));shown=null;drawn='';run=false;ghostN=L.best.n;
+  crs=courses.resolve(raw.log,{pth:f.pth&&f.pth.h,cln:f.cln&&f.cln.h});L=build(raw.log,crs.crs);CN=corners(L);$('cnr').replaceChildren(el('span','繰り返す'),...CN.map((c,i)=>{const b=el('button',cornerLabel(L,CN,i));b.dataset.c=i;return b}));const R=ranks(L.laps.map(q=>q.T));shown=null;drawn='';run=false;ghostN=L.best.n;
   $('laps').replaceChildren(...L.laps.map(q=>{const b=el('button',q.n+'周',q===L.best?'fast':'');b.dataset.i=q.n;b.append(el('small',q.T.toFixed(2)));return b}));
   $('syncLap').replaceChildren(...L.laps.map(q=>new Option(q.n+'周目の開始',q.n)));
   $('ghost').replaceChildren(new Option('なし',0),...L.laps.map((q,i)=>new Option(q.n+'周 '+q.T.toFixed(2)+(R[i]?' '+R[i]:''),q.n)));$('ghost').value=ghostN;

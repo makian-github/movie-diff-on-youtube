@@ -303,7 +303,7 @@ function draw(){
     if(r.i===open){const m=el('div','','more'),H=el('div','','spH'),c=el('canvas'),b=el('button','コーナーに名前を付ける');H.append(el('div','','cur'));
       if(B){const z=el('div','','al');z.setAttribute('role','group');z.setAttribute('aria-label','2周のそろえ方');for(const [k,t] of [['m','位置'],['t','時間']]){const q=el('button',t);q.dataset.a=k;z.append(q)}H.append(z)}
       c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>rename(r.i);
-      const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'),b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
+      const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'));if([A,B].some(w=>w&&vidOf(w.k))){const v=el('button','動画で見る');v.onclick=()=>goVideo(r);m.append(v)}m.append(b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
     return it}));
   const cross=B&&A.k!==B.k;const hasP=w=>O[w.k].more.length>0;$('note').textContent=alone+(B&&hasP(A)!==hasP(B)?'アクセルと回転数のコメントは、両方の周にRaceChronoのデータがあるときに出ます。':'')+(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMs();drawMap();drawSpeed()}
@@ -315,6 +315,11 @@ $('tellB').onclick=()=>{$('tellM').textContent='';$('tell').showModal();fillTell
 $('tellQ').oninput=fillTell;$('tellX').onclick=()=>$('tell').close();
 $('tellC').onclick=async()=>{try{await navigator.clipboard.writeText($('tellT').value);$('tellM').textContent='コピーしました。Claudeのチャットに貼り付けて送ってください。'}catch(e){$('tellT').select();$('tellM').textContent='選択したので、手動でコピーしてください。'}};
 if(navigator.share){$('tellS').hidden=false;$('tellS').onclick=()=>navigator.share({text:$('tellT').value}).catch(()=>{})}
+// いま比べている2周を Dual Player に入れて、そのコーナーを繰り返し見る。どちらかの走行に動画が付いているときだけ
+const vidOf=k=>{const i=raw[k].log.key;return garage.synced(i)||garage.before(i)||''};
+async function goVideo(r){
+  for(const [s,w] of [['A',A],['B',B]]){const v=w&&vidOf(w.k);if(!await dbSet('duo'+s,w?raw[w.k].rec:null)){$('note').textContent='開けませんでした。端末の空き容量を確認してください。';return}LS.set('duoUrl'+s,v?'https://youtu.be/'+v:'');LS.set('duoLap'+s,w?w.q.n:'')}
+  LS.set('duoGo',JSON.stringify({m:(r.c.s+r.c.e)/2}));location.href='dual.html'}
 let nmi=-1;
 function rename(i){nmi=i;$('nmT').textContent=(i+1)+'コーナーの名前';const n=names().find(n=>near(n,cs[i]));$('nmI').value=n?n.n:'';$('nm').showModal()}
 $('nmNo').onclick=()=>$('nm').close();

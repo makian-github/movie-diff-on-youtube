@@ -73,7 +73,7 @@ main{--h:100dvh;gap:6px 8px;padding:6px 8px;min-height:calc(var(--h) + 60px);gri
 <div class="box" id="num"><table><tr><th>車速</th><td id="vA">–</td><td id="vB">–</td></tr><tr data-r="thr"><th>アクセル</th><td id="tA">–</td><td id="tB">–</td></tr><tr data-r="rpm"><th>回転数</th><td id="rA">–</td><td id="rB">–</td></tr><tr data-r="gear"><th>ギア</th><td id="gA">–</td><td id="gB">–</td></tr><tr><th>経過</th><td id="eA">–</td><td id="eB">–</td></tr></table><div><div id="gap">–</div><div id="gapT"></div></div></div></div>
 <div class="box" id="gr"><div class="al ms" role="group" aria-label="グラフの値"><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="cw"><canvas id="ch" role="img" aria-label="コース上の位置ごとの値。青がA、赤がB。左右になぞると、2本の動画が同じ場所に移る"></canvas></div></div>
 <div id="segs" role="group" aria-label="見る区間"></div>
-<div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><p class="small" id="msg" role="status"></p><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
+<div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="loop" aria-pressed="false">繰り返す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><p class="small" id="msg" role="status"></p><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
 <div id="foot"><nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="diff.html">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="garage.html">Log Garage</a></nav></div>
 </main>
 <dialog id="dlg">
@@ -100,7 +100,7 @@ const msg=t=>{$('msg').textContent=t},say=t=>{$('err').textContent=t;$('err').sc
 // 片側ずつの状態。P：動画（なければログだけで動く時計）、rec/log：走行ログ、O：解析結果、off：動画の時刻＝ログの時刻＋off、
 // marks：ログがないときに手で記録した計測線の通過時刻、n：選んだ周の番号、ref：最後に2台をそろえたときの、周の中の時刻
 const S={};for(const k of KS)S[k]={k,vid:null,P:null,rec:null,log:null,name:'',O:null,off:null,marks:[],n:1,ref:0,adj:false,done:false,mute:k==='B'};
-let base=null,cs=[],crs=null,open=-1,running=false,follow=LS.get('duoFol')==='1',mt=LS.get('duoCh')||'v',drawn='';
+let base=null,cs=[],crs=null,open=-1,running=false,follow=LS.get('duoFol')==='1',mt=LS.get('duoCh')||'v',drawn='',loop=LS.get('duoLoop')==='1',again=0; // again：繰り返しで、頭から始める時刻（0は待っていない）
 
 // ===== 画面の部品（左右で同じもの） =====
 for(const k of KS){
@@ -124,7 +124,7 @@ const seg=()=>open>=0?cs[open]:null;
 // 区間の頭と終わり。ログがない側は、相手の経過時間を使う
 const t0=s=>!seg()?0:s.O?atM(s,seg().a):S[other[s.k]].O&&lap(S[other[s.k]])?atM(S[other[s.k]],seg().a):0;
 const t1=s=>{const c=seg(),o=S[other[s.k]];return s.O?(c?atM(s,c.b):lap(s).T):c&&o.O&&lap(o)?atM(o,c.b):lap(s).T||(o.O&&lap(o)?lap(o).T:1e9)};
-const goLap=(s,t)=>{const v=vStart(s)+t;if(v<-.5)msg(s.k+'のこの周は、動画が始まる前です。別の周を選んでください。');s.P.seek(v);s.done=false};
+const goLap=(s,t)=>{const v=vStart(s)+t;if(v<-.5)msg(s.k+'のこの周は、動画が始まる前です。別の周を選んでください。');s.P.seek(v);s.done=false;again=0};
 const both=l=>l.length===2&&l.every(s=>s.O);
 
 // ===== 動画とログだけの時計 =====
@@ -152,10 +152,14 @@ const cmdAll=f=>live().forEach(s=>s.P.cmd(f));
 function toHead(){for(const s of live()){s.ref=t0(s);goLap(s,s.ref)}}
 $('play').onclick=()=>{
   const l=live();if(!l.length){need();return}
+  if(again){again=0;return}
   if(l.some(s=>s.P.state===1)){running=false;cmdAll('pauseVideo');return}
   // 区間の外にいるか、終わりまで見終わっていたら、頭からそろえて始める
   if(l.some(s=>lt(s)<t0(s)-.3||lt(s)>t1(s)+1.5)||l.every(s=>lt(s)>=t1(s)-.1))toHead();
-  l.forEach(s=>{s.done=lt(s)>=t1(s)-.05});running=true;l.filter(s=>!s.done).forEach(s=>s.P.cmd('playVideo'))};
+  start()};
+function start(){const l=live();l.forEach(s=>{s.done=lt(s)>=t1(s)-.05});running=true;l.filter(s=>!s.done).forEach(s=>s.P.cmd('playVideo'))}
+const drawLoop=()=>$('loop').setAttribute('aria-pressed',loop);drawLoop();
+$('loop').onclick=()=>{loop=!loop;again=0;LS.set('duoLoop',loop?'1':'0');drawLoop()};
 const need=()=>msg(KS.some(k=>S[k].P)?'先に、動画の「同期」で計測線を通過する瞬間を合わせてください。':'「読み込み」から、動画とログを選んでください。');
 $('head').onclick=()=>live().length?toHead():need();
 $('resync').onclick=()=>{const [a,b]=KS.map(k=>S[k]);if(!ready(a)||!ready(b)){need();return}goLap(b,b.ref+(lt(a)-a.ref))}; // Aに合わせてBを直す
@@ -164,6 +168,7 @@ $('rate').onchange=()=>KS.forEach(k=>S[k].P&&S[k].P.setRate(+$('rate').value));
 $('fol').onclick=()=>{follow=!follow;LS.set('duoFol',follow?'1':'0');drawn=''};
 document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mt=b.dataset.mt;LS.set('duoCh',mt);drawn=''});
 function setSeg(i){open=i;const go=live().some(s=>s.P.state===1);if(go)cmdAll('pauseVideo');running=false;toHead();segs();drawn=''}
+const pickSeg=i=>{setSeg(i);if(loop&&i>=0&&live().length)start()}; // 繰り返すときは、コーナーを押すとすぐ始める
 { // グラフをなぞると、2本とも同じ場所へ
   const c=$('ch');let on=false;
   const f=e=>{if(!base)return;const r=c.getBoundingClientRect(),[x0,x1]=range(),m=x0+clamp((e.clientX-r.left-GL)/(r.width-GL-GR),0,1)*(x1-x0),l=live(),o=l.find(s=>s.O);if(!o)return;
@@ -197,7 +202,7 @@ function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';
 $('plX').onclick=()=>$('pl').close();$('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
 function segs(){ // 差が大きい順。片方しかログがなければ番号順
   const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=cs.map((c,i)=>({i,d:ok?D(c):null}));if(ok)l.sort((a,b)=>b.d-a.d);
-  const mk=(i,t,d)=>{const b=el('button',t);b.setAttribute('aria-pressed',open===i);if(d!=null)b.append(el('b',sg(d,2),Math.abs(d)<.005?'':d>0?'bad':'good'));b.onclick=()=>setSeg(i);return b};
+  const mk=(i,t,d)=>{const b=el('button',t);b.setAttribute('aria-pressed',open===i);if(d!=null)b.append(el('b',sg(d,2),Math.abs(d)<.005?'':d>0?'bad':'good'));b.onclick=()=>pickSeg(i);return b};
   const [a,b]=KS.map(k=>lap(S[k]));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,cornerLabel(base,cs,q.i),q.d)))}
 
 // ===== 組み立て =====
@@ -251,8 +256,9 @@ function numbers(p){
   e.textContent=d==null?'–':Math.abs(d)<.005?'0.00秒':sg(d,2)+'秒';e.className=d==null||Math.abs(d)<.005?'':d>0?'bad':'good';$('gapT').textContent=t}
 function frame(){
   const l=live();
-  if(running){for(const s of l)if(!s.done&&s.P.state===1&&lt(s)>=t1(s)){s.P.cmd('pauseVideo');s.done=true}if(l.every(s=>s.done))running=false}
-  const on=l.some(s=>s.P.state===1),t=on?'同時停止':'同時再生';if($('play').textContent!==t)$('play').textContent=t;
+  if(running){for(const s of l)if(!s.done&&s.P.state===1&&lt(s)>=t1(s)){s.P.cmd('pauseVideo');s.done=true}if(l.length&&l.every(s=>s.done)){running=false;if(loop)again=performance.now()+600}}
+  if(again&&performance.now()>=again){toHead();start()}
+  const on=!!again||l.some(s=>s.P.state===1),t=on?'同時停止':'同時再生';if($('play').textContent!==t)$('play').textContent=t;
   const key=[open,mt,follow,...KS.map(k=>ready(S[k])?S[k].n+'/'+lt(S[k]).toFixed(3):'')].join();
   if(key!==drawn){drawn=key;const p={A:pos(S.A),B:pos(S.B)};press('[data-mt]','mt',mk());$('fol').setAttribute('aria-pressed',follow);drawMap(p);if(base)drawGraph(p);numbers(p)}
   requestAnimationFrame(frame)}
@@ -285,7 +291,10 @@ $('done').onclick=()=>{if(KS.every(k=>setUrl(k)))$('dlg').close()};
   await courses.load();const r=await Promise.all(KS.map(k=>dbGet('duo'+k)));
   KS.forEach((k,i)=>{const s=S[k];if(r[i])try{const o=openRec(r[i]);Object.assign(s,{rec:r[i],log:o.log,name:o.name,saved:true})}catch(e){}
     setMute(s,s.mute);s.url.value=LS.get('duoUrl'+k)||'';if(s.url.value)setUrl(k,true)});
-  rebuild();requestAnimationFrame(frame)})();
+  rebuild();
+  // Log Diff の「動画で見る」から来たとき：そのコーナーを開いて、繰り返しにする
+  let g=null;try{g=JSON.parse(LS.get('duoGo')||'null')}catch(e){}LS.set('duoGo','');if(g){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0){loop=true;drawLoop();setSeg(i);msg('「同時再生」を押すと、'+cornerLabel(base,cs,i)+'を繰り返します。')}}
+  requestAnimationFrame(frame)})();
 saveOffline('dual.html');
 }
 </script>
