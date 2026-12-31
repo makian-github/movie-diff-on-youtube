@@ -740,6 +740,33 @@ def Garageは1つの走行にログと動画を付けられる(e):
 
 
 @test
+def 何人かの走りが入ったログを周で分ける(e):
+    b, T = fake.bon4(fake.SHORT, [9, 9.6, 9.3, 8, 10, 9.8, 8.2, 9.5, 9.1], (2030, 8, 1, 1), stops={4: 60, 7: 45}); rc, _ = fake.racechrono(b); p, z = D / 'team.bon4', D / 'team.rcz'; p.write_bytes(b); z.write_bytes(rc)
+    g = garage(e, n=0); g.set_input_files('#fAny', [str(p), str(z)]); until(g, "document.querySelectorAll('.run').length===1&&/アクセル/.test(document.querySelector('.run').textContent)", ms=20000); L = lambda: g.evaluate("garage.list().then(l=>l.map(m=>({id:m.id,drv:m.drv||'',laps:m.laps,abs:m.abs,more:m.more.length,vid:garage.video(m)})))"); o = L()[0]
+    g.evaluate("([id])=>{LS.set('sync_abcdefghijk_'+id,'100');LS.set('logVid_'+id,'abcdefghijk');LS.set('marks_abcdefghijk','[100]');videos.keep('abcdefghijk')}", [o['id']]); g.reload(); g.wait_for_timeout(700)
+    # 止まっていた周が、はじめから区切りになっている。押すと足したり外したりできる
+    g.locator('.run').first.click(); g.click('text=周で分ける'); g.wait_for_selector('#cutL .sg'); eq(g.locator('.sg').count(), 3); eq([t.split('・')[0] for t in g.locator('.sg > div:first-child').all_inner_texts()], ['1〜3周\n3周', '4〜6周\n3周', '7〜9周\n3周'])
+    g.click('[data-n="7"]'); eq(g.inner_text('#cutOk'), '2本に分ける'); g.click('[data-n="7"]'); s = g.locator('.sg select'); s.nth(0).select_option(label='1人目'); s.nth(1).select_option(label='自分'); g.click('[data-n="5"]'); g.click('[data-n="5"]'); eq(g.locator('.sg select').nth(1).input_value(), 'c:自分', '区切りを変えても、選んだ人は残る'); g.click('#cutOk'); until(g, "document.querySelectorAll('.run').length===3")
+    q = L(); eq([m['drv'] for m in q], ['1人目', '自分', '3人目']); [close_to(m['laps'], T[i * 3:i * 3 + 3], .06) for i, m in enumerate(q)]; eq([m['more'] for m in q], [2, 2, 2], 'アクセルと回転数も分ける'); eq([m['vid'] for m in q], ['abcdefghijk'] * 3)
+    for m in q: v = float(g.evaluate("id=>LS.get('sync_abcdefghijk_'+id)", m['id'])); assert abs(v - 100 - (m['abs'] - o['abs'])) < .05, '動画との同期も引き継ぐ'
+    eq(run_best(g).count(f'{min(T[3:6]):.2f}'), 1); assert f'{min(T[3:6]):.2f}' in g.inner_text('.pb'), '自己ベストは自分の周だけ'
+    # 元のログをもう一度入れても増えない。書き出しても分かれたまま。元の1本を持つ端末に入れると、入れ替わる
+    g.set_input_files('#fAny', str(p)); until(g, "/すでに入っています/.test(document.querySelector('#msg').textContent)"); eq(len(L()), 3)
+    g.click('#exp'); g.wait_for_selector('#outF', state='visible')
+    with g.expect_download() as d: g.click('#outF')
+    f = D / 'team.garage'; d.value.save_as(f); h = e.page('garage.html'); h.set_input_files('#fAny', [str(p)] + ALL); until(h, "document.querySelectorAll('.run').length===1"); h.wait_for_timeout(500); h.set_input_files('#fAny', str(f)); until(h, "document.querySelectorAll('.run').length===3", ms=20000); eq(h.evaluate("garage.list().then(l=>l.map(m=>m.drv))"), ['1人目', '自分', '3人目'])
+
+
+@test
+def 分けた走行を元に戻せる(e):
+    b, T = fake.bon4(fake.SHORT, [9, 9.6, 9.3, 9.2, 10, 9.8], (2030, 8, 2, 1)); p = D / 'pair.bon4'; p.write_bytes(b); g = garage(e, n=0); g.set_input_files('#fAny', str(p)); until(g, "document.querySelectorAll('.run').length===1"); a = g.evaluate("garage.list()")
+    g.locator('.run').first.click(); g.click('text=周で分ける'); g.wait_for_selector('#cutL .sg'); eq(g.locator('.sg').count(), 1, '止まっていなければ、分けていない状態から'); g.click('#cutOk'); assert g.is_visible('#cutD'); g.click('[data-n="4"]'); g.click('#cutOk'); until(g, "document.querySelectorAll('.run').length===2")
+    g.click('#msg button'); until(g, "document.querySelectorAll('.run').length===1"); eq(g.evaluate("garage.list()"), a)
+    z = D / 'only.rcz'; z.write_bytes(fake.racechrono(b, hz=20)[0]); g = garage(e, n=0); g.set_input_files('#fAny', str(z)); until(g, "document.querySelectorAll('.run').length===1", ms=15000); g.locator('.run').first.click(); g.click('text=周で分ける'); g.wait_for_selector('#cutL .sg'); g.click('[data-n="3"]'); g.click('#cutOk'); until(g, "document.querySelectorAll('.run').length===2")
+    q = g.evaluate("garage.list().then(l=>l.map(m=>m.laps))"); close_to(q[0], T[:2], .1); close_to(q[1], T[2:], .1); g.set_input_files('#fAny', str(z)); until(g, "/すでに入っています/.test(document.querySelector('#msg').textContent)"); eq(g.locator('.run').count(), 2, 'RaceChronoだけの走行も分けられる')
+
+
+@test
 def ほかのページのログがGarageに入り開ける(e):
     g = log_player(e); g.wait_for_timeout(1500); g.evaluate("k=>{localStorage.setItem('logVid_'+k,'AAAAAAAAAAA');localStorage.setItem('sync_AAAAAAAAAAA_'+k,'5.000')}", g.evaluate("dbGet('log').then(r=>parseLog(r.b).key)"))
     g.goto(e.url + 'day.html'); g.click('#empty button') if g.is_visible('#empty button') else g.click('#body [data-open]'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(2000)

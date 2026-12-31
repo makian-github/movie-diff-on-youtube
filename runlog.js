@@ -13,15 +13,17 @@ const dbSet=async(k,v)=>!!await dbDo('readwrite',s=>v==null?s.delete(k):s.put(v,
 // ===== ログの読み取り（.bon4：先頭8バイト＋26バイト×記録数） =====
 function parseLog(buf){
   const d=new DataView(buf),n=Math.floor((buf.byteLength-8)/26);if(n<100)throw 'ログが短すぎるか、形式が違います';
-  const t=[],la=[],lo=[],v=[];let day=0,prev=-1,when=0,abs=0;
+  const t=[],la=[],lo=[],v=[],ix=[];let day=0,prev=-1,when=0,abs=0;
   for(let i=0;i<n;i++){const o=8+i*26,yr=d.getUint16(o+18,true),h=d.getUint8(o+22),mi=d.getUint8(o+23),s=d.getUint8(o+24),c=d.getUint8(o+25);
     if(yr<2000||yr>2100||h>23||mi>59||s>60||c>99){if(i<50)throw 'この形式のログは読み取れません（.bon4 か .bnx4 を選んでください）';continue}
     let T=h*3600+mi*60+s+c/100+day;if(prev>=0&&T<prev-43200){day+=86400;T+=86400}if(T<=prev)continue;prev=T;
     if(!when){when=Date.UTC(yr,d.getUint8(o+20)-1,d.getUint8(o+21),h,mi,s);abs=when/1000+c/100} // ログの時刻は世界標準時
-    t.push(T);v.push(d.getUint16(o+2,true)*.036);la.push(d.getInt32(o+4,true)/1e7);lo.push(d.getInt32(o+8,true)/1e7)}
+    ix.push(i);t.push(T);v.push(d.getUint16(o+2,true)*.036);la.push(d.getInt32(o+4,true)/1e7);lo.push(d.getInt32(o+8,true)/1e7)}
   if(t.length<100)throw 'この形式のログは読み取れません';
-  const t0=t[0];return {t:t.map(q=>q-t0),la,lo,v,key:buf.byteLength+'_'+t0.toFixed(2),when,abs}
+  const t0=t[0];return {t:t.map(q=>q-t0),la,lo,v,ix,key:buf.byteLength+'_'+t0.toFixed(2),when,abs}
 }
+// .bon4 の一部（ログの始まりから a〜b 秒）だけの .bon4 を作る
+function cutBon4(buf,a,b){const l=parseLog(buf);let i=0,j=l.t.length-1;while(i<j&&l.t[i]<a)i++;while(j>i&&l.t[j]>b)j--;const u=new Uint8Array(buf),p=8+l.ix[i]*26,q=8+(l.ix[j]+1)*26,r=new Uint8Array(8+q-p);r.set(u.subarray(0,8));r.set(u.subarray(p,q),8);return r.buffer}
 // ===== デジスパイスⅣの本体メモリの丸ごと（.bnx4） =====
 // 4096バイトごとの区画で、先頭512バイトは設定。残りに36バイトの記録が、区画をまたがずに並ぶ。走行の始まりと終わりに16バイトの区切り（AA×7 07 …）が入る
 const isDump=(b,x)=>{const u=new Uint8Array(b,0,Math.min(4,b.byteLength));return b.byteLength>=4096&&(x==='bnx4'||b.byteLength%4096===0&&u[2]===0x3f&&u[3]===0x10)};

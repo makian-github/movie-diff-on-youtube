@@ -47,6 +47,10 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 /* ホーム画面から開くと、iOSが画面の上端をぼかす。上端に色の付いた帯を固定して防ぐ */
 .goalC{display:grid;gap:3px;width:100%;text-align:left;font-size:16px;padding:10px 14px}.goalI{border-top:1px solid var(--line);padding:12px 0}.goalT{display:grid;gap:2px;margin-bottom:8px}.goalT b{font-size:26px;line-height:1.25}
 .setG{display:grid;grid-template-columns:1fr 1fr;gap:8px}.setG label{display:grid!important;gap:2px!important;font-size:14px!important;color:var(--mute)}.setG input,.setG select{max-width:none!important;width:100%!important;height:auto!important;min-height:44px!important;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.setB{display:grid;gap:8px}.setB .row{display:flex;gap:8px;align-items:center}
+/* 周で分ける */
+#cutD{width:min(640px,96vw);padding:0;max-height:92dvh}#cutD[open]{display:flex;flex-direction:column}#cutD>*{padding:0 16px}#cutD h2{padding-top:16px}#cutL{overflow-y:auto;display:grid;gap:14px;padding:14px 16px!important}#cutD .end{margin:0;padding:10px 16px 14px;border-top:1px solid var(--line)}
+.sg{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:10px 12px;display:grid;gap:8px}.sg>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.lp{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
+.lp button{min-height:44px;padding:3px 2px;font-size:15px;line-height:1.2;font-variant-numeric:tabular-nums}.lp small{display:block;font-size:12px;color:var(--mute)}.lp .st{border:2px dashed var(--acc)}.lp .st small{color:var(--acc)}.lp .cut{background:var(--ink);color:var(--bg);border-color:var(--ink)}.lp .cut small{color:inherit}
 #edge{display:none}.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}.app main{padding-top:12px}
 </style>
 </head>
@@ -75,6 +79,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
   <div class="end"><button id="runDel">消す</button><button id="runX">やめる</button><button class="pri" id="runOk">保存</button></div>
 </dialog>
 <dialog id="carD" aria-labelledby="carH"><h2 id="carH">車を入れる</h2><p class="small">日とコースごとにまとめて入れます。1本だけ違うときは、あとで一覧からその走行を押すと直せます。</p><div id="carL"></div><div class="end"><button id="carX">やめる</button><button class="pri" id="carOk">保存</button></div></dialog>
+<dialog id="cutD" aria-labelledby="cutH"><h2 id="cutH">周で分ける</h2><p class="small" id="cutT"></p><div id="cutL"></div><p id="cutE" role="alert" style="color:var(--acc)" hidden></p><div class="end"><button id="cutX">やめる</button><button class="pri" id="cutOk"></button></div></dialog>
 <dialog id="nmD" aria-labelledby="nmT"><h2 id="nmT">コースの名前</h2><input type="text" id="nmI" maxlength="40" aria-label="コースの名前"><p class="small" style="margin-top:6px">空にすると、コース図のファイル名に戻ります。</p><div class="end"><button id="nmX">やめる</button><button class="pri" id="nmOk">保存</button></div></dialog>
 <dialog id="outD" aria-labelledby="outH"><h2 id="outH">書き出し</h2><p id="outT" role="status"></p><div class="row" style="margin-top:14px"><button class="pri" id="outS" hidden>共有…</button><button id="outF" hidden>この端末に保存</button></div><div class="end"><span></span><button id="outX">閉じる</button></div></dialog>
 <script src="common.js"></script>
@@ -169,7 +174,7 @@ function show(e){
     const own=[f('走った日',ed.date),f('コース',...ed.crs.els)];l.onchange=()=>own.forEach(d=>d.hidden=!!l.value); // ログを付けたら、日付とコースはログのものを使う
     out.push(f('走行ログ（なくてもよい）',l),f('題名',ed.t),...own)}
   out.push(f('車',...ed.car.els),f('ドライバー',...ed.drv.els));
-  if(m){const w=el('p','','small');w.append(...(m.wx?[wxText(m.wx)+'（推定）　',wxCredit()]:['通信できるときに自動で入ります']));out.push(f('天気',w),f('空気圧と減衰（入れるとすぐ保存します）',setBox(m,prevSet(E,e))))}$('F').replaceChildren(...out);
+  if(m){const w=el('p','','small');w.append(...(m.wx?[wxText(m.wx)+'（推定）　',wxCredit()]:['通信できるときに自動で入ります']));out.push(f('天気',w),f('空気圧と減衰（入れるとすぐ保存します）',setBox(m,prevSet(E,e))));if(m.laps.length>1){const b=el('button','周で分ける');b.onclick=()=>openCut(e);out.push(f('何人かの走りが1本に入っているとき',b))}}$('F').replaceChildren(...out);
   $('runT').textContent=!e?'動画のURLで入れる':m?when(e)+'〜'+hm(m.end):q.t||'題名なし';$('runS').textContent=!e?'':(m?[m.best?'ベスト '+tm(m.best)+'（'+m.bestN+'周目）':'',m.name,e.v&&q.t]:[when(e),q.ch,YT+e.v]).filter(Boolean).join('　');
   $('runO').hidden=$('runDel').hidden=!e;$('runE').hidden=true;$('runDel').textContent='消す';delete $('runDel').dataset.arm;if(e)$('runB').replaceChildren(...goBtns(e));$('runD').showModal()}
 // 入力を保存する。変わっていなければ何もしない。結果：動画ID（なければ空）、保存できなければ null
@@ -198,6 +203,25 @@ function goBtns(e){
 async function openDigest(e){
   if(await save()===null)return;$('runD').close();await draw();const c=G.find(g=>g.E.some(x=>x.m&&x.m.id===e.m.id));digestRun(e.m.id,{title:c&&c.name,changed:draw,fail:t=>say(t,true)})}
 $('runOk').onclick=async()=>{if(await save()===null)return;$('runD').close();draw().then(names)};
+// ===== 1本に入った何人かの走りを、周で分ける =====
+async function openCut(e){
+  if(await save()===null)return;let q;try{const r=await garage.get(e.m.id),{log}=openRec(r),o=build(log,courses.resolve(log).crs);
+    // 止まっていた時間（5km/h未満）。10秒より長い周は、ピットで交代したとみて区切りの候補にする
+    q=o.laps.map(l=>{let s=0;for(let i=1;i<log.t.length;i++)if(log.t[i]>l.s&&log.t[i]<=l.e&&log.v[i]<5)s+=log.t[i]-log.t[i-1];return {n:l.n,T:l.T,stop:s}});q.auto=o.auto}catch(x){say('この走行の周を読み取れませんでした。',true);$('runD').close();return}
+  const cut=new Set(q.filter(l=>l.n>1&&l.stop>=10).map(l=>l.n)),D=new Map(),known=[ME,...uniq(E.map(x=>x.drv)).filter(d=>d!==ME)],C=['var(--b)','var(--acc)','var(--good)','light-dark(#8a5a00,#e0b050)','light-dark(#7a3fb0,#c39af0)'];let S=[];
+  $('cutT').textContent=(cut.size?'止まっていた周で、仮に分けてあります。':'')+'交代した周を押すと、そこから次の人になります。もう一度押すと戻ります。'+(q.auto?'計測線が仮の位置なので、分けたあとに周の区切りがずれることがあります。':'');
+  const list=()=>{const F=[1,...[...cut].sort((a,b)=>a-b)];S=F.map((a,i)=>{const L=q.slice(a-1,(F[i+1]||q.length+1)-1),no=(i+1)+'人目',now=D.get(a)||(i?no:e.drv||ME),box=carBox(now,no+'のドライバー',o=>{const v=o.value();if(v)D.set(a,v)},uniq([...known,...F.map((_,j)=>(j+1)+'人目'),...D.values()]),'例：〇〇さん');return {from:a,L,box}});
+    $('cutL').replaceChildren(...S.map(({from,L,box},i)=>{const s=el('section','','sg'),h=el('div'),g=el('div','','lp'),last=L[L.length-1].n;s.style.setProperty('--c',C[i%C.length]);h.append(el('b',from===last?from+'周':from+'〜'+last+'周'),el('span',L.length+'周・ベスト '+tm(Math.min(...L.map(l=>l.T))),'small'));
+      for(const l of L){const b=el('button',l.n+'周',l.n===from&&i?'cut':l.stop>=10?'st':'');b.append(el('small',l.stop>=10?'停止'+(l.stop<60?Math.round(l.stop)+'秒':Math.round(l.stop/60)+'分'):tm(l.T)));b.dataset.n=l.n;if(l.n===1)b.disabled=true;else{b.setAttribute('aria-pressed',cut.has(l.n));b.setAttribute('aria-label',l.n+'周目から次の人にする');b.onclick=()=>{cut.has(l.n)?cut.delete(l.n):cut.add(l.n);const y=$('cutL').scrollTop;list();$('cutL').scrollTop=y;const z=$('cutL').querySelector('[data-n="'+l.n+'"]');if(z)z.focus({preventScroll:true})}}g.append(b)}
+      s.append(h,...box.els,g);return s}));
+    $('cutOk').textContent=S.length>1?S.length+'本に分ける':'周を選んでください'};
+  list();$('cutE').hidden=true;
+  $('cutOk').onclick=async()=>{if(S.length<2)return;$('cutOk').disabled=true;let u=null;try{u=await garage.split(e.m.id,S.map(({from,box},i)=>({from,drv:box.value()||(i+1)+'人目'})))}catch(x){}$('cutOk').disabled=false;
+    if(!u){$('cutE').textContent='分けられませんでした。1人分が短すぎるか、端末の空き容量が足りません。';$('cutE').hidden=false;return}
+    $('cutD').close();await draw();say(S.length+'本に分けました。自己ベストに入るのは、ドライバーが「自分」の走行だけです。');
+    const b=el('button','元に戻す');b.style.marginLeft='8px';b.onclick=async()=>{b.disabled=true;const ok=await garage.unsplit(u);await draw();say(ok?'元の1本に戻しました。':'元に戻せませんでした。',!ok)};$('msg').append(b);$('msg').scrollIntoView({block:'nearest'})};
+  $('runD').close();$('cutD').showModal();$('cutL').scrollTop=0}
+$('cutX').onclick=()=>$('cutD').close();
 $('runX').onclick=()=>$('runD').close();$('runD').onclose=()=>garage.busy.then(draw);
 $('runDel').onclick=async x=>{const b=x.currentTarget,{e}=ed;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと、'+(e.m&&e.v?'ログも動画の基準点も消す':e.m?'ログを消す':'動画の基準点も消す');return}
   if(e.m)await garage.remove(e.m.id);if(e.v&&!E.some(o=>o!==e&&o.v===e.v))try{for(const k of ['vid_','marks_','laps_'])localStorage.removeItem(k+e.v)}catch(q){}$('runD').close();say('');draw()};

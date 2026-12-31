@@ -52,8 +52,8 @@ def speeds(line, grip, vmax=33.0, acc=3.0, brk=7.0):
     return v
 
 
-def bon4(line, grips, start, la0=LA0, lo0=LO0):
-    """周ごとに grip（曲がる速さ）を変えて走ったログ。(中身, 計測線から計測線までの正しいラップタイム) を返す"""
+def bon4(line, grips, start, la0=LA0, lo0=LO0, stops={}):
+    """周ごとに grip（曲がる速さ）を変えて走ったログ。stops：{周: その周の途中で止まる秒数}。(中身, 計測線から計測線までの正しいラップタイム) を返す"""
     n = len(line)
     zero = min((i for i in range(n) if line[i - 1][0] < 0 <= line[i][0] and abs(line[i][1]) < 5))
     t, track, cross = 0.0, [], []
@@ -63,6 +63,7 @@ def bon4(line, grips, start, la0=LA0, lo0=LO0):
             i = (zero - 40 + j) % n  # 周の変わり目は、計測線の40m手前
             if i == zero: cross.append(t)
             track.append((t, *line[i], v[i])); t += 1 / v[i]
+            if j == n // 2 and q + 1 in stops: track.append((t, *line[i], 0)); t += stops[q + 1]; track.append((t, *line[i], 0)); t += .2
     for j in range(80):
         i = (zero - 40 + j) % n
         if i == zero: cross.append(t)

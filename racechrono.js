@@ -52,6 +52,10 @@ function tidyRc(g,ch){
   if(ch.thr)ch.thr.v=ch.thr.v.map(x=>clamp((x-THR[0])/(THR[1]-THR[0])*100,0,100));
   return {gps:g,ch,key}}
 
+// 時刻が a〜b（1970年からの秒）の部分だけにする
+function cutRc(d,a,b){const f=c=>{const k=[];c.t.forEach((t,i)=>{if(t>=a&&t<=b)k.push(i)});return Object.fromEntries(Object.entries(c).map(([n,v])=>[n,Array.isArray(v)?k.map(i=>v[i]):v]))};
+  const g=f(d.gps),ch={};for(const k in d.ch){const c=f(d.ch[k]);if(c.t.length>=20)ch[k]=c}return {gps:g,ch,key:'rc_'+Math.round((g.t[0]||a)*10)+'_'+g.t.length}}
+
 // ===== 時刻合わせ =====
 const lerpAt=(t,v,x)=>{let a=0,b=t.length-1;if(x<t[0]||x>t[b])return NaN;while(b-a>1){const m=(a+b)>>1;t[m]<=x?a=m:b=m}return t[b]-t[a]>3?NaN:v[a]+(v[b]-v[a])*(x-t[a])/((t[b]-t[a])||1)}; // 3秒より長く途切れた所は値なし
 // cost(ずれ) が一番小さくなるずれを、±w秒の中から探す
