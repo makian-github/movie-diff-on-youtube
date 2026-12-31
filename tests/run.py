@@ -367,9 +367,11 @@ def 空気圧のメモと天気が残る(e):
 def トップページにコースごとのまとめが出る(e):
     g = e.page(''); assert g.is_visible('#none'); [g.goto(e.url) or g.click(f'#go a[href="{p}"]') or g.wait_for_url('**/' + p) for p in ('garage.html', 'day.html', 'log.html', 'dual.html', 'diff.html')]
     g = garage(e, 'old.bon4', 'long.bon4', n=2); g.evaluate("garage.list().then(l=>garage.setCar([l[0].id],'S2000'))"); g.wait_for_timeout(300)
-    g.goto(e.url); until(g, "document.querySelectorAll('.crs').length===2&&!/調べています/.test(document.querySelector('#list').textContent)"); c = g.locator('.crs', has_text='S2000'); t = c.inner_text(); assert '49.08' in t and '自己ベスト' in t and 'いつも差が出る所' in t and '前回の走行' in t, t
-    eq(g.evaluate("garage.list().then(l=>l.every(m=>m.dg))"), True, '集計は残して使い回す')
+    g.goto(e.url); g.wait_for_timeout(500); eq([g.locator('.crs').count(), g.locator('.crs.on').count()], [2, 0], 'はじめは全部閉じている'); c = g.locator('.crs', has_text='S2000'); t = c.inner_text(); assert '49.08' in t and '前回' in t and 'いつも差が出る所' not in t, t
+    c.locator('.ch').click(); until(g, "document.querySelector('.crs.on')&&!/調べています/.test(document.querySelector('#list').textContent)"); t = c.inner_text(); assert '49.08' in t and '自己ベスト' in t and 'いつも差が出る所' in t and '前回の走行' in t, t
+    eq(g.evaluate("garage.list().then(l=>l.filter(m=>m.dg).length)"), 1, '開いたコースだけ集計し、残して使い回す')
     c.locator('text=前回のまとめ').click(); g.wait_for_selector('#dig'); g.locator('#dig ol button').first.click(); g.click('#digX'); g.wait_for_timeout(400); eq(g.locator('.goalC').count(), 1, 'まとめで決めた目標が、すぐに出る')
+    assert '目標1つ' in c.inner_text(); g.reload(); g.wait_for_timeout(700); eq(g.locator('.crs.on').count(), 1, '広げたコースを覚えている'); g.locator('.crs:not(.on) .ch').click(); g.wait_for_timeout(400); eq(g.locator('.crs.on').count(), 1, '1つずつ広がる'); g.locator('.crs.on .ch').click(); g.wait_for_timeout(300); eq(g.locator('.crs.on').count(), 0); g.locator('.crs').nth(1).locator('.ch').click(); g.wait_for_timeout(400)
     k = g.locator('.crs').nth(1).inner_text().split('\n')[0]; g.locator('.crs').nth(1).locator('text=走行の一覧').click(); g.wait_for_timeout(700); assert g.url.endswith('garage.html') and k in g.inner_text('#list')
     g.goto(e.url); g.click('#go .pri'); g.wait_for_timeout(600); assert g.is_visible('#dlg'); eq(g.url, e.url + 'day.html')
 

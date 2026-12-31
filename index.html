@@ -29,10 +29,12 @@ h1{font-size:20px;margin:0;padding:14px 0 10px}h2{font-size:18px;margin:0;overfl
 #go .w{grid-column:1/-1}
 @media(min-width:760px){#go{grid-template-columns:repeat(5,1fr)}#go .w{grid-column:auto}}
 #msg,#need,.none{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}#msg{border-color:var(--acc)}#need{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}#need a{color:var(--b);flex:none;padding:8px 0}
-#list{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
-.crs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+#list{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.crs{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.crs.on{border:2px solid var(--ink)}
+.crs h2{font-size:inherit}.ch{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px;align-items:center;width:100%;min-height:62px;padding:8px 14px;border:0;border-radius:0;background:transparent;text-align:left}.ch:focus-visible{outline-offset:-3px}
+.ch>span{display:grid}.ch b{font-size:18px;overflow-wrap:anywhere}.ch .small{font-weight:400}.ch .t{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.ch i{width:9px;height:9px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}.on .ch i{transform:translateY(2px) rotate(225deg)}
+.bd{display:grid;gap:10px;padding:2px 14px 14px}
 .cars{display:flex;flex-wrap:wrap;gap:6px}.cars button{min-height:38px;padding:4px 12px;font-size:15px}.cars button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-.pb{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}.pb b{font-size:34px;line-height:1.2;font-variant-numeric:tabular-nums}
 .pts{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}.pts ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}.pts li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.pts li b{font-variant-numeric:tabular-nums}.pts li .small{grid-column:1/-1}
 .crs .row button{flex:1}#more{width:100%;margin-top:12px}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(480px,94vw)}dialog::backdrop{background:rgba(0,0,0,.55)}dialog h2{margin:0 0 8px}
@@ -73,31 +75,41 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 {
 const tm=t=>t>=60?Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0'):t.toFixed(2);
 const dy=a=>{const w=new Date(a*1000);return w.getFullYear()+'/'+(w.getMonth()+1)+'/'+w.getDate()};
-const SHOW=5,RUNS=5,view={};let all=false,G=[]; // RUNS：いつも差が出る所を調べる、新しい走行の本数
+const SHOW=12,RUNS=5,view={};let all=false,G=[],open=LS.get('homeOpen'); // open：広げているコース（空はなし、null は一度も選んでいない）
+// // RUNS：いつも差が出る所を調べる、新しい走行の本数
 const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
 async function draw(){
   const E=garageEntries(await garage.list());G=garageCourses(E).filter(g=>!g.none&&g.E.some(e=>e.mine));
   $('none').hidden=G.length>0;const n=E.filter(e=>!e.out).length;$('need').hidden=!n;$('needT').textContent='書き出していない走行が '+n+'本 あります';
+  if(open==null&&G.length===1)open=G[0].k;
   $('list').replaceChildren(...(all?G:G.slice(0,SHOW)).map(card));$('more').hidden=all||G.length<=SHOW;$('more').textContent='ほかのコースも表示（'+(G.length-SHOW)+'）'}
 $('more').onclick=()=>{all=true;draw().then(calc)};
 function card(g){
-  const s=el('section','','crs'),M=g.E.filter(e=>e.mine),cs=[...new Set(M.map(e=>e.car))],now=cs.includes(view[g.k])?view[g.k]:cs[0],R=M.filter(e=>e.car===now),T=R.filter(e=>e.best),b=T.length?T.reduce((p,q)=>q.best<p.best?q:p):null,last=R.find(e=>e.abs!=null);
-  g.L=R.filter(e=>e.m&&e.best).slice(0,RUNS).map(e=>e.m);s.append(el('h2',g.name||'名前のないコース'));
-  if(cs.length>1||cs[0]){const w=el('div','','cars');for(const c of cs){const q=el('button',c||'車が未設定');q.setAttribute('aria-pressed',c===now);q.onclick=()=>{view[g.k]=c;draw().then(calc)};w.append(q)}s.append(w)}
-  const p=el('div','','pb');if(b)p.append(el('b',tm(b.best)),el('span','自己ベスト'+(b.abs==null?'':'　'+dy(b.abs)),'small'));else p.append(el('span','タイムのある走行はまだありません','small'));s.append(p);
-  if(last&&last!==b)s.append(el('p',['前回 '+dy(last.abs)+(last.best?'　'+tm(last.best):''),last.m&&wxText(last.m.wx),last.m&&setText(last.m.set)].filter(Boolean).join('・'),'small'));
-  else if(last&&last.m&&(last.m.wx||setText(last.m.set)))s.append(el('p',[wxText(last.m.wx),setText(last.m.set)].filter(Boolean).join('・'),'small'));
-  const c=g.runs&&goalCard(goalRec(g,now)||goalRec(g,''),draw);if(c)s.append(c);
-  if(g.L.length){g.box=el('div','','pts');points(g);s.append(g.box)}
+  const on=g.k===open,s=el('section','','crs'+(on?' on':'')),M=g.E.filter(e=>e.mine),cs=[...new Set(M.map(e=>e.car))],now=cs.includes(view[g.k])?view[g.k]:cs[0],R=M.filter(e=>e.car===now),T=R.filter(e=>e.best),b=T.length?T.reduce((p,q)=>q.best<p.best?q:p):null,last=R.find(e=>e.abs!=null);
+  g.L=R.filter(e=>e.m&&e.best).slice(0,RUNS).map(e=>e.m);
+  // 見出し：閉じていても、コース名・自己ベスト・前回の日が見える
+  const goal=g.runs&&(goalRec(g,now)||goalRec(g,'')),nG=goal?goal.items.length:0,h=el('h2'),hb=el('button','','ch'),nm=el('span');nm.append(el('b',g.name||'名前のないコース'),el('span',[now,last&&'前回 '+dy(last.abs),nG&&'目標'+nG+'つ'].filter(Boolean).join('・'),'small'));
+  hb.append(nm,el('span',b?tm(b.best):'–','t'),el('i'));hb.dataset.k=g.k;hb.setAttribute('aria-expanded',on);hb.onclick=()=>toggle(g.k);h.append(hb);s.append(h);if(!on)return s;
+  const B=el('div','','bd');s.append(B);
+  if(cs.length>1){const w=el('div','','cars');for(const c of cs){const q=el('button',c||'車が未設定');q.setAttribute('aria-pressed',c===now);q.onclick=()=>{view[g.k]=c;draw().then(calc)};w.append(q)}B.append(w)}
+  B.append(el('p',b?'自己ベスト'+(b.abs==null?'':'　'+dy(b.abs)):'タイムのある走行はまだありません','small'));
+  if(last&&last!==b)B.append(el('p',['前回 '+dy(last.abs)+(last.best?'　'+tm(last.best):''),last.m&&wxText(last.m.wx),last.m&&setText(last.m.set)].filter(Boolean).join('・'),'small'));
+  else if(last&&last.m&&(last.m.wx||setText(last.m.set)))B.append(el('p',[wxText(last.m.wx),setText(last.m.set)].filter(Boolean).join('・'),'small'));
+  const c=goal&&goalCard(goal,draw);if(c)B.append(c);
+  if(g.L.length){g.box=el('div','','pts');points(g);B.append(g.box)}
   const w=el('div','','row'),lm=R.find(e=>e.m&&e.best);if(lm){const q=el('button','前回のまとめ');q.onclick=()=>{say('');digestRun(lm.m.id,{title:g.name,changed:draw,fail:say})};w.append(q)}
-  const a=el('button','走行の一覧');a.onclick=()=>{location.href='garage.html#c='+encodeURIComponent(g.k)};w.append(a);s.append(w);return s}
+  const a=el('button','走行の一覧');a.onclick=()=>{location.href='garage.html#c='+encodeURIComponent(g.k)};w.append(a);B.append(w);return s}
+// 押したコースを広げ、ほかは閉じる。押した見出しは画面の同じ高さに残す
+async function toggle(k){
+  const at=()=>[...document.querySelectorAll('.ch')].find(b=>b.dataset.k===k),y=at().getBoundingClientRect().top;open=open===k?'':k;LS.set('homeOpen',open);await draw();const b=at();if(!b)return;b.focus({preventScroll:true});scrollBy(0,b.getBoundingClientRect().top-y);
+  const r=b.closest('.crs').getBoundingClientRect(),over=r.bottom-innerHeight+8;if(open&&over>0)scrollBy({top:Math.min(over,r.top-20),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});calc()}
 // いつも差が出る所
 function points(g){
   const wait=g.L.some(m=>!m.dg||m.dg.s!==dgKey(m)),r=dgSum(g.L),h=el('h3','いつも差が出る所');if(wait){g.box.replaceChildren(h,el('p','調べています…','small'));return}
   if(!r.n){g.box.replaceChildren();g.box.hidden=true;return}
   const ol=el('ol');for(const p of r.top){const li=el('li'),n=cornerNames().find(n=>Math.hypot((n.la-p.c[1])*111320,(n.lo-p.c[0])*111320*Math.cos(p.c[1]*Math.PI/180))<40);li.append(el('span',(p.i+1)+'コーナー'+(n?'（'+n.n+'）':'')),el('b',p.g.toFixed(2)+'秒'),el('span',[r.n>1?r.n+'回中'+p.hit+'回':'',p.t?p.t[0]+'（'+p.t[1]+'）':''].filter(Boolean).join('・'),'small'));ol.append(li)}
   g.box.replaceChildren(h,el('p',(r.n>1?'最近の'+r.n+'回':'前回の走行')+'で、いつもの走りとその日の最速との差（平均）','small'),r.top.length?ol:el('p','毎回同じように差が出るコーナーはありません。','small'))}
-async function calc(){for(const g of all?G:G.slice(0,SHOW))for(const m of g.L){if(m.dg&&m.dg.s===dgKey(m))continue;await new Promise(q=>setTimeout(q,30));await dgOf(m);if(g.box&&g.box.isConnected)points(g)}}
+async function calc(){for(const g of G.filter(g=>g.k===open))for(const m of g.L){if(m.dg&&m.dg.s===dgKey(m))continue;await new Promise(q=>setTimeout(q,30));await dgOf(m);if(g.box&&g.box.isConnected)points(g)}}
 (async()=>{await courses.load();await draw();await garage.link().catch(()=>{});await garage.refresh();await draw();await calc();if(await wxFill().catch(()=>false)){await draw();calc()}})();
 addEventListener('pageshow',e=>{if(e.persisted)draw().then(calc)}); // 「戻る」で戻ってきたとき
 saveOffline('./');
