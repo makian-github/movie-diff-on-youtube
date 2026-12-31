@@ -5,9 +5,24 @@ function digest(o,cs){
   const F=o.laps.filter(q=>q.T<=o.best.T*1.04),mean=a=>a.reduce((x,y)=>x+y,0)/a.length,med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n%2?s[n>>1]:(s[n/2-1]+s[n/2])/2},r={F,avg:mean(F.map(q=>q.T)),rows:null,theory:null};
   if(F.length<3)return r;
   r.rows=cs.map((c,i)=>{
-    const P=F.map(q=>{const p=part(q,c,o.len);return {q,p,x:exitPart(p,c)}}),t=P.map(z=>z.p.t),av=mean(t),b=P.reduce((x,y)=>y.p.t<x.p.t?y:x),some=f=>{const a=P.map(f).filter(v=>v!=null);return a.length*2>P.length?med(a):null};
-    return {i,c,n:b.q.n,best:b.p.t,avg:av,gain:av-b.p.t,sd:Math.sqrt(mean(t.map(v=>(v-av)**2))),tip:tipOf(c,o.len,b,med(P.map(z=>z.p.low.v)),some(z=>z.p.brk),some(z=>z.x.on),k=>med(P.map(z=>z.p.r[k].v)))}});
+    const P=F.map(q=>{const p=part(q,c,o.len);return {q,p,x:exitPart(p,c)}}),t=P.map(z=>z.p.t),av=mean(t),b=P.reduce((x,y)=>y.p.t<x.p.t?y:x),some=f=>{const a=P.map(f).filter(v=>v!=null);return a.length*2>P.length?med(a):null},bk=brakeOf(P);
+    return {i,c,bk,n:b.q.n,best:b.p.t,avg:av,gain:av-b.p.t,sd:Math.sqrt(mean(t.map(v=>(v-av)**2))),tip:tipOf(c,o.len,b,med(P.map(z=>z.p.low.v)),bk&&bk.rel==='early'?null:some(z=>z.p.brk),some(z=>z.x.on),k=>med(P.map(z=>z.p.r[k].v)))}});
   r.theory=r.rows.reduce((s,q)=>s+q.best,0);return r}
+// 減速の始まりの位置と、その区間の速さの関係。P：速い周の [{q:周, p:part の結果}]。はっきり減速する周が半分以下なら null
+// 結果：{L:[{n:周, m:位置, t:区間のタイム, v:一番遅い所の車速, lm:その地点}] 速い順, out:外れとして除いた数, md:真ん中, sd, G:[手前の組, 奥の組], rel:'early'|'late'|null 速いほう}
+function brakeOf(P){
+  const mean=a=>a.reduce((x,y)=>x+y,0)/a.length,med=a=>[...a].sort((x,y)=>x-y)[a.length>>1],A=P.filter(z=>z.p.brk!=null).map(z=>({n:z.q.n,m:z.p.brk,t:z.p.t,v:z.p.low.v,lm:z.p.low.m}));
+  if(A.length<3||A.length*2<=P.length)return null;
+  // 1周だけ大きく外れた所（前の車に詰まったなど）は除く
+  const m0=med(A.map(q=>q.m)),w=Math.max(10,4.5*med(A.map(q=>Math.abs(q.m-m0)))),L=A.filter(q=>Math.abs(q.m-m0)<=w).sort((a,b)=>a.t-b.t),n=L.length,M=L.map(q=>q.m),am=mean(M),r={L,out:A.length-n,md:med(M),sd:Math.sqrt(mean(M.map(m=>(m-am)**2))),G:null,rel:null};
+  // 周の数がなるべく同じになる位置で、手前と奥に分ける
+  let cut=null,df=1e9;for(const m of new Set(M)){const k=M.filter(x=>x<m).length,e=Math.abs(n-2*k);if(k>=3&&n-k>=3&&e<df){df=e;cut=m}}
+  if(cut==null)return r;
+  r.G=[L.filter(q=>q.m<cut),L.filter(q=>q.m>=cut)].map(g=>({L:g,t:mean(g.map(q=>q.t)),v:mean(g.map(q=>q.v)),m:mean(g.map(q=>q.m))}));
+  // 順位どうしの相関で見る（1周だけの大きな遅れに引きずられないように）。偶然では出にくい強さのときだけ、速いほうを言う
+  const rank=k=>L.map(q=>L.filter(x=>x[k]<q[k]).length+L.filter(x=>x[k]===q[k]).length/2),X=rank('m'),Y=rank('t'),xm=mean(X),ym=mean(Y),cv=(a,b)=>mean(X.map((_,i)=>(a[i]-(a===X?xm:ym))*(b[i]-(b===X?xm:ym)))),rho=cv(X,Y)/Math.sqrt(cv(X,X)*cv(Y,Y)||1),d=r.G[1].t-r.G[0].t;
+  if(n>=8&&Math.abs(rho)*Math.sqrt((n-2)/Math.max(1e-9,1-rho*rho))>=3&&Math.abs(d)>=.05&&d*rho>0)r.rel=d>0?'early':'late';
+  return r}
 // その日一番速かったときと、いつもの走りとの違いを1つ選ぶ。はっきりした違いがなければ null
 // 結果：{t:[すること, いまの値]、目標にするときの k:種類, v:目標の値, u:いつもの値, m:見る地点, d:縮める距離, w:場所の言葉}
 function tipOf(c,len,b,low,brk,on,usual){
@@ -20,6 +35,29 @@ function tipOf(c,len,b,low,brk,on,usual){
 
 // 画面。s：{o, cs, log, title, label(i):コーナーの名前, id:走行の番号, ready:保管庫に入り終わるのを待つ約束, go(行):コーナーを押したとき}
 const digTm=t=>t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
+// ブレーキ開始位置の箱。GO(ボタン, 行, 知らせの場所)：「目標にする」につなぐ、go(行)：Log Diff で比べる
+function brakeBox(d,s,box,head,GO,go){
+  const R=d.rows.filter(r=>r.bk),no=d.rows.filter(r=>!r.bk).map(r=>s.label(r.i));if(!R.length||s.log.rough)return null;
+  const fast=b=>Math.min(5,Math.ceil(b.L.length/3)),W=Math.max(8,...R.map(r=>Math.max(...r.bk.L.map(q=>Math.abs(q.m-r.bk.md))))),svg=(h,t,l)=>{const w=el('div');w.innerHTML='<svg viewBox="0 0 320 '+h+'" role="img">'+t+'</svg>';w.firstChild.setAttribute('aria-label',l);return w},
+    dots=(b,X,Y)=>b.L.map((q,i)=>{const f=i<fast(b);return [f,'<circle class="'+(f?'f':'o')+'" cx="'+X(q,i).toFixed(1)+'" cy="'+Y(q,i).toFixed(1)+'" r="'+(f?5:4)+'"/>']}).sort((a,b)=>a[0]-b[0]).map(z=>z[1]).join(''),
+    tx=(x,y,t,a)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'">'+t+'</text>',ln=(x1,y1,x2,y2)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>',key=el('div','','bkK small'),B=box(head('ブレーキ開始位置','速い'+d.F.length+'周'),key);B.id='digBk';
+  for(const t of ['区間が速い周','ほかの周']){const k=el('span');k.append(el('i'),t);key.append(k)}
+  for(const r of R){
+    const b=r.bk,nm=s.label(r.i),X=q=>160+(q.m-b.md)/W*142,N={},up=b.L.map(q=>N[q.m]=(N[q.m]||0)+1),hi=Math.max(...up),st=Math.min(6.5,38/hi),H=20+hi*st,w=el('div','','bkR'),x=el('button'),D=el('div','','bkD'),dt=b.G?Math.abs(b.G[1].t-b.G[0].t).toFixed(2):'';
+    const say=b.rel?(b.rel==='early'?'手前':'奥')+'から減速した周のほうが '+dt+'秒速い':!b.G||b.L.length<8?(b.L.length<8?'周が少ない':'位置がほとんど同じな')+'ので、速さとの関係は見られない':(b.sd>=4?'位置がばらついている。':'')+'速さとの関係ははっきりしない',y0=H-12;
+    x.append(head(nm,'いつも ±'+Math.max(1,Math.round(b.sd))+'m　▾'),svg(H+18,ln(10,H-5,310,H-5)+dots(b,X,(q,i)=>y0-(up[i]-1)*st)+tx(10,H+11,'手前','start')+tx(160,H+11,Math.round(b.md)+'m')+tx(310,H+11,'奥','end'),nm+'の減速の始まりの分布'),el('div',say));x.setAttribute('aria-expanded','false');D.hidden=true;
+    x.onclick=()=>{D.hidden=!D.hidden;x.setAttribute('aria-expanded',!D.hidden);if(D.childNodes.length)return;
+      D.append(el('span','いつもは計測線から'+Math.round(b.md)+'mで減速が始まる。'+(b.out?'大きく外れた'+b.out+'周は除いています。':''),'small'));if(!b.G)return;
+      const two=el('div','','dg2');b.G.forEach((g,i)=>{const c=el('div');c.append(el('span',(i?'奥の':'手前の')+g.L.length+'周・'+Math.round(g.m)+'m','small'),el('b',g.t.toFixed(2)+'秒'),el('span','最低 '+Math.round(g.v)+'km/h','small'));two.append(c)});D.append(two);
+      if(!b.rel)D.append(el('span','この差は、たまたま出るくらいの大きさです。','small'));
+      // 位置（横）と区間のタイム（縦、上ほど速い）
+      const ms=b.L.map(q=>q.m),a=Math.min(...ms),z=Math.max(...ms),t0=b.L[0].t,t1=b.L[b.L.length-1].t,h=Math.max(.05,t1-t0),px=q=>54+(q.m-a)/Math.max(1,z-a)*252,py=t=>14+(t-t0)/h*140,sp=[.02,.05,.1,.2,.5,1,2,5].find(v=>h/v<=4)||10;let g='';
+      for(let v=Math.ceil(t0/sp-1e-6)*sp;v<=t0+h+1e-6;v+=sp)g+=ln(48,py(v),312,py(v))+tx(42,py(v)+4,v.toFixed(sp<.1?2:1)+'秒','end');
+      D.append(svg(192,g+dots(b,px,q=>py(q.t))+tx(54,172,Math.round(a)+'m','start')+tx(306,172,Math.round(z)+'m','end')+tx(54,188,'手前','start')+tx(306,188,'奥','end'),nm+'の減速の始まりと区間タイム'));
+      const fi=b.rel?(b.rel==='early'?0:1):b.G[0].t<=b.G[1].t?0:1,f=b.G[fi],o=b.G[1-fi],f1=f.L[0],o1=o.L[o.L.length>>1],c=el('button',(fi?'奥':'手前')+'の'+f1.n+'周目と'+(fi?'手前':'奥')+'の'+o1.n+'周目を比べる');c.onclick=()=>go({...r,n:f1.n,n2:o1.n});D.append(c);
+      if(b.rel&&Math.round(f.v)-Math.round(o.v)>=1){const q=el('div','','dgH'),k=el('button','目標にする'),nt=el('p','','small');nt.setAttribute('role','status');k.setAttribute('aria-label',nm+'の車速を目標にする');q.style.flexWrap='nowrap';q.style.alignItems='center';k.style.whiteSpace='nowrap';k.style.flex='none';q.append(el('span','一番遅い所を '+Math.round(f.v)+'km/h 以上に'),k);D.append(q,nt);GO(k,{...r,tip:{k:'low',v:f.v,u:o.v,m:f1.lm,w:r.c.dip?'':'曲がりの中ほど'}},nt)}};
+    w.append(x,D);B.append(w)}
+  B.append(el('p',(no.length?no.join('、')+'は、はっきりした減速がありません。':'')+'車速から計算した、減速が始まった所です（ペダルを踏んだ所ではありません）。1周ごとの2〜3mの違いは誤差に入ります。','small'));return B}
 function showDigest(s){
   const old=$('dig');if(old)old.remove();
   const d=digest(s.o,s.cs),g=el('dialog'),box=(...x)=>{const b=el('section','','dgB');b.append(...x);return b},head=(a,b)=>{const h=el('div','','dgH');h.append(el('h3',a));if(b)h.append(el('span',b,'small'));return h},w=new Date(s.log.when);
@@ -30,6 +68,8 @@ function showDigest(s){
 #dig ol{list-style:none;margin:0;padding:0}#dig ol li{border-top:1px solid var(--line);padding:8px 0;font-size:17px;font-weight:700}#dig ol .small{display:block;font-weight:400}#dig ol li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}#dig ol button{min-height:40px;padding:4px 10px;font-size:14px}
 #digGoal>div:not(.dgH){display:grid;grid-template-columns:1.4em minmax(0,1fr);border-top:1px solid var(--line);padding:8px 0;font-size:16px}#digGoal>div .small{grid-column:2}#digGoal b.up,#digGoal b.dn{font-size:18px}
 #dig .dgR{display:grid;grid-template-columns:minmax(5.2em,auto) minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:8px 0;min-height:44px;font-variant-numeric:tabular-nums}#dig .dgR i{display:block;height:9px;border-radius:4px;background:var(--acc)}#dig .dgR .small{text-align:right}
+#dig .bkR{border-top:1px solid var(--line)}#dig .bkR>button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:10px 0 8px;font-size:15px;line-height:1.5}#dig .bkR>button .dgH{flex-wrap:nowrap}#dig svg{display:block;width:100%;height:auto}#dig svg text{font-size:11px;fill:var(--mute)}#dig svg .f{fill:var(--acc)}#dig svg .o{fill:var(--mute);fill-opacity:.5}#dig svg circle{stroke:var(--card)}#dig svg line{stroke:var(--line)}
+#dig .bkD{display:grid;gap:10px;padding:2px 0 14px}#dig .bkD .dg2{border:0;padding:0}#dig .bkD .dg2>div{background:var(--bg);border-radius:8px;padding:8px 10px}#dig .bkK{display:flex;gap:14px;flex-wrap:wrap}#dig .bkK i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--acc)}#dig .bkK span+span i{background:var(--mute);opacity:.6;width:8px;height:8px}
 #dig .small{font-size:14px;color:var(--mute);margin:0}#dig label{display:flex;align-items:center;gap:8px;font-size:15px}#dig label input{min-height:auto;width:20px;height:20px;flex:none}#dig select{min-height:38px;padding:4px 8px;font-size:16px;max-width:60%}
 #dig .dgE{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-top:1px solid var(--line)}#dig .up{color:var(--good);font-weight:700}#dig .dn{color:var(--acc);font-weight:700}`;
   const h=el('h2',s.title||'まとめ'),I=el('div','','dgI'),top=el('div','','dgH'),pb=el('p','','small'),car=el('select'),goalB=[],res=box(),memo=box(),pl=goalPlace(s.o);res.id='digGoal';memo.id='digMemo';res.hidden=memo.hidden=true;h.id='digT';pb.id='digPb';car.setAttribute('aria-label','車');car.hidden=true;
@@ -45,15 +85,16 @@ function showDigest(s){
     I.append(box(head('次に試すこと'),...(tips.length?[ol,goalN]:[el('p','どのコーナーも、いつも通りに走れています。大きく変えるなら、過去のベストの周と比べてみてください。','small')])));
     const L=box(head('コーナーの伸びしろ','平均−その日の最速。±は毎周のばらつき')),mx=Math.max(.05,by[0].gain);
     for(const r of by){const b=el('button','','dgR'),bar=el('span'),i=el('i'),v=el('span');i.style.width=Math.max(2,r.gain/mx*100)+'%';bar.append(i);v.append(el('b',r.gain.toFixed(2)),el('span','　±'+r.sd.toFixed(2),'small'));b.append(el('span',s.label(r.i)),bar,v);b.setAttribute('aria-label',s.label(r.i)+'。伸びしろ '+r.gain.toFixed(2)+'秒、ばらつき '+r.sd.toFixed(2)+'秒。押すと比べる');b.onclick=()=>{g.close();s.go(r,d)};L.append(b)}
-    L.append(el('p','押すと、一番速かった周とベストの周をそのコーナーで比べます。'+(s.log.rough?'位置の記録が粗いログなので、コーナーごとの数字は目安です。':'')+(s.o.auto?'計測線は仮の位置です。':''),'small'));I.append(L)}
+    L.append(el('p','押すと、一番速かった周とベストの周をそのコーナーで比べます。'+(s.log.rough?'位置の記録が粗いログなので、コーナーごとの数字は目安です。':'')+(s.o.auto?'計測線は仮の位置です。':''),'small'));I.append(L);
+    const bk=brakeBox(d,s,box,head,(b,r,n)=>{goalB.push([b,r,n]);goals(carNow)},r=>{g.close();s.go(r,d)});if(bk)I.append(bk)}
   else I.append(box(el('p','ベストに近い周が3周以上あると、理論ベストと、次に試すこと、コーナーの伸びしろが出ます。','small')));
   I.append(memo);const e=el('div','','dgE'),lb=el('label'),cb=el('input'),x=el('button','閉じる','pri');cb.type='checkbox';cb.checked=LS.get('digestAuto')!=='0';cb.onchange=()=>LS.set('digestAuto',cb.checked?'1':'0');lb.append(cb,'読み込んだら自動で開く');x.id='digX';x.onclick=()=>g.close();e.append(lb,x);
   g.append(st,I,e);g.onclose=()=>g.remove();document.body.append(g);g.showModal();I.scrollTop=0;
   // 目標：この走行より前に決めたものの結果と、「目標にする」ボタン
-  const goals=c=>{const abs=s.log.abs,rec=goalRec(pl,c),L=(rec?rec.items:[]).filter(q=>q.abs<abs-60).map(q=>[q,goalJudge(s.o,s.cs,d.F,q)]).filter(z=>z[1]);res.hidden=!L.length;
+  let carNow='';const goals=c=>{carNow=c;const abs=s.log.abs,rec=goalRec(pl,c),L=(rec?rec.items:[]).filter(q=>q.abs<abs-60).map(q=>[q,goalJudge(s.o,s.cs,d.F,q)]).filter(z=>z[1]);res.hidden=!L.length;
     if(L.length){const n=L.filter(z=>z[1].done).length;res.replaceChildren(head('目標の結果',L.length+'つ中'+n+'つ達成'),...L.map(([q,j])=>{const x=el('div');x.append(el('b',j.done?'✓':'✕',j.done?'up':'dn'),el('span',q.n+'　'+goalText(q)+(j.done?'：達成':'')),el('span',j.near+(j.hit&&!j.done?'（半分以上で達成）':''),'small'));return x}))}
-    for(const [b,r] of goalB){const nm=s.label(r.i),same=q=>q.k===r.tip.k&&q.n===nm&&Math.abs(q.abs-abs)<60,has=rec&&rec.items.some(same);b.textContent=has?'✓ 目標':'目標にする';b.setAttribute('aria-pressed',!!has);
-      b.onclick=()=>{const it=rec?rec.items:[];if(has)goalSave(pl,c,it.filter(q=>!same(q)));else{const k=it.filter(q=>q.n!==nm);if(k.length>=GOAL_MAX){goalN.textContent='目標は'+GOAL_MAX+'つまでです。Log Garageのコースの枠か、Log Diffの「次の目標」から、どれかを外してください。';return}goalSave(pl,c,[...k,goalOf(s.o,r,nm,abs)])}goalN.textContent='';goals(c);if(s.changed)s.changed()}}};
+    for(const [b,r,N=goalN] of goalB){const nm=s.label(r.i),same=q=>q.k===r.tip.k&&q.n===nm&&Math.abs(q.abs-abs)<60,has=rec&&rec.items.some(same);b.textContent=has?'✓ 目標':'目標にする';b.setAttribute('aria-pressed',!!has);
+      b.onclick=()=>{const it=rec?rec.items:[];if(has)goalSave(pl,c,it.filter(q=>!same(q)));else{const k=it.filter(q=>q.n!==nm);if(k.length>=GOAL_MAX){N.textContent='目標は'+GOAL_MAX+'つまでです。Log Garageのコースの枠か、Log Diffの「次の目標」から、どれかを外してください。';return}goalSave(pl,c,[...k,goalOf(s.o,r,nm,abs)])}N.textContent='';goals(c);if(s.changed)s.changed()}}};
   goals('');
   // 自己ベストとの差。保管庫から、同じコース・同じ車の、自分の走行を探す
   let asked=false;const compare=async()=>{const E=garageEntries(await garage.list()),me=E.find(q=>q.m&&(q.m.id===s.id||(q.m.alt||[]).some(a=>a.k===s.id)));if(!me||!g.isConnected)return;
@@ -71,11 +112,11 @@ function showDigest(s){
 // 保管庫の走行のまとめを開く。コーナーを押したら、Log Diff の今日に入れて、そのコーナーを開く
 async function digestRun(id,{title,changed,fail}){
   try{const r=await garage.get(id),{log}=openRec(r),o=build(log,courses.resolve(log).crs),cs=corners(o);
-    showDigest({o,cs,log,id,title,changed,label:i=>cornerLabel(o,cs,i),go:async q=>{if(!await dbSet('dayNow',r)){fail('開けませんでした。端末の空き容量を確認してください。');return}LS.set('dayLast','now');LS.set('dayGo',JSON.stringify({m:(q.c.s+q.c.e)/2,n:q.n}));location.href='day.html'}})}catch(x){fail('この走行のまとめを作れませんでした。')}}
+    showDigest({o,cs,log,id,title,changed,label:i=>cornerLabel(o,cs,i),go:async q=>{if(!await dbSet('dayNow',r)){fail('開けませんでした。端末の空き容量を確認してください。');return}LS.set('dayLast','now');LS.set('dayGo',JSON.stringify({m:(q.c.s+q.c.e)/2,n:q.n,n2:q.n2}));location.href='day.html'}})}catch(x){fail('この走行のまとめを作れませんでした。')}}
 
 // ===== 走行をまたいだ集計（トップページの「いつも差が出る所」） =====
 // 走行ごとの結果は、要約の dg に残して使い回す：{s:計算したときの条件, rows:[{i:コーナーの番号, c:[経度,緯度], g:伸びしろ, r:その日の順位, t:することといまの値}]}。速い周が足りなければ rows は空
-const dgKey=m=>'1|'+m.sig+'|'+m.more.join();
+const dgKey=m=>'2|'+m.sig+'|'+m.more.join();
 async function dgOf(m){
   if(m.dg&&m.dg.s===dgKey(m))return m.dg;let rows=[];
   try{const r=await garage.get(m.id),{log}=openRec(r),o=build(log,courses.resolve(log).crs),d=digest(o,corners(o));if(d.rows)rows=[...d.rows].sort((a,b)=>b.gain-a.gain).map((q,k)=>({i:q.i,c:goalGeo(o,q.c.m),g:q.gain,r:k+1,t:q.tip&&q.tip.t}))}catch(e){}

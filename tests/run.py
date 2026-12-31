@@ -314,6 +314,21 @@ def 走行直後のまとめが開く(e):
 
 
 @test
+def ブレーキ開始位置と速さの関係を見る(e):
+    g = e.page('day.html'); r = g.evaluate("""()=>{const mk=L=>L.map(([m,t],i)=>({q:{n:i+1},p:{brk:m,t,low:{v:60-t,m:120}}})),o=b=>b&&[b.rel,b.out,b.G&&b.G.map(q=>q.L.length)],N=[...Array(16).keys()],nz=i=>(i*7%5)*.02;
+      return {early:o(brakeOf(mk(N.map(i=>[100+i,8+i*.03+nz(i)])))),late:o(brakeOf(mk(N.map(i=>[100+i,9-i*.03+nz(i)])))),none:o(brakeOf(mk(N.map(i=>[100+i,8+(i*7%16)*.03])))),
+        one:o(brakeOf(mk([...N.map(i=>[100+i%4,8+(i*7%16)*.01]),[101,12]]))),out:o(brakeOf(mk([...N.map(i=>[100+i%4,8+(i*7%16)*.01]),[160,9]]))),same:o(brakeOf(mk(N.map(i=>[100,8+i*.01])))),few:o(brakeOf(mk([[100,8],[103,8.1],[106,8.2],[109,8.3],[112,8.4],[115,8.5]]))),nil:brakeOf(mk(N.map(i=>[i<9?null:100,8])))}}""")
+    eq(r, {'early': ['early', 0, [8, 8]], 'late': ['late', 0, [8, 8]], 'none': [None, 0, [8, 8]], 'one': [None, 0, [9, 8]], 'out': [None, 1, [8, 8]], 'same': [None, 0, None], 'few': [None, 0, [3, 3]], 'nil': None})
+
+
+@test
+def まとめにブレーキ開始位置が出る(e):
+    p = D / 'many.bon4'; p.write_bytes(fake.bon4(fake.SHORT, [9 + i * .1 for i in (5, 0, 8, 3, 9, 1, 7, 2, 6, 4, 5)], (2030, 5, 1, 1))[0]); g = garage(e, n=0); g.set_input_files('#fAny', str(p)); until(g, "document.querySelectorAll('.run').length===1"); g.locator('.run').first.click(); g.click('#runB [aria-label="まとめ 開く"]'); g.wait_for_selector('#digBk'); g.wait_for_timeout(300)
+    b = g.locator('#digBk .bkR > button').first; assert '手前' in b.inner_text() and '奥' in b.inner_text(); n = b.inner_text().split('\n')[0]; eq(b.get_attribute('aria-expanded'), 'false'); b.click(); eq(b.get_attribute('aria-expanded'), 'true')
+    c = g.locator('#digBk .bkD button', has_text='比べる').first; t = [int(x) for x in re.findall(r'(\d+)周目', c.inner_text())]; c.click(); g.wait_for_timeout(1000); assert g.url.endswith('day.html') and n in g.inner_text('.item.on .hd'); assert f'{t[0]}周' in g.inner_text('#pkA') and f'{t[1]}周' in g.inner_text('#pkB'), t
+
+
+@test
 def 目標を決めると次の走行で結果が出る(e):
     dig = lambda g, d: (g.locator('.run', has_text=d).click(), g.click('#runB [aria-label="まとめ 開く"]'), g.wait_for_selector('#digMemo', state='visible'), g.wait_for_timeout(300))
     g = garage(e, 'old.bon4', 'new.bon4', n=2); dig(g, '2030/4/1'); assert not g.is_visible('#digGoal'), '目標がないうちは結果を出さない'

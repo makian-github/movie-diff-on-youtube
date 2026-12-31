@@ -368,9 +368,9 @@ function status(){
   courses.show($('crsBox'),crs,base&&base.auto,rebuild);$('toPast').hidden=!raw.now}
 // ===== まとめ =====
 let fresh=false,kept=null; // fresh：今日のログを入れたばかりで、まだまとめを見せていない、kept：Log Garage に入り終わるのを待つ約束
-function openDigest(){const k=O.now?'now':'past';if(!O[k])return;fresh=false;showDigest({o:O[k],cs,log:raw[k].log,id:raw[k].log.key,ready:k==='now'?kept:null,label:cName,changed:findCar,go:r=>goCorner(k,r.i,r.n)})}
+function openDigest(){const k=O.now?'now':'past';if(!O[k])return;fresh=false;showDigest({o:O[k],cs,log:raw[k].log,id:raw[k].log.key,ready:k==='now'?kept:null,label:cName,changed:findCar,go:r=>goCorner(k,r.i,r.n,r.n2)})}
 // そのコーナーが一番速かった周（青）と、ベストの周（赤）を比べる。同じ周なら、2番目に速い周と比べる
-function goCorner(k,i,n){if(O.past&&O.now){mode=k;fill()}const o=O[k],b=o.best.n!==n?o.best:byTime(k)[1];ch.A=k+':'+n;ch.B=b?k+':'+b.n:'';sel();const h=document.querySelector('.hd[data-i="'+i+'"]');if(h)h.click()}
+function goCorner(k,i,n,n2){if(O.past&&O.now){mode=k;fill()}const o=O[k],b=n2&&o.laps[n2-1]||(o.best.n!==n?o.best:byTime(k)[1]);ch.A=k+':'+n;ch.B=b?k+':'+b.n:'';sel();const h=document.querySelector('.hd[data-i="'+i+'"]');if(h)h.click()}
 $('digB').onclick=openDigest;
 $('dlg').onclose=()=>{if(fresh&&O.now&&!$('err').textContent&&LS.get('digestAuto')!=='0')openDigest()};
 const say=t=>{$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})};
@@ -398,7 +398,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
   rebuild();findCar();
   if(location.hash==='#load'){history.replaceState(null,'',location.pathname);$('dlg').showModal()} // トップページの「今日のログを入れる」
   // Log Garage のまとめからコーナーを押して来たとき
-  let g=null;try{g=JSON.parse(LS.get('dayGo')||'null')}catch(e){}LS.set('dayGo','');if(g&&O.now){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0&&O.now.laps[g.n-1])goCorner('now',i,g.n)}})();
+  let g=null;try{g=JSON.parse(LS.get('dayGo')||'null')}catch(e){}LS.set('dayGo','');if(g&&O.now){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0&&O.now.laps[g.n-1])goCorner('now',i,g.n,g.n2)}})();
 saveOffline('day.html');
 }
 </script>
