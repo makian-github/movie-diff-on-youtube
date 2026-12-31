@@ -334,6 +334,11 @@ def 目標を決めると次の走行で結果が出る(e):
     g = garage(e, 'old.bon4', 'new.bon4', n=2); dig(g, '2030/4/1'); assert not g.is_visible('#digGoal'), '目標がないうちは結果を出さない'
     b = g.locator('#dig ol button').first; b.click(); eq(b.inner_text(), '✓ 目標'); n = b.get_attribute('aria-label').replace('を目標にする', ''); assert not g.is_visible('#digGoal'), 'もとの走行では判定しない'; g.click('#digX'); g.wait_for_timeout(300)
     eq(g.locator('.goalC').count(), 1); assert n in g.inner_text('.goalC'); dig(g, '2030/5/1'); t = g.inner_text('#digGoal'); assert '1つ中0つ達成' in t and n in t and 'あと' in t, t; g.click('#digX'); g.wait_for_timeout(200)
+    # あとから名前を付けても同じ目標として扱い、伸びしろの棒の始まりもそろう
+    c = g.evaluate("goalAll()[0].items[0].c"); g.evaluate("c=>localStorage.setItem('corners',JSON.stringify([{lo:c[0],la:c[1],n:'とても長い名前のコーナー'}]))", c); g.reload(); g.wait_for_timeout(700); assert 'とても長い' in g.inner_text('.goalC')
+    dig(g, '2030/4/1'); b = g.locator('#dig ol button').first; eq(b.inner_text(), '✓ 目標'); assert 'とても長い' in b.get_attribute('aria-label'); b.click(); eq(b.inner_text(), '目標にする'); b.click(); eq(g.evaluate("goalAll()[0].items.length"), 1)
+    x = g.evaluate("[...document.querySelectorAll('.dgR i')].map(i=>[Math.round(i.getBoundingClientRect().x),Math.round(i.parentNode.getBoundingClientRect().width)])"); assert len(x) > 2 and all(q == x[0] for q in x) and x[0][1] > 60, x
+    g.click('#digX'); g.evaluate("localStorage.removeItem('corners')"); g.reload(); g.wait_for_timeout(700)
     # 数字を下げると、できた周が増えて達成になる
     g.click('.goalC'); m = g.locator('#goalD [aria-label$="−1km/h"]')
     if m.count():

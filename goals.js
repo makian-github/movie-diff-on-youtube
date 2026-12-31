@@ -12,6 +12,11 @@ const goalGeo=(o,m)=>{const r=o.ref[clamp(Math.round(m),0,o.ref.length-1)];retur
 // 緯度・経度から、このログでの計測線からの距離。40mより離れていれば null
 function goalM(o,p){const x=(p[0]-o.lo0)*o.kx,y=(p[1]-o.la0)*o.ky;let b=1e9,m=0;o.ref.forEach((r,i)=>{const e=(r[0]-x)**2+(r[1]-y)**2;if(e<b){b=e;m=i}});return b<1600?m:null}
 const goalOf=(o,r,name,abs)=>({id:Date.now().toString(36)+r.i,n:name,k:r.tip.k,v:Math.round(r.tip.v),u:Math.round(r.tip.u),d:r.tip.d||0,w:r.tip.w||'',c:goalGeo(o,r.c.m),p:goalGeo(o,r.tip.m),abs});
+const goalFar=(a,b)=>Math.hypot((a[0]-b[0])*Math.cos(a[1]*Math.PI/180),a[1]-b[1])*111320;
+// 同じコーナーの目標か。名前はあとから変わるので、番号と場所で見る
+const goalSame=(g,i,c)=>parseInt(g.n)===i+1&&goalFar(g.c,c)<80;
+// 出すときのコーナーの名前。目標を決めたあとに付けた名前や変えた名前も反映する
+const goalName=g=>{const n=cornerNames().map(n=>[goalFar(g.c,[n.lo,n.la]),n.n]).sort((a,b)=>a[0]-b[0])[0];return g.n.replace(/（.*$/,'')+(n&&n[0]<40?'（'+n[1]+'）':'')};
 const goalText=g=>g.k==='brk'?'減速を約'+g.d+'m遅らせる':g.k==='on'?'アクセルを約'+g.d+'m早く開ける':(g.w?g.w+' ':'')+g.v+'km/h 以上';
 const goalWas=g=>g.k==='low'||g.k==='at'?'前はいつも'+g.u+'km/h':'前はいつも計測線から'+g.u+'mあたり';
 // 速い周（F）のうち何周でできたか。半分以上なら達成。このログで場所が見つからなければ null
@@ -23,13 +28,13 @@ function goalJudge(o,cs,F,g){
 
 // 走る前に見るカード。押すと大きく出て、数字を直したり外したりできる
 function goalCard(rec,changed){
-  if(!rec||!rec.items.length)return null;const b=el('button','','goalC');b.append(el('span','次の目標'+(rec.car?'（'+rec.car+'）':''),'small'));for(const g of rec.items){const s=el('span');s.append(el('b',g.n),'　'+goalText(g));b.append(s)}b.onclick=()=>goalShow(rec,changed);return b}
+  if(!rec||!rec.items.length)return null;const b=el('button','','goalC');b.append(el('span','次の目標'+(rec.car?'（'+rec.car+'）':''),'small'));for(const g of rec.items){const s=el('span');s.append(el('b',goalName(g)),'　'+goalText(g));b.append(s)}b.onclick=()=>goalShow(rec,changed);return b}
 function goalShow(rec,changed){
   const g=el('dialog');g.id='goalD';g.setAttribute('aria-labelledby','goalH');const h=el('h2','次の目標'+(rec.car?'（'+rec.car+'）':''));h.id='goalH';const L=el('div');
   const save=()=>{goalSave(rec,rec.car,rec.items);changed()},list=()=>{L.replaceChildren(...rec.items.map(q=>{
-    const d=el('div','','goalI'),t=el('div','','goalT'),w=el('div','','row'),x=el('button','外す');t.append(el('span',q.n),el('b',goalText(q)),el('span',goalWas(q),'small'));
-    if(q.k==='low'||q.k==='at')for(const [n,a] of [['−1',-1],['＋1',1]]){const b=el('button',n);b.setAttribute('aria-label',q.n+'の目標を'+n+'km/h');b.onclick=()=>{q.v=clamp(q.v+a,10,350);save();list()};w.append(b)}
-    x.setAttribute('aria-label',q.n+'の目標を外す');x.onclick=()=>{rec.items=rec.items.filter(y=>y!==q);save();rec.items.length?list():g.close()};w.append(x);d.append(t,w);return d}))};
+    const d=el('div','','goalI'),t=el('div','','goalT'),w=el('div','','row'),x=el('button','外す');t.append(el('span',goalName(q)),el('b',goalText(q)),el('span',goalWas(q),'small'));
+    if(q.k==='low'||q.k==='at')for(const [n,a] of [['−1',-1],['＋1',1]]){const b=el('button',n);b.setAttribute('aria-label',goalName(q)+'の目標を'+n+'km/h');b.onclick=()=>{q.v=clamp(q.v+a,10,350);save();list()};w.append(b)}
+    x.setAttribute('aria-label',goalName(q)+'の目標を外す');x.onclick=()=>{rec.items=rec.items.filter(y=>y!==q);save();rec.items.length?list():g.close()};w.append(x);d.append(t,w);return d}))};
   const e=el('div','','row'),c=el('button','閉じる','pri');e.style.cssText='justify-content:flex-end;margin-top:12px';c.id='goalX';c.onclick=()=>g.close();e.append(c);list();g.append(h,L,e);g.onclose=()=>g.remove();document.body.append(g);g.showModal()}
 
 // ===== 空気圧と減衰のメモ =====
