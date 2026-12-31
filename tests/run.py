@@ -547,7 +547,7 @@ def Dualは周を選ぶだけで2本がそろう(e):
 
 @test
 def Dualはコーナーの終わりで止まり差が合う(e):
-    g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 3); b = g.locator('#segs button').nth(1); d = b.locator('b').inner_text(); b.click(); g.wait_for_timeout(700); x = vget(g)
+    g = dual(e); t = g.locator('#segs button').all_inner_texts(); assert t[0].startswith('1周') and [int(x[0]) for x in t[1:]] == list(range(1, len(t))), ('コーナーの番号順', t); lap_to(g, 'A', 4); lap_to(g, 'B', 3); b = g.locator('#segs button').nth(1); d = b.locator('b').inner_text(); b.click(); g.wait_for_timeout(700); x = vget(g)
     eq(g.inner_text('#gap'), '0.00秒'); g.select_option('#rate', '2'); g.click('#play'); until(g, "document.querySelector('#play').textContent==='同時停止'"); until(g, "document.querySelector('#play').textContent==='同時再生'", '終わりで止まる', 20000); g.wait_for_timeout(400)
     y = vget(g); s = float(d.replace('−', '-')); assert abs((y[1] - x[1]) - (y[0] - x[0]) - s) < .15, (x, y, s); assert abs(float(g.inner_text('#gap').replace('−', '-').replace('秒', '')) - s) < .04, g.inner_text('#gap')
 
@@ -808,7 +808,7 @@ def 色が全ページでそろっている(e):
 def ホーム画面から開いたとき上端の帯がある(e):
     # これがないと、iOSが画面の上端をぼかす
     for p in ROOT.glob('*.html'):
-        g = e.page(p.name, init="Object.defineProperty(navigator,'standalone',{get:()=>true})"); b = g.locator('#edge').bounding_box(); assert b and (b['y'], b['height'], b['width']) == (0, 12, 393), (p.name, b)
+        g = e.page(p.name, init="Object.defineProperty(navigator,'standalone',{get:()=>true})"); b = g.locator('#edge').bounding_box(); assert b and (b['y'], b['height'], b['width']) == (0, 12, 393), (p.name, b); g.wait_for_timeout(900); assert g.is_visible('#edge'), p.name
         g = e.page(p.name); assert not g.is_visible('#edge'), p.name
 
 

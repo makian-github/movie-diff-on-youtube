@@ -103,3 +103,6 @@ function saveOffline(page){
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(async()=>{if(!page)return;
     await navigator.serviceWorker.ready;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
     if(await caches.match(new URL(page,location.href).href)){$('offMsg').hidden=false;$('offMsg').textContent='✓ このページは端末に保存済みで、圏外でも開けます。'}}).catch(()=>{})}
+// ホーム画面から開いたとき：上端の帯（#edge）は、画面を回したあとなどに iOS に見落とされ、内容がぼけることがある。置き直して気づかせる
+if(document.documentElement.classList.contains('app')){let h=0;const again=()=>{clearTimeout(h);h=setTimeout(()=>{const e=document.getElementById('edge');if(!e)return;e.style.display='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.display=''}))},400)};
+  for(const n of ['load','pageshow','resize'])addEventListener(n,again)}

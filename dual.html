@@ -200,10 +200,11 @@ function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';
   if(!lapsOf(s).length){if(s.P&&!s.O){s.adj=true;ui()}else openDlg();return}
   $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c)c.scrollIntoView({block:'center'})}
 $('plX').onclick=()=>$('pl').close();$('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
-function segs(){ // 差が大きい順。片方しかログがなければ番号順
-  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=cs.map((c,i)=>({i,d:ok?D(c):null}));if(ok)l.sort((a,b)=>b.d-a.d);
+function segs(){ // コーナーの番号順
+  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=cs.map((c,i)=>({i,d:ok?D(c):null}));
   const mk=(i,t,d)=>{const b=el('button',t);b.setAttribute('aria-pressed',open===i);if(d!=null)b.append(el('b',sg(d,2),Math.abs(d)<.005?'':d>0?'bad':'good'));b.onclick=()=>pickSeg(i);return b};
-  const [a,b]=KS.map(k=>lap(S[k]));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,cornerLabel(base,cs,q.i),q.d)))}
+  const [a,b]=KS.map(k=>lap(S[k]));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,cornerLabel(base,cs,q.i),q.d)));
+  const e=$('segs'),p=e.querySelector('[aria-pressed=true]');if(p)e.scrollLeft=p.offsetLeft-e.offsetLeft-e.clientWidth/2+p.offsetWidth/2}
 
 // ===== 組み立て =====
 function rebuild(){
