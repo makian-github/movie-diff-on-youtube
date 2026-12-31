@@ -816,9 +816,9 @@ def 色が全ページでそろっている(e):
 
 @test
 def ホーム画面から開いたとき上端の帯がある(e):
-    # これがないと、iOSが画面の上端をぼかす
+    # これがないと、iOSが画面の上端をぼかす。開いて0.4秒後に一瞬だけ帯を置き直すので、それが終わってから見る
     for p in ROOT.glob('*.html'):
-        g = e.page(p.name, init="Object.defineProperty(navigator,'standalone',{get:()=>true})"); b = g.locator('#edge').bounding_box(); assert b and (b['y'], b['height'], b['width']) == (0, 12, 393), (p.name, b); g.wait_for_timeout(900); assert g.is_visible('#edge'), p.name
+        g = e.page(p.name, init="Object.defineProperty(navigator,'standalone',{get:()=>true})"); g.wait_for_timeout(700); b = g.locator('#edge').bounding_box(); assert b and (b['y'], b['height'], b['width']) == (0, 12, 393), (p.name, b)
         g = e.page(p.name); assert not g.is_visible('#edge'), p.name
 
 

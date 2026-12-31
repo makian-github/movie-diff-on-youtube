@@ -33,8 +33,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+          # タグだけできてリリースが作れなかったときは、やり直すとリリースを足す
+          if gh release view "$TAG" >/dev/null 2>&1; then
             echo "$TAG はもうあるので何もしません"
             exit 0
           fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          # GitHub 側の一時的なエラーに備えて、間を空けて3回まで試す
+          for i in 1 2 3; do
+            if gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes; then exit 0; fi
+            sleep $((i * 10))
+            if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
+          done
+          exit 1
