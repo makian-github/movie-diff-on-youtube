@@ -39,7 +39,7 @@ main{max-width:1500px;margin:0 auto;padding:8px;display:grid;gap:8px;min-height:
 #gr{grid-column:1/-1;padding:6px}#gr .cw{position:relative;height:150px}#gr canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:ew-resize}
 .al{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;max-width:420px}.al button{flex:1;border:0;border-radius:0;min-height:36px;padding:2px 4px;font-size:14px}
 #segs{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}#segs button{flex:none;font-variant-numeric:tabular-nums;font-size:15px}#segs b{margin-left:6px}#segs [aria-pressed=true] b{color:inherit}
-#ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}#ctl .pri{min-width:130px}#ctl select{margin-left:auto}#msg:empty{display:none}#ctl #msg{flex:1 0 100%;order:9;align-self:center;min-height:0}
+#ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}#ctl .pri{min-width:130px}#loopL{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 6px;white-space:nowrap}#loop{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--acc)}#ctl select{margin-left:auto}#msg:empty{display:none}#ctl #msg{flex:1 0 100%;order:9;align-self:center;min-height:0}
 #foot{grid-column:1/-1;display:grid;gap:8px}
 .small{font-size:14px;color:var(--mute);margin:0}
 nav.pages{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
@@ -73,7 +73,7 @@ main{--h:100dvh;gap:6px 8px;padding:6px 8px;min-height:calc(var(--h) + 60px);gri
 <div class="box" id="num"><table><tr><th>車速</th><td id="vA">–</td><td id="vB">–</td></tr><tr data-r="thr"><th>アクセル</th><td id="tA">–</td><td id="tB">–</td></tr><tr data-r="rpm"><th>回転数</th><td id="rA">–</td><td id="rB">–</td></tr><tr data-r="gear"><th>ギア</th><td id="gA">–</td><td id="gB">–</td></tr><tr><th>経過</th><td id="eA">–</td><td id="eB">–</td></tr></table><div><div id="gap">–</div><div id="gapT"></div></div></div></div>
 <div class="box" id="gr"><div class="al ms" role="group" aria-label="グラフの値"><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="cw"><canvas id="ch" role="img" aria-label="コース上の位置ごとの値。青がA、赤がB。左右になぞると、2本の動画が同じ場所に移る"></canvas></div></div>
 <div id="segs" role="group" aria-label="見る区間"></div>
-<div id="ctl"><button class="pri" id="play">同時再生</button><button id="head">頭に戻す</button><button id="loop" aria-pressed="false">繰り返す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><p class="small" id="msg" role="status"></p><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
+<div id="ctl"><button class="pri" id="play">同時再生</button><label id="loopL"><input type="checkbox" id="loop">繰り返す</label><button id="head">頭に戻す</button><button id="resync">再同期</button><button data-s="-1">−1秒</button><button data-s="-0.1">−0.1</button><button data-s="0.1">+0.1</button><button data-s="1">+1秒</button><p class="small" id="msg" role="status"></p><select id="rate" aria-label="再生速度"><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button data-open>読み込み</button></div>
 <div id="foot"><nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="diff.html">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="garage.html">Log Garage</a></nav></div>
 </main>
 <dialog id="dlg">
@@ -158,8 +158,8 @@ $('play').onclick=()=>{
   if(l.some(s=>lt(s)<t0(s)-.3||lt(s)>t1(s)+1.5)||l.every(s=>lt(s)>=t1(s)-.1))toHead();
   start()};
 function start(){const l=live();l.forEach(s=>{s.done=lt(s)>=t1(s)-.05});running=true;l.filter(s=>!s.done).forEach(s=>s.P.cmd('playVideo'))}
-const drawLoop=()=>$('loop').setAttribute('aria-pressed',loop);drawLoop();
-$('loop').onclick=()=>{loop=!loop;again=0;LS.set('duoLoop',loop?'1':'0');drawLoop()};
+const drawLoop=()=>$('loop').checked=loop;drawLoop();
+$('loop').onchange=()=>{loop=$('loop').checked;again=0;LS.set('duoLoop',loop?'1':'0');drawLoop()};
 const need=()=>msg(KS.some(k=>S[k].P)?'先に、動画の「同期」で計測線を通過する瞬間を合わせてください。':'「読み込み」から、動画とログを選んでください。');
 $('head').onclick=()=>live().length?toHead():need();
 $('resync').onclick=()=>{const [a,b]=KS.map(k=>S[k]);if(!ready(a)||!ready(b)){need();return}goLap(b,b.ref+(lt(a)-a.ref))}; // Aに合わせてBを直す

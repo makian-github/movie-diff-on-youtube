@@ -553,19 +553,24 @@ def Dualはコーナーの終わりで止まり差が合う(e):
 
 
 @test
-def LogPlayerでコーナーを繰り返す(e):
-    g = log_player(e); g.click('#done'); g.wait_for_timeout(300); now = lambda: float(g.input_value('#seek')); g.select_option('#rate', '2')
-    g.locator('#laps button').nth(3).click(); g.wait_for_timeout(200); c = g.locator('#cnr button').nth(1); c.click(); g.wait_for_timeout(100); a = now(); eq(c.get_attribute('aria-pressed'), 'true'); eq(g.inner_text('#play'), '一時停止', '押すとすぐ始まる'); q = sum(TRUE['old'][:3]); L = []
+def LogPlayerでコーナーへ移って繰り返す(e):
+    g = log_player(e); g.click('#done'); g.wait_for_timeout(300); now = lambda: float(g.input_value('#seek')); g.select_option('#rate', '2'); on = lambda: g.locator('#cnr button').evaluate_all("l=>l.findIndex(b=>b.getAttribute('aria-pressed')==='true')"); C = g.locator('#cnr button'); lap = g.locator('#laps button'); q = [sum(TRUE['old'][:i]) for i in range(6)]
+    # 繰り返さないとき：その周のそのコーナーへ飛ぶだけ。再生すると先へ進み、印も動く
+    lap.nth(3).click(); g.wait_for_timeout(150); eq(on(), 0); C.nth(1).click(); g.wait_for_timeout(150); a = now(); eq(on(), 1); eq(g.inner_text('#play'), '再生', '止まっていれば、止まったまま移る'); assert q[3] < a < q[4], a
+    g.click('#play'); g.wait_for_timeout(8000); assert now() > a + 12 and on() > 1, (a, now(), on()); lap.nth(1).click(); g.wait_for_timeout(150); assert q[1] < now() < q[1] + 3.5, '周のボタンは、周の頭へ'
+    # 繰り返すとき
+    g.click('#play'); g.check('#loop'); C.nth(1).click(); g.wait_for_timeout(100); a = now(); eq(g.inner_text('#play'), '一時停止', '押すとすぐ始まる'); L = []
     for _ in range(60): g.wait_for_timeout(150); L.append(now())
-    back = [i for i in range(1, 60) if L[i] < L[i - 1] - 1]; assert back and min(L) > a - .1 and all(abs(L[i] - a) < .7 for i in back), (a, L)
-    g.locator('#laps button').nth(1).click(); g.wait_for_timeout(100); b = now(); assert TRUE['old'][0] < b < TRUE['old'][0] + TRUE['old'][1] and c.get_attribute('aria-pressed') == 'true', '周を変えても、同じコーナーを繰り返す'
-    c.click(); eq(c.get_attribute('aria-pressed'), 'false'); g.wait_for_timeout(int((max(L) - a) * 500) + 900); assert now() > b + max(L) - a, '繰り返しをやめると先へ進む'
-    c.click(); g.evaluate("()=>{const s=document.querySelector('#seek');s.value=1;s.dispatchEvent(new Event('input'))}"); eq(c.get_attribute('aria-pressed'), 'false', '別の所へ動かすとやめる')
+    back = [i for i in range(1, 60) if L[i] < L[i - 1] - 1]; assert back and min(L) > a - .3 and all(abs(L[i] - a) < .7 for i in back), (a, L); eq(on(), 1)
+    lap.nth(3).click(); g.wait_for_timeout(100); b = now(); eq(on(), 1, '周を変えても、同じコーナー'); assert q[3] + 1 < b < q[4], b
+    g.uncheck('#loop'); g.wait_for_timeout(int((max(L) - a) * 500) + 900); assert now() > b + max(L) - a, 'やめると先へ進む'
+    g.check('#loop'); g.evaluate("t=>{const s=document.querySelector('#seek');s.value=t;s.dispatchEvent(new Event('input'))}", q[3] + 4); g.wait_for_timeout(100); eq(on(), 0, '別の所へ動かすと、そこのコーナーを繰り返す')
     # 動画と同期しているときは、動画が戻る
-    g.fill('#url', 'https://youtu.be/abcdefghijk') if g.is_visible('#url') else (g.click('.tools [data-open]'), g.fill('#url', 'https://youtu.be/abcdefghijk')); g.click('#done'); g.wait_for_timeout(900); assert not g.is_visible('#cnr'), '同期するまでは出さない'
-    g.click('#syncGo'); g.wait_for_timeout(300); v = lambda: g.frame_locator('#vid iframe').locator('#o').evaluate('()=>{tick();return t}'); c.click(); g.wait_for_timeout(700); L = []
+    g.click('.tools [data-open]'); g.fill('#url', 'https://youtu.be/abcdefghijk'); g.click('#done'); g.wait_for_timeout(900); assert not g.is_visible('#cnr') and not g.is_visible('#loop'), '同期するまでは出さない'
+    g.click('#syncGo'); g.wait_for_timeout(300); v = lambda: g.frame_locator('#vid iframe').locator('#o').evaluate('()=>{tick();return t}'); C.nth(1).click(); g.wait_for_timeout(700); L = []
     for _ in range(60): g.wait_for_timeout(150); L.append(v())
     assert any(L[i] < L[i - 1] - 1 for i in range(1, 60)) and max(L) - min(L) < 25, L
+    g.reload(); g.wait_for_timeout(700); assert g.is_checked('#loop'), '選んだほうを覚えている'
 
 
 @test
@@ -573,14 +578,14 @@ def Dualでコーナーを繰り返す(e):
     g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 3); g.select_option('#rate', '2'); g.click('#loop'); g.locator('#segs button').nth(1).click(); g.wait_for_timeout(300); eq(g.inner_text('#play'), '同時停止', '押すとすぐ始まる'); L = []
     for _ in range(80): g.wait_for_timeout(150); L.append(vget(g))
     back = [i for i in range(1, 80) if L[i][0] < L[i - 1][0] - 1]; assert back, L; assert all(abs((L[-1][k] - min(x[k] for x in L))) < 30 for k in (0, 1)); eq(g.inner_text('#play'), '同時停止')
-    g.click('#play'); g.wait_for_timeout(1200); eq(g.inner_text('#play'), '同時再生', '止めたら、また始まらない'); g.click('#loop'); eq(g.get_attribute('#loop', 'aria-pressed'), 'false')
+    g.click('#play'); g.wait_for_timeout(1200); eq(g.inner_text('#play'), '同時再生', '止めたら、また始まらない'); g.uncheck('#loop')
 
 
 @test
 def LogDiffのコーナーから動画で見られる(e):
     g = dual(e); g.goto(e.url + 'day.html'); g.wait_for_timeout(400); g.evaluate("localStorage.setItem('digestAuto','0')"); g.click('#empty button'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(900); g.click('#done')
     h = g.locator('.hd').first; n = h.locator('b').inner_text(); t = [g.inner_text('#pk' + k).split()[1] for k in 'AB']; h.click(); g.wait_for_timeout(300); g.click('text=動画で見る'); g.wait_for_url('**/dual.html'); g.wait_for_timeout(1300)
-    assert t[0] in g.inner_text('#sA .pk') and t[1] in g.inner_text('#sB .pk'), t; eq(g.locator('.vid iframe').count(), 2, '同じ走行なら、同じ動画を2つ出す'); eq(g.get_attribute('#loop', 'aria-pressed'), 'true'); assert n in g.inner_text('#segs [aria-pressed=true]') and n in g.inner_text('#msg')
+    assert t[0] in g.inner_text('#sA .pk') and t[1] in g.inner_text('#sB .pk'), t; eq(g.locator('.vid iframe').count(), 2, '同じ走行なら、同じ動画を2つ出す'); assert g.is_checked('#loop'); assert n in g.inner_text('#segs [aria-pressed=true]') and n in g.inner_text('#msg')
     g = log_diff(e, past=None, now='new.bon4'); g.click('#done'); g.locator('.hd').first.click(); g.wait_for_timeout(200); eq(g.locator('text=動画で見る').count(), 0, '動画がなければ出さない')
 
 
