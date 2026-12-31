@@ -308,7 +308,7 @@ def 走行直後のまとめが開く(e):
     assert d['th'] <= d['best'] and min(d['g']) >= 0 and d['sd'] and abs(d['sum'] - d['avg']) < .02, d
     g.select_option('#dig select', 'S2000'); g.wait_for_timeout(400); assert '車を選ぶと' not in g.inner_text('#digPb')
     n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(500); eq(g.locator('#dig').count(), 0); assert n in g.inner_text('.item.on .hd') and '★' in g.inner_text('#pkA') and '2nd' in g.inner_text('#pkB'), 'ベストの周がそのコーナーでも最速なら、2番目に速い周と比べる'
-    g.click('#digB'); g.uncheck('#dig input'); g.click('#digX'); g.click('#body [data-open]'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_timeout(300); eq(g.locator('#dig').count(), 0, '自動で開くのを止められる')
+    g.click('#digB'); g.wait_for_selector('#digMemo', state='visible'); g.uncheck('#dig input[type=checkbox]'); g.click('#digX'); g.click('#body [data-open]'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_timeout(300); eq(g.locator('#dig').count(), 0, '自動で開くのを止められる')
     # Log Garage からも開け、コーナーを押すと Log Diff に移る
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); g.locator('.run', has_text='2030/4/1').click(); g.click('#runB [aria-label="まとめ 開く"]'); g.wait_for_timeout(700); assert f"{min(TRUE['old']):.2f}" in g.inner_text('#dig'); n = g.locator('#dig .dgR').first.inner_text().split('\n')[0]; g.locator('#dig .dgR').first.click(); g.wait_for_timeout(1000); assert g.url.endswith('day.html') and n in g.inner_text('.item.on .hd')
 
