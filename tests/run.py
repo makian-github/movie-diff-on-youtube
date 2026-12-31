@@ -759,9 +759,9 @@ def 何人かの走りが入ったログを周で分ける(e):
 
 @test
 def 分けた走行を元に戻せる(e):
-    b, T = fake.bon4(fake.SHORT, [9, 9.6, 9.3, 9.2, 10, 9.8], (2030, 8, 2, 1)); p = D / 'pair.bon4'; p.write_bytes(b); g = garage(e, n=0); g.set_input_files('#fAny', str(p)); until(g, "document.querySelectorAll('.run').length===1"); a = g.evaluate("garage.list()")
+    b, T = fake.bon4(fake.SHORT, [9, 9.6, 9.3, 9.2, 10, 9.8], (2030, 8, 2, 1)); p = D / 'pair.bon4'; p.write_bytes(b); g = garage(e, n=0); g.set_input_files('#fAny', str(p)); until(g, "document.querySelectorAll('.run').length===1"); W = "garage.list().then(l=>l.map(({wx,...m})=>JSON.stringify(m,Object.keys(m).sort())))"; a = g.evaluate(W) # 天気は、あとから自動で入るので比べない
     g.locator('.run').first.click(); g.click('text=周で分ける'); g.wait_for_selector('#cutL .sg'); eq(g.locator('.sg').count(), 1, '止まっていなければ、分けていない状態から'); g.click('#cutOk'); assert g.is_visible('#cutD'); g.click('[data-n="4"]'); g.click('#cutOk'); until(g, "document.querySelectorAll('.run').length===2")
-    g.click('#msg button'); until(g, "document.querySelectorAll('.run').length===1"); eq(g.evaluate("garage.list()"), a)
+    g.click('#msg button'); until(g, "document.querySelectorAll('.run').length===1"); c = g.evaluate(W); assert a == c, [x for x in zip(a, c)]
     z = D / 'only.rcz'; z.write_bytes(fake.racechrono(b, hz=20)[0]); g = garage(e, n=0); g.set_input_files('#fAny', str(z)); until(g, "document.querySelectorAll('.run').length===1", ms=15000); g.locator('.run').first.click(); g.click('text=周で分ける'); g.wait_for_selector('#cutL .sg'); g.click('[data-n="3"]'); g.click('#cutOk'); until(g, "document.querySelectorAll('.run').length===2")
     q = g.evaluate("garage.list().then(l=>l.map(m=>m.laps))"); close_to(q[0], T[:2], .1); close_to(q[1], T[2:], .1); g.set_input_files('#fAny', str(z)); until(g, "/すでに入っています/.test(document.querySelector('#msg').textContent)"); eq(g.locator('.run').count(), 2, 'RaceChronoだけの走行も分けられる')
 
