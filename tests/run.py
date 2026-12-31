@@ -577,17 +577,25 @@ def LogPlayerでコーナーへ移って繰り返す(e):
 
 @test
 def Dualでコーナーを繰り返す(e):
-    g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 3); g.select_option('#rate', '2'); g.click('#loop'); g.locator('#segs button').nth(1).click(); g.wait_for_timeout(300); eq(g.inner_text('#play'), '同時停止', '押すとすぐ始まる'); L = []
+    g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 3); g.select_option('#rate', '2'); g.click('[data-e=loop]'); g.locator('#segs button').nth(1).click(); g.wait_for_timeout(300); eq(g.inner_text('#play'), '同時停止', '押すとすぐ始まる'); L = []
     for _ in range(80): g.wait_for_timeout(150); L.append(vget(g))
     back = [i for i in range(1, 80) if L[i][0] < L[i - 1][0] - 1]; assert back, L; assert all(abs((L[-1][k] - min(x[k] for x in L))) < 30 for k in (0, 1)); eq(g.inner_text('#play'), '同時停止')
-    g.click('#play'); g.wait_for_timeout(1200); eq(g.inner_text('#play'), '同時再生', '止めたら、また始まらない'); g.uncheck('#loop')
+    g.click('#play'); g.wait_for_timeout(1200); eq(g.inner_text('#play'), '同時再生', '止めたら、また始まらない'); g.click('[data-e=stop]')
+
+
+@test
+def Dualはコーナーの先まで続けられる(e):
+    g = dual(e); lap_to(g, 'A', 4); lap_to(g, 'B', 3); g.select_option('#rate', '2'); g.click('[data-e=go]'); C = g.locator('#segs button'); C.nth(4).click(); g.wait_for_timeout(700); x = vget(g); eq(g.inner_text('#play'), '同時再生', '止まっていれば、止まったまま移る')
+    g.click('#play'); until(g, "document.querySelectorAll('#segs button')[5].getAttribute('aria-pressed')==='true'", '次のコーナーへ移る', 20000); eq(g.inner_text('#play'), '同時停止'); eq(g.inner_text('#gapT').split('（')[0], '4コーナーの頭からの差')
+    C.nth(6).click(); g.wait_for_timeout(500); eq(g.inner_text('#play'), '同時停止', '再生中なら、再生のまま移る'); until(g, "document.querySelector('#play').textContent==='同時再生'", '周の終わりで止まる', 30000); g.wait_for_timeout(300)
+    y = vget(g); assert abs(y[0] - 100 - sum(TRUE['old'][:4])) < .3 and abs(y[1] - 200 - sum(TRUE['new'][:3])) < .3, y; g.reload(); g.wait_for_timeout(900); eq(g.get_attribute('[data-e=go]', 'aria-pressed'), 'true')
 
 
 @test
 def LogDiffのコーナーから動画で見られる(e):
     g = dual(e); g.goto(e.url + 'day.html'); g.wait_for_timeout(400); g.evaluate("localStorage.setItem('digestAuto','0')"); g.click('#empty button'); g.set_input_files('#fNow', F('old.bon4')); g.wait_for_timeout(900); g.click('#done')
     h = g.locator('.hd').first; n = h.locator('b').inner_text(); t = [g.inner_text('#pk' + k).split()[1] for k in 'AB']; h.click(); g.wait_for_timeout(300); g.click('text=動画で見る'); g.wait_for_url('**/dual.html'); g.wait_for_timeout(1300)
-    assert t[0] in g.inner_text('#sA .pk') and t[1] in g.inner_text('#sB .pk'), t; eq(g.locator('.vid iframe').count(), 2, '同じ走行なら、同じ動画を2つ出す'); assert g.is_checked('#loop'); assert n in g.inner_text('#segs [aria-pressed=true]') and n in g.inner_text('#msg')
+    assert t[0] in g.inner_text('#sA .pk') and t[1] in g.inner_text('#sB .pk'), t; eq(g.locator('.vid iframe').count(), 2, '同じ走行なら、同じ動画を2つ出す'); assert g.get_attribute('[data-e=loop]', 'aria-pressed') == 'true'; assert n in g.inner_text('#segs [aria-pressed=true]') and n in g.inner_text('#msg')
     g = log_diff(e, past=None, now='new.bon4'); g.click('#done'); g.locator('.hd').first.click(); g.wait_for_timeout(200); eq(g.locator('text=動画で見る').count(), 0, '動画がなければ出さない')
 
 
