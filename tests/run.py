@@ -344,6 +344,24 @@ def 空気圧のメモと天気が残る(e):
 
 
 @test
+def トップページにコースごとのまとめが出る(e):
+    g = e.page(''); assert g.is_visible('#none'); [g.goto(e.url) or g.click(f'#go a[href="{p}"]') or g.wait_for_url('**/' + p) for p in ('garage.html', 'day.html', 'log.html', 'dual.html', 'diff.html')]
+    g = garage(e, 'old.bon4', 'long.bon4', n=2); g.evaluate("garage.list().then(l=>garage.setCar([l[0].id],'S2000'))"); g.wait_for_timeout(300)
+    g.goto(e.url); until(g, "document.querySelectorAll('.crs').length===2&&!/調べています/.test(document.querySelector('#list').textContent)"); c = g.locator('.crs', has_text='S2000'); t = c.inner_text(); assert '49.08' in t and '自己ベスト' in t and 'いつも差が出る所' in t and '前回の走行' in t, t
+    eq(g.evaluate("garage.list().then(l=>l.every(m=>m.dg))"), True, '集計は残して使い回す')
+    c.locator('text=前回のまとめ').click(); g.wait_for_selector('#dig'); g.locator('#dig ol button').first.click(); g.click('#digX'); g.wait_for_timeout(400); eq(g.locator('.goalC').count(), 1, 'まとめで決めた目標が、すぐに出る')
+    k = g.locator('.crs').nth(1).inner_text().split('\n')[0]; g.locator('.crs').nth(1).locator('text=走行の一覧').click(); g.wait_for_timeout(700); assert g.url.endswith('garage.html') and k in g.inner_text('#list')
+    g.goto(e.url); g.click('#go .pri'); g.wait_for_timeout(600); assert g.is_visible('#dlg'); eq(g.url, e.url + 'day.html')
+
+
+@test
+def 何回も出るコーナーだけを集める(e):
+    g = e.page(''); r = g.evaluate("""()=>{const q=(i,g,r)=>({i,c:[140+i*.001,36],g,r,t:['する'+g,'いま']}),m=a=>({dg:{s:'',rows:a}});
+      const s=dgSum([m([q(0,.3,1),q(1,.2,2),q(2,.01,3)]),m([q(0,.2,1),q(3,.2,2),q(1,.1,3)]),m([q(0,.4,1),q(3,.1,2),q(2,.02,3),q(1,.01,4)]),m([])]);return [s.n,s.top.map(p=>[p.i,+p.g.toFixed(2),p.hit,p.t[0]])]}""")
+    eq(r, [3, [[0, .3, 3, 'する0.3'], [3, .15, 2, 'する0.2'], [1, .1, 2, 'する0.2']]], '半分より多く出たコーナーだけ、効果の大きい順。小さな差は数えない')
+
+
+@test
 def まとめから開いた走行がLogDiffに出る(e):
     # 前に見ていた「過去」が、別のコースでも、同じ走行でも、開いた走行のほうを出す
     for past in ('away.bon4', 'long.bon4', 'old.bon4', 'new.bon4', None):
@@ -362,7 +380,7 @@ def drift(g): return [g.frame_locator(f'#pl{k} iframe').locator('#o').evaluate('
 
 
 def two(e):
-    g = e.page('index.html', w=1200, h=900)
+    g = e.page('diff.html', w=1200, h=900)
     for k, v in (('A', 'SLOW_______'), ('B', 'FAST_______')): g.fill('#url' + k, f'https://youtu.be/{v}?t={10 if k == "A" else 40}'); g.click('#load' + k)
     g.wait_for_timeout(900); return g
 
@@ -378,7 +396,7 @@ def 止めてから再生しても時刻が飛ばない(e):
 
 @test
 def 遅れて届く時刻を補正する(e):
-    g = e.page('index.html', w=1200, h=900); g.fill('#urlA', 'https://youtu.be/LATE_______?t=10'); g.click('#loadA'); g.wait_for_timeout(900); g.click('#ppA'); g.wait_for_timeout(2500)
+    g = e.page('diff.html', w=1200, h=900); g.fill('#urlA', 'https://youtu.be/LATE_______?t=10'); g.click('#loadA'); g.wait_for_timeout(900); g.click('#ppA'); g.wait_for_timeout(2500)
     shown = "()=>{const m=document.querySelector('#timeA').textContent.match(/(\\d+):([\\d.]+)/);return +m[1]*60+ +m[2]}"
     d = [g.evaluate(shown) - g.frame_locator('#plA iframe').locator('#o').evaluate('()=>{tick();return t}') for _ in range(5)]
     assert all(abs(x) < .25 for x in d), d
@@ -392,7 +410,7 @@ def 基準点を選ぶと同じ差から始まる(e):
 
 @test
 def Diffは同じ動画の周どうしを比べられる(e):
-    g = e.page('index.html', w=1200, h=900); g.fill('#urlA', 'https://youtu.be/abcdefghijk?t=10'); g.click('#loadA'); g.wait_for_timeout(700); g.click('#sameB'); g.wait_for_timeout(700)
+    g = e.page('diff.html', w=1200, h=900); g.fill('#urlA', 'https://youtu.be/abcdefghijk?t=10'); g.click('#loadA'); g.wait_for_timeout(700); g.click('#sameB'); g.wait_for_timeout(700)
     n = lambda k: g.locator(f'#list{k} li').count(); g.click('#addA'); eq((n('A'), n('B')), (1, 1), 'Aで記録するとBにも出る')
     for _ in range(3): g.click('[data-k=B][data-d="1"]')
     g.wait_for_timeout(600); g.click('#addB'); eq((n('A'), n('B')), (2, 2), 'Bで記録してもAの分は消えない')
@@ -441,6 +459,12 @@ def 周を選ぶ欄に速い順の印が出る(e):
     T = TRUE['old']; want = [(['★', '2nd', '3rd', '4th', '5th'] + [''] * 9)[sorted(T).index(t)] for t in T]
     g = log_player(e); eq([(t.split() + [''])[2] for t in g.locator('#ghost option').all_inner_texts()[1:]], want)
     g = log_diff(e, now=None); g.click('#done'); g.click('#pkB'); eq([b.locator('span').nth(3).inner_text() for b in g.locator('#plL button').all()[1:]], want)
+
+
+@test
+def 以前の共有リンクはDiffPlayerで開く(e):
+    g = two(e); g.click('#addA'); g.click('#shareOpen'); u = g.input_value('#expText'); assert '/diff.html#s=' in u, u
+    g = e.page('#s=' + u.split('#s=')[1]); g.wait_for_timeout(700); assert g.url.endswith('/diff.html'), g.url; g.click('#impYes'); g.wait_for_timeout(400); eq(g.locator('#listA li').count(), 1)
 
 
 @test
@@ -522,7 +546,7 @@ def Dualはログのない動画とも比べられる(e):
     eq(g.locator('#sB .mks button').count(), 3); lap_to(g, 'B', 2); a, b = vget(g); assert abs(b - 95.5) < .05, b
     assert 'L2 48.50' in g.inner_text('#sB .pk'); assert abs(float(g.inner_text('#gap').replace('−', '-').replace('秒', '')) - (48.5 - TRUE['old'][3])) < .03
     h = g.locator('#segs button').nth(2); h.click(); g.wait_for_timeout(700); c, d = vget(g); assert abs((c - a) - (d - b)) < .06 and c - a > 1, '相手と同じ経過時間の所から'
-    g.goto(e.url + 'index.html'); g.evaluate("localStorage.setItem('urlB','https://youtu.be/ABCDEFGHIJK')"); g.reload(); g.wait_for_timeout(500); eq(g.locator('#listB li').count(), 3, 'Diff Playerと共通')
+    g.goto(e.url + 'diff.html'); g.evaluate("localStorage.setItem('urlB','https://youtu.be/ABCDEFGHIJK')"); g.reload(); g.wait_for_timeout(500); eq(g.locator('#listB li').count(), 3, 'Diff Playerと共通')
 
 
 @test
@@ -699,7 +723,7 @@ def Garageを書き出して別の端末に足せる(e):
 @test
 def 圏外でも開ける(e):
     g = log_player(e, sw=True); g.wait_for_timeout(800); assert '圏外でも開けます' in g.inner_text('#offMsg'); g.context.set_offline(True)
-    for p, q in (('log.html', '#laps button'), ('day.html', '.hd'), ('index.html', '#loadA'), ('dual.html', '#sA .pk'), ('garage.html', '.run')): g.goto(e.url + p); g.wait_for_timeout(500); assert g.locator(q).count() > 0, p
+    for p, q in (('log.html', '#laps button'), ('day.html', '.hd'), ('diff.html', '#loadA'), ('dual.html', '#sA .pk'), ('garage.html', '.run'), ('', '.crs')): g.goto(e.url + p); g.wait_for_timeout(500); assert g.locator(q).count() > 0, p
 
 
 @test
@@ -734,7 +758,7 @@ def ホーム画面から開いたとき上端の帯がある(e):
 @test
 def 横にはみ出さない(e):
     for w, h in ((375, 667), (834, 1100), (800, 370)):
-        for p in ('index.html', 'log.html', 'day.html', 'dual.html', 'garage.html'):
+        for p in ('index.html', 'diff.html', 'log.html', 'day.html', 'dual.html', 'garage.html'):
             g = e.page(p, w=w, h=h); assert g.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, (p, w)
 
 

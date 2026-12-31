@@ -106,7 +106,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <p class="small" id="note"></p>
   <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
 </div>
-<nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
+<nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="diff.html">Diff Player</a><a href="log.html">Log Player</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
 </main>
 <dialog id="dlg">
   <h2>ログの読み込み</h2>
@@ -396,6 +396,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
   const get=d=>{try{return d?{rec:d,...openRec(d),saved:true}:null}catch(e){return null}};
   raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
   rebuild();findCar();
+  if(location.hash==='#load'){history.replaceState(null,'',location.pathname);$('dlg').showModal()} // トップページの「今日のログを入れる」
   // Log Garage のまとめからコーナーを押して来たとき
   let g=null;try{g=JSON.parse(LS.get('dayGo')||'null')}catch(e){}LS.set('dayGo','');if(g&&O.now){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0&&O.now.laps[g.n-1])goCorner('now',i,g.n)}})();
 saveOffline('day.html');

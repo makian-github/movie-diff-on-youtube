@@ -54,6 +54,7 @@ const garage={
   // 空気圧と減衰のメモ、当日の天気
   setNote(id,set){return this.run(async()=>{const m=await dbGet('gm:'+id);return m?this.put({...m,set,carAt:Date.now(),out:false}):false})},
   setWx(id,wx){return this.run(async()=>{const m=await dbGet('gm:'+id);return m?this.put({...m,wx}):false})},
+  setDg(id,dg){return this.run(async()=>{const m=await dbGet('gm:'+id);return m?this.put({...m,dg}):false})}, // トップページ用の、コーナーごとの集計
   // 車・ドライバー・動画を付ける。vid を渡さなければ、動画は変えない
   setInfo(id,{car,drv,vid}){return this.run(async()=>{const m=await dbGet('gm:'+id);if(!m)return false;return this.put({...m,car,drv,...(vid==null?{}:{vid,vlog:this.known(m)||'-'}),carAt:Date.now(),out:false})})},
   // Log Player などで同期した動画

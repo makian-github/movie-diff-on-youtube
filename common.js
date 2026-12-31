@@ -1,4 +1,4 @@
-// 3つのページ（index.html・log.html・day.html）で共通に使う小さな部品。
+// 全部のページで共通に使う小さな部品。
 'use strict';
 const $=i=>document.getElementById(i);
 // 端末内の小さな記録。使えない環境（プライベートブラウズなど）でも止まらないようにする

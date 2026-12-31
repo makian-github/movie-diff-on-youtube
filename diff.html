@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Diff Player</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-title" content="Diff Player">
+<meta name="theme-color" content="#141414">
+<script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
+*{box-sizing:border-box;min-width:0}
+/* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
+html,body,header,main,.pane,.sync,.row,.marks,.pick,dialog,button,select,label{touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:18px;margin:0 auto 0 0}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
+button{cursor:pointer}button:active{transform:translateY(1px)}
+button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
+main{max-width:1900px;margin:0 auto;padding:12px}
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.grid.v{grid-template-columns:minmax(0,1fr);max-width:1100px;margin:0 auto}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{container-type:inline-size;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;border-top:4px solid var(--acc)}
+.pane.b{border-top-color:var(--b)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.row input[type=text]{flex:1 1 200px}
+.body{display:grid;gap:8px;grid-template-columns:170px minmax(0,1fr);align-items:start}
+.b .body{grid-template-columns:minmax(0,1fr) 170px}
+.b .marks{order:2}
+@container (max-width:680px){
+.body,.b .body{grid-template-columns:minmax(0,1fr)}
+.marks,.b .marks{order:2;max-height:none}
+.marks .add{width:auto;align-self:flex-start}
+.marks ol{flex-direction:row;flex-wrap:wrap;max-height:30vh}
+.marks li{flex:0 1 auto}
+.marks .go{flex:none}
+.pane button,.pane input{padding:6px 9px}
+}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.marks{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:6px;max-height:60vh}
+.marks .add{width:100%;font-weight:700;border-color:var(--acc);color:var(--acc)}
+.b .marks .add{border-color:var(--b);color:var(--b)}
+.marks ol{list-style:none;margin:0;padding:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.marks li{display:flex;align-items:center;gap:4px;border-radius:6px;padding:2px}
+.marks li.on{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+.b .marks li.on{background:color-mix(in srgb,var(--b) 22%,transparent)}
+.marks .go{flex:1;text-align:left;padding:4px 6px;min-height:36px;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.25}
+.marks .go small{display:block;color:var(--mute);font-size:12px}
+.marks .del{min-height:36px;padding:4px 8px;font-size:14px;color:var(--mute)}
+.marks .tbl{font-size:14px;min-height:36px;padding:4px 8px}
+.marks .clr{font-size:13px;min-height:32px;padding:4px 8px;color:var(--mute)}
+.empty{font-size:12px;color:var(--mute);margin:0}
+.t{font-variant-numeric:tabular-nums;font-weight:700}
+.small{font-size:13px;color:var(--mute)}
+.sync{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px}
+.sync h2{font-size:15px;margin:0 0 4px}
+.lbl{font-weight:700;width:1.4em;text-align:center}
+.tog{font-size:14px;min-height:36px;padding:4px 10px;color:var(--mute)}
+.closed .ctl{display:none}
+/* A・Bの基準点を選ぶ欄と、頭出し */
+.pick{display:flex;gap:4px;align-items:center;flex:1 1 260px;max-width:420px}.pick b{color:var(--acc);width:1.1em;text-align:center}.pick.b b{color:var(--b)}.pick select{flex:1;width:0;font-variant-numeric:tabular-nums}.pick button{flex:none}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+.only-c{display:none}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h3{font-size:16px;margin:0 0 6px}
+dialog h3+p{margin:0 0 6px}
+dialog textarea{width:100%;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+dialog section{margin-bottom:14px}
+.banner{display:none;background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:10px;margin-bottom:10px}
+.banner.show{display:block}
+/* コンパクト表示（スマホ向け：動画2本＋操作パネルを1画面に） */
+body.compact header,.compact .pane>.row:first-child,.compact .marks,.compact .ctl,.compact .tog,.compact .sync h2,.compact #info{display:none}
+body.compact .only-c{display:inline-flex}
+body.compact main{height:100dvh;display:flex;flex-direction:column;padding:4px;gap:4px}
+.compact .grid,.compact .grid.v{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:4px;max-width:none;margin:0;width:100%}
+@media(orientation:landscape){.compact .grid,.compact .grid.v{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.compact .pane{display:flex;flex-direction:column;min-height:0;padding:3px;border-top-width:3px;border-radius:8px}
+.compact .body{flex:1;min-height:0;display:flex;align-items:stretch}
+.compact .vid{flex:1;aspect-ratio:auto;min-height:0;border-radius:6px}
+.compact .pane>.row{margin:2px 0 0;min-height:0}
+.compact .t{font-size:13px}
+.compact .t::before{content:attr(data-l)}
+.compact .sync{margin:0;padding:6px;border-radius:8px}
+.compact .sync .row{margin:3px 0;gap:4px;flex-wrap:nowrap;overflow-x:auto}
+.compact .sync button,.compact .sync select{min-height:34px;padding:4px 7px;font-size:14px;flex:none}
+.compact .sync label{white-space:nowrap;display:flex;align-items:center;gap:4px;flex:none}
+.compact .sync .row>span.small{display:none}
+.compact .sync .picks{flex-wrap:wrap}.compact .pick{flex:1 1 150px}.compact .pick{gap:3px}.compact .pick b{width:.9em}.compact .sync .pick select{flex:1;width:0;padding:4px 0 4px 3px;font-size:13px}.compact .sync .pick button{padding:4px 5px;font-size:13px}.compact .sync .chk{font-size:13px}
+@media(orientation:landscape){.compact .sync .picks{flex-wrap:nowrap}}
+label.chk{display:flex;align-items:center;gap:6px;font-size:14px}
+label.chk input{min-height:auto;width:18px;height:18px}
+nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+.pages{margin:4px 12px 16px}body.compact .pages{margin:4px 4px 12px}
+/* iOS 26以降のホーム画面アプリで、画面上端がぼやけるのを防ぐ帯（log.html と同じ） */
+#edge{display:none}
+@media(orientation:portrait),(min-height:521px){
+.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
+.app body:not(.compact){padding-top:12px}
+.app body.compact main{padding-top:12px}
+}
+</style>
+</head>
+<body>
+<div id="edge" aria-hidden="true"></div>
+<header>
+<h1>Diff Player</h1>
+<button id="logOpen">Log Player</button>
+<button id="dayOpen">Log Diff</button>
+<button id="shareOpen">共有</button>
+<button id="compactOn">スマホ用コンパクト表示</button>
+<button id="layout">縦に並べる</button>
+</header>
+<main>
+<div class="banner" id="impBanner">
+  <p style="margin:0 0 8px" id="impText"></p>
+  <div class="row"><button class="pri" id="impYes">読み込む</button><button id="impNo">やめる</button></div>
+</div>
+<div class="grid" id="grid">
+  <section class="pane" id="paneA"></section>
+  <section class="pane b" id="paneB"></section>
+</div>
+
+<div class="sync">
+  <h2>2本まとめて操作</h2>
+  <div class="row">
+    <button class="pri" id="bothPlay">▶ 同時再生</button>
+    <button id="bothPause">❚❚ 同時停止</button>
+    <button id="resync">⟲ 再同期</button>
+    <label class="small">速度
+      <select id="rate"><option>0.25</option><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+    </label>
+  </div>
+  <div class="row">
+    <span class="small">両方を</span>
+    <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="-0.2">−0.2</button><button data-s="-0.1">−0.1</button>
+    <button data-s="0.1">+0.1</button><button data-s="0.2">+0.2</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
+  </div>
+  <div class="row picks">
+    <div class="pick"><b>A</b><select id="selA" aria-label="Aの基準点"></select><button id="cueA" aria-label="Aを頭出し">頭出し</button></div>
+    <div class="pick b"><b>B</b><select id="selB" aria-label="Bの基準点"></select><button id="cueB" aria-label="Bを頭出し">頭出し</button></div>
+    <label class="chk"><input type="checkbox" id="link" checked>AとBを連動</label><button class="only-c" id="shareOpen2">共有</button><button class="only-c" id="compactOff">通常表示</button></div>
+  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★、2nd〜5thは速い順）。ラップ表があれば「ラップ表から作る」で一度に記録できます。A・Bの欄か一覧で基準点を選ぶと、その位置へ移動します。「AとBを連動」が入っていると、もう片方も同じ番号へ移ります。「頭出し」は、選んである基準点へ戻るボタンです。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
+</div>
+</main>
+<nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
+
+<dialog id="shareDlg">
+  <section>
+    <h3>エクスポート</h3>
+    <p class="small">AとBの動画URLと基準点が入ったリンクです。相手に送るか、別の端末で開いてください。</p>
+    <textarea id="expText" rows="3" readonly></textarea>
+    <div class="row"><button class="pri" id="expCopy">リンクをコピー</button><button id="expShare" style="display:none">共有…</button><span class="small" id="expMsg"></span></div>
+  </section>
+  <section>
+    <h3>インポート</h3>
+    <p class="small">受け取ったリンクを貼り付けてください（リンクをそのまま開いても読み込めます）。</p>
+    <textarea id="impText2" rows="3" placeholder="https://…/#s=…"></textarea>
+    <div class="row"><button id="impGo">読み込む</button><span class="small" id="impMsg"></span></div>
+  </section>
+  <div class="row" style="justify-content:flex-end"><button id="shareClose">閉じる</button></div>
+</dialog>
+
+<script src="common.js"></script>
+<script>
+{
+const KS=['A','B'],other={A:'B',B:'A'};
+const panes={A:$('paneA'),B:$('paneB')};
+const P={A:null,B:null},marks={A:[],B:[]},active={A:-1,B:-1},vidOf={A:null,B:null};
+const info=m=>{$('info').textContent=m};
+
+if(!/^https?:/.test(location.protocol))
+  info('注意：ファイルを直接開いています。YouTube側の制限で再生できないことがあります。GitHub Pages などでWeb上に置いて開くと確実です。');
+
+for(const k of KS){
+  panes[k].innerHTML=`
+  <div class="row"><span class="lbl">${k}</span>
+    <input type="text" id="url${k}" placeholder="YouTubeのURLを貼り付け" autocomplete="off">
+    <button id="load${k}">読込</button><button id="same${k}">${other[k]}と同じ動画</button></div>
+  <div class="body">
+    <aside class="marks">
+      <button class="add" id="add${k}">＋ 基準点を記録</button>
+      <ol id="list${k}"></ol>
+      <p class="empty" id="empty${k}">まだ基準点がありません</p>
+      <button class="tbl" id="tbl${k}">ラップ表から作る</button>
+      <button class="clr" id="clr${k}">すべて消去</button>
+    </aside>
+    <div class="vid" id="pl${k}"></div>
+  </div>
+  <div class="row">
+    <button class="tog" id="tog${k}" aria-expanded="true">▾ 操作</button>
+    <span class="t" id="time${k}" data-l="${k}　">0:00.0</span>
+  </div>
+  <div class="row ctl" id="ctl${k}">
+    <button id="pp${k}">▶/❚❚</button>
+    <button data-k="${k}" data-d="-1">−1秒</button><button data-k="${k}" data-d="-0.2">−0.2</button><button data-k="${k}" data-d="-0.1">−0.1</button>
+    <button data-k="${k}" data-d="0.1">+0.1</button><button data-k="${k}" data-d="0.2">+0.2</button><button data-k="${k}" data-d="1">+1秒</button>
+    <button id="mute${k}">音</button>
+  </div>`;
+}
+
+const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')};
+const lapFmt=s=>{s=Math.round(s*100)/100;const m=Math.floor(s/60);return m>0?m+':'+(s%60).toFixed(2).padStart(5,'0'):s.toFixed(2)+'秒'};
+
+// 基準点の保存・表示
+// AとBが同じ動画か（1本の動画の中の、周どうしを比べる）。このときは基準点の一覧を共有し、選ぶ基準点は別々にする
+const isSame=()=>!!vidOf.A&&vidOf.A===vidOf.B;
+function saveMarks(k){
+  if(!vidOf[k])return;LS.set('marks_'+vidOf[k],JSON.stringify(marks[k].map(m=>m.t)));videos.keep(vidOf[k],P[k]);
+  if(isSame()){const o=other[k],t=mk(o);marks[o]=marks[k].map(m=>({...m}));active[o]=t==null?-1:marks[o].findIndex(m=>m.t===t);render(o)}
+}
+function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(LS.get('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
+function render(k){
+  const ol=$('list'+k),T=marks[k].map((m,i,a)=>a[i+1]?a[i+1].t-m.t:null),R=T.length>2?ranks(T):[]; // T：そこから始まるラップのタイム、R：速い順の印
+  ol.innerHTML=marks[k].map((m,i)=>{
+    const lap='<small>'+(T[i]?'ラップ '+lapFmt(T[i])+(R[i]?' '+R[i]:''):'最後の通過')+'</small>';
+    return `<li class="${i===active[k]?'on':''}"><button class="go" data-i="${i}">L${i+1}　${fmt(m.t)}${lap}</button><button class="del" data-i="${i}" aria-label="L${i+1}を削除">×</button></li>`;
+  }).join('');
+  $('empty'+k).style.display=marks[k].length?'none':'';
+  const on=ol.querySelector('li.on'); if(on&&!document.body.classList.contains('compact')) on.scrollIntoView({block:'nearest'});
+  renderLaps();
+}
+// 基準点を選ぶ欄。タイムは、そこから始まるラップのもの
+function renderLaps(){for(const k of KS){const m=marks[k],s=$('sel'+k),T=m.map((x,i)=>m[i+1]?m[i+1].t-x.t:null),R=T.length>2?ranks(T):[];
+  s.replaceChildren(new Option(m.length?'選ぶ…':'基準点なし',''),...m.map((_,i)=>new Option('L'+(i+1)+(T[i]?' '+lapTm(T[i])+(R[i]?' '+R[i]:''):''),i)));s.value=active[k]>=0?active[k]:'';s.disabled=!m.length;$('cue'+k).disabled=mk(k)==null}}
+const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
+
+function selectMark(k,i){
+  if(!marks[k][i]){render(k);return}
+  active[k]=i; seek(k,marks[k][i].t); render(k);
+  if($('link').checked&&!isSame()){
+    const o=other[k];
+    if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o)}
+    else info(o+'にはL'+(i+1)+'がありません');
+  }
+}
+
+addEventListener('message',e=>{
+  const d=ytMessage(e),k=d&&KS.find(k=>P[k]&&P[k].f.contentWindow===e.source); if(!k)return;
+  const p=P[k]; p.take(d);
+  if(d.event==='onReady')p.setRate(+rate.value);
+  if(d.event==='onError')info(k+'：再生できません（埋め込み禁止の動画など／エラー'+d.info+'）');
+  if(typeof d.now.muted==='boolean')showMute(k,d.now.muted);
+});
+const showMute=(k,on)=>{P[k].muted=on;$('mute'+k).textContent=on?'消音中':'音'};
+
+const ct=k=>P[k]?P[k].now():0;
+const seek=(k,s)=>{if(P[k])P[k].seek(s)};
+
+function load(k){
+  const raw=$('url'+k).value, v=ytId(raw);
+  if(!v){info(k+'：URLを読み取れませんでした');return}
+  LS.set('url'+k,raw);
+  vidOf[k]=v.id; loadMarks(k); render(k);
+  $('link').disabled=isSame();
+  if(isSame())info('AとBは同じ動画です。基準点の一覧は共通で、AとBで別々の基準点を選ぶと、その周どうしを同時に再生して比べられます。');
+  P[k]=ytPlayer($('pl'+k),v,k);
+}
+
+for(const k of KS){
+  $('load'+k).onclick=()=>load(k);
+  $('same'+k).onclick=()=>{const u=$('url'+other[k]).value.trim();if(!u){info(other[k]+'の動画を先に読み込んでください');return}$('url'+k).value=u;load(k)};
+  $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};
+  $('pp'+k).onclick=()=>{const p=P[k];if(!p)return;p.state===1?p.cmd('pauseVideo'):p.cmd('playVideo')};
+  $('mute'+k).onclick=()=>{const p=P[k];if(!p)return;p.cmd(p.muted?'unMute':'mute');showMute(k,!p.muted)};
+  $('add'+k).onclick=()=>{
+    if(!P[k]){info(k+'：先に動画を読み込んでください');return}
+    const t=+ct(k).toFixed(2);
+    if(marks[k].some(m=>Math.abs(m.t-t)<0.05))return;
+    marks[k].push({t}); marks[k].sort((a,b)=>a.t-b.t);
+    active[k]=marks[k].findIndex(m=>m.t===t); saveMarks(k); render(k);
+  };
+  $('list'+k).onclick=e=>{
+    const b=e.target.closest('button'); if(!b)return; const i=+b.dataset.i;
+    if(b.classList.contains('del')){
+      marks[k].splice(i,1);
+      if(active[k]===i)active[k]=-1; else if(active[k]>i)active[k]--;
+      saveMarks(k); render(k);
+    } else selectMark(k,i);
+  };
+  $('clr'+k).onclick=()=>{
+    if(!marks[k].length)return;
+    const b=$('clr'+k);
+    if(b.dataset.arm){marks[k]=[];active[k]=-1;saveMarks(k);render(k);b.textContent='すべて消去';delete b.dataset.arm}
+    else{b.dataset.arm=1;b.textContent='もう一度押すと消去';setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent='すべて消去'}},3000)}
+  };
+  render(k);
+}
+// ===== ラップ表から基準点を作る =====
+for(const k of KS)$('tbl'+k).onclick=()=>{
+  if(!P[k]){info(k+'：先に動画を読み込んでください');return}
+  P[k].cmd('pauseVideo');lapTable({name:k+'の',vid:vidOf[k],t:ct(k),dur:P[k].dur,had:marks[k].length,done(m,i,note){marks[k]=m.map(t=>({t}));active[k]=i;saveMarks(k);render(k);info(k+'に'+note)}})};
+
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seek(k,ct(k)+ +b.dataset.d)});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{for(const k of KS)seek(k,ct(k)+ +b.dataset.s)});
+
+const both=f=>{for(const k of KS)if(P[k])f(P[k])};
+for(const k of KS){
+  $('sel'+k).onchange=e=>selectMark(k,e.target.value===''?-1:+e.target.value);
+  $('cue'+k).onclick=()=>{const t=mk(k);if(t!=null)seek(k,t)}}
+$('link').checked=LS.get('diffLink')!=='0';$('link').onchange=()=>LS.set('diffLink',$('link').checked?'1':'0');
+const rate=$('rate');
+$('bothPlay').onclick=()=>{
+  const a=mk('A'),b=mk('B');
+  if(a!=null&&b!=null&&P.A&&P.B) seek('B',b+(ct('A')-a));
+  both(p=>p.cmd('playVideo'));
+};
+$('bothPause').onclick=()=>both(p=>p.cmd('pauseVideo'));
+$('resync').onclick=()=>{
+  const a=mk('A'),b=mk('B');
+  if(a==null||b==null){info('再同期するには、AとBそれぞれで基準点を選んでください');return}
+  seek('B',b+(ct('A')-a));
+};
+rate.onchange=()=>both(p=>p.setRate(+rate.value));
+
+// 前回の動画を開き直す（ここより上の準備がすべて済んでから）
+for(const k of KS){const s=LS.get('url'+k);if(s){$('url'+k).value=s;load(k)}}
+
+// 操作ボタンの折りたたみ（A・B共通、状態を保存）
+function setCtl(open){
+  for(const k of KS){panes[k].classList.toggle('closed',!open);const t=$('tog'+k);t.textContent=(open?'▾':'▸')+' 操作';t.setAttribute('aria-expanded',open)}
+  LS.set('ctlOpen',open?'1':'0');
+}
+for(const k of KS)$('tog'+k).onclick=()=>setCtl(panes[k].classList.contains('closed'));
+if(LS.get('ctlOpen')==='0')setCtl(false);
+
+function setCompact(on){
+  document.body.classList.toggle('compact',on);
+  LS.set('compact',on?'1':'0');
+}
+$('logOpen').onclick=()=>{location.href='log.html'};
+$('dayOpen').onclick=()=>{location.href='day.html'};
+$('compactOn').onclick=()=>setCompact(true);
+$('compactOff').onclick=()=>setCompact(false);
+{const c=LS.get('compact');
+ if(c==='1'||(c===null&&matchMedia('(max-width:700px)').matches))setCompact(true);}
+
+// ===== エクスポート／インポート =====
+function exportData(){
+  const d={v:1};
+  for(const k of KS){const u=$('url'+k).value.trim();if(u)d[k]={u,m:marks[k].map(m=>+m.t.toFixed(2))}}
+  return d;
+}
+const shareLink=d=>location.href.split('#')[0]+'#s='+b64e(JSON.stringify(d));
+function parseShare(text){
+  text=(text||'').trim(); const i=text.indexOf('#s='); const code=i>=0?text.slice(i+3):text;
+  const d=JSON.parse(b64d(code));
+  if(!d||typeof d!=='object')throw 0;
+  const out={};
+  for(const k of KS){const x=d[k];if(x&&typeof x.u==='string'&&ytId(x.u))out[k]={u:x.u,m:Array.isArray(x.m)?x.m.filter(n=>typeof n==='number'&&isFinite(n)&&n>=0).sort((a,b)=>a-b):[]}}
+  if(!out.A&&!out.B)throw 0;
+  return out;
+}
+function applyShare(d){
+  for(const k of KS){
+    if(!d[k])continue;
+    $('url'+k).value=d[k].u; load(k);
+    marks[k]=d[k].m.map(t=>({t})); active[k]=-1; saveMarks(k); render(k);
+  }
+  info('共有データを読み込みました'+(d.A?'（A：基準点'+d.A.m.length+'個）':'')+(d.B?'（B：基準点'+d.B.m.length+'個）':''));
+}
+const dlg=$('shareDlg');
+function openShare(){
+  const d=exportData();$('expText').value=d.A||d.B?shareLink(d):'';
+  $('expMsg').textContent=$('expText').value?'':'先に動画を読み込んでください';
+  $('impText2').value='';$('impMsg').textContent='';
+  dlg.showModal();
+}
+$('shareOpen').onclick=openShare;$('shareOpen2').onclick=openShare;
+$('shareClose').onclick=()=>dlg.close();
+$('expCopy').onclick=async()=>{
+  const t=$('expText').value;if(!t)return;
+  try{await navigator.clipboard.writeText(t);$('expMsg').textContent='コピーしました'}
+  catch(e){$('expText').select();$('expMsg').textContent='選択した状態にしたので、手動でコピーしてください'}
+};
+if(navigator.share){$('expShare').style.display='';$('expShare').onclick=()=>{const t=$('expText').value;if(t)navigator.share({title:'Diff Player',url:t}).catch(()=>{})}}
+$('impGo').onclick=()=>{
+  let d;try{d=parseShare($('impText2').value)}catch(e){$('impMsg').textContent='読み取れませんでした。リンクを丸ごと貼り付けてください';return}
+  applyShare(d);dlg.close();
+};
+// リンクで開かれたとき
+if(location.hash.startsWith('#s=')){
+  let d=null;try{d=parseShare(location.hash)}catch(e){info('共有リンクを読み取れませんでした')}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if(d){
+    $('impText').textContent='共有された動画と基準点を読み込みますか？'+(d.A?'　A：基準点'+d.A.m.length+'個':'')+(d.B?'　B：基準点'+d.B.m.length+'個':'')+'（同じ動画の基準点は上書きされます）';
+    const bn=$('impBanner');bn.classList.add('show');
+    if(document.body.classList.contains('compact'))setCompact(false);
+    $('impYes').onclick=()=>{bn.classList.remove('show');applyShare(d)};
+    $('impNo').onclick=()=>bn.classList.remove('show');
+  }
+}
+
+const grid=$('grid'),lb=$('layout');
+lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contains('v')?'横に並べる':'縦に並べる'};
+
+setInterval(()=>{for(const k of KS){const t=ct(k),m=mk(k);$('time'+k).textContent=fmt(t)
+  +(m!=null?'（L'+(active[k]+1)+'から '+(t-m>=0?'+':'')+(t-m).toFixed(1)+'秒）':'')}},100);
+saveOffline();
+}
+</script>
+</body>
+</html>

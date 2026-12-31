@@ -67,3 +67,21 @@ function showDigest(s){
       if(mine.length&&!(to&&to.items.length)){goalSave(pl,car.value,mine);goalSave(pl,me.car,from.items.filter(q=>!mine.includes(q)))} // この走行から決めた目標は、車と一緒に移す
       await garage.setCar([me.m.id],car.value);compare();if(s.changed)s.changed()}}};
   Promise.resolve(s.ready).then(compare).catch(()=>{});return g}
+
+// 保管庫の走行のまとめを開く。コーナーを押したら、Log Diff の今日に入れて、そのコーナーを開く
+async function digestRun(id,{title,changed,fail}){
+  try{const r=await garage.get(id),{log}=openRec(r),o=build(log,courses.resolve(log).crs),cs=corners(o);
+    showDigest({o,cs,log,id,title,changed,label:i=>cornerLabel(o,cs,i),go:async q=>{if(!await dbSet('dayNow',r)){fail('開けませんでした。端末の空き容量を確認してください。');return}LS.set('dayLast','now');LS.set('dayGo',JSON.stringify({m:(q.c.s+q.c.e)/2,n:q.n}));location.href='day.html'}})}catch(x){fail('この走行のまとめを作れませんでした。')}}
+
+// ===== 走行をまたいだ集計（トップページの「いつも差が出る所」） =====
+// 走行ごとの結果は、要約の dg に残して使い回す：{s:計算したときの条件, rows:[{i:コーナーの番号, c:[経度,緯度], g:伸びしろ, r:その日の順位, t:することといまの値}]}。速い周が足りなければ rows は空
+const dgKey=m=>'1|'+m.sig+'|'+m.more.join();
+async function dgOf(m){
+  if(m.dg&&m.dg.s===dgKey(m))return m.dg;let rows=[];
+  try{const r=await garage.get(m.id),{log}=openRec(r),o=build(log,courses.resolve(log).crs),d=digest(o,corners(o));if(d.rows)rows=[...d.rows].sort((a,b)=>b.gain-a.gain).map((q,k)=>({i:q.i,c:goalGeo(o,q.c.m),g:q.gain,r:k+1,t:q.tip&&q.tip.t}))}catch(e){}
+  m.dg={s:dgKey(m),rows};await garage.setDg(m.id,m.dg);return m.dg}
+// 新しい順の走行（要約）から、差が大きかったコーナー（各走行の3番目まで、0.05秒以上）を場所ごとに集める。半分より多く出たものだけを、効果の大きい順に
+function dgSum(L){
+  const D=L.map(m=>m.dg).filter(d=>d&&d.rows.length),P=[];
+  for(const d of D)for(const q of d.rows){const k=Math.cos(q.c[1]*Math.PI/180);let p=P.find(p=>Math.hypot((p.c[0]-q.c[0])*k,p.c[1]-q.c[1])*111320<40);if(!p)P.push(p={c:q.c,i:q.i,all:[],hit:0,t:null});p.all.push(q.g);if(q.r<=3&&q.g>=.05){p.hit++;p.t=p.t||q.t}}
+  return {n:D.length,top:P.filter(p=>p.hit*2>D.length).map(p=>({...p,g:p.all.reduce((a,b)=>a+b,0)/p.all.length})).sort((a,b)=>b.g*b.hit-a.g*a.hit).slice(0,3)}}

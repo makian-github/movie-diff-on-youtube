@@ -63,7 +63,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 <p class="small" style="margin-top:8px">書き出したファイルを別の端末で読み込むと、今あるデータに足されます。走行の位置とコース図が入るので、人に見える場所には置かないでください。</p>
 <p class="small" style="margin-top:8px">天気を調べるために、コースのおよその位置と日付だけを <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--b)">Open-Meteo.com</a> に送ります。</p>
 <p class="small" id="offMsg" hidden></p>
-<nav class="pages" aria-label="ほかのページ"><a href="./">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a></nav>
+<nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="diff.html">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a></nav>
 <input type="file" id="fAny" multiple hidden aria-label="ログを入れる">
 </main>
 <dialog id="addD" aria-labelledby="addH"><h2 id="addH">走行を追加</h2><div style="display:grid;gap:8px;margin-top:12px"><button class="pri" id="addF">ログのファイルを選ぶ</button><button id="addU">動画のURLだけで入れる</button></div><p class="small" style="margin-top:10px">ログは何本でもまとめて選べます。.bnx4 は中の走行が全部入ります。動画やログは、あとからでも付けられます。</p><div class="end"><span></span><button id="addX">やめる</button></div></dialog>
@@ -186,7 +186,7 @@ async function save(){
 // 開く先。ログがあればログのページにも、動画があれば Diff Player にも開ける
 function goBtns(e){
   // [ページの名前, [[ボタンの文字, 保存先, 開くページ]…]]
-  const L=[['Log Player',[['開く','log','log.html']]]];if(e.m)L.push(['Log Diff',[['今日に入れる','dayNow','day.html'],['過去に入れる','dayPast','day.html']]]);if(e.v)L.push(['Diff Player',[['A','A','./'],['B','B','./']]]);L.push(['Dual Player',[['A','duoA','dual.html'],['B','duoB','dual.html']]]);
+  const L=[['Log Player',[['開く','log','log.html']]]];if(e.m)L.push(['Log Diff',[['今日に入れる','dayNow','day.html'],['過去に入れる','dayPast','day.html']]]);if(e.v)L.push(['Diff Player',[['A','A','diff.html'],['B','B','diff.html']]]);L.push(['Dual Player',[['A','duoA','dual.html'],['B','duoB','dual.html']]]);
   const line=(n,...b)=>{const d=el('div','','goR'),w=el('div');b.forEach(x=>{x.setAttribute('aria-label',n+' '+x.textContent)});w.append(...b);d.append(el('b',n),w);return d},D=[];
   if(e.m&&e.m.best){const b=el('button','開く');b.onclick=()=>openDigest(e);D.push(line('まとめ',b))}
   return [...D,...L.map(([n,z])=>line(n,...z.map(([t,k,url])=>{const b=el('button',t);b.onclick=async()=>{const v=await save();if(v===null)return;const u=v?YT+v:'';
@@ -196,9 +196,7 @@ function goBtns(e){
     location.href=url};return b})))]}
 // まとめを開く。コーナーを押したら、Log Diff の今日に入れて、そのコーナーを開く
 async function openDigest(e){
-  if(await save()===null)return;const r=await garage.get(e.m.id);$('runD').close();await draw();
-  try{const {log}=openRec(r),o=build(log,courses.resolve(log).crs),cs=corners(o),c=G.find(g=>g.E.some(x=>x.m&&x.m.id===e.m.id));
-    showDigest({o,cs,log,id:e.m.id,title:c&&c.name,label:i=>cornerLabel(o,cs,i),go:async q=>{if(!await dbSet('dayNow',r)){say('開けませんでした。端末の空き容量を確認してください。',true);return}LS.set('dayLast','now');LS.set('dayGo',JSON.stringify({m:(q.c.s+q.c.e)/2,n:q.n}));location.href='day.html'},changed:draw})}catch(x){say('この走行のまとめを作れませんでした。',true)}}
+  if(await save()===null)return;$('runD').close();await draw();const c=G.find(g=>g.E.some(x=>x.m&&x.m.id===e.m.id));digestRun(e.m.id,{title:c&&c.name,changed:draw,fail:t=>say(t,true)})}
 $('runOk').onclick=async()=>{if(await save()===null)return;$('runD').close();draw().then(names)};
 $('runX').onclick=()=>$('runD').close();$('runD').onclose=()=>garage.busy.then(draw);
 $('runDel').onclick=async x=>{const b=x.currentTarget,{e}=ed;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと、'+(e.m&&e.v?'ログも動画の基準点も消す':e.m?'ログを消す':'動画の基準点も消す');return}
@@ -239,7 +237,7 @@ document.querySelectorAll('dialog').forEach(d=>{let on=false;d.addEventListener(
   await courses.load();await draw();
   // 初めて開いたときは、ほかのページで読み込み済みのログを入れる
   if(!LS.get('garageInit')){let ok=true;for(const k of ['log','dayPast','dayNow','duoA','duoB']){const r=await dbGet(k);if(r)try{if(await garage.keep(r)===null)ok=false}catch(e){}}if(ok)LS.set('garageInit','1');await draw()}
-  await garage.link().catch(()=>{});await garage.refresh();await draw();names();if(await wxFill().catch(()=>false))draw()})();
+  await garage.link().catch(()=>{});await garage.refresh();await draw();names();if(location.hash.startsWith('#c=')){const k=decodeURIComponent(location.hash.slice(3)),i=G.findIndex(g=>g.k===k);history.replaceState(null,'',location.pathname);if(i>=0)$('list').children[i].scrollIntoView()}if(await wxFill().catch(()=>false))draw()})();
 saveOffline('garage.html');
 }
 </script>
