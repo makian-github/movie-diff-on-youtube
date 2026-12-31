@@ -33,13 +33,18 @@ function goalShow(rec,changed){
   const e=el('div','','row'),c=el('button','閉じる','pri');e.style.cssText='justify-content:flex-end;margin-top:12px';c.id='goalX';c.onclick=()=>g.close();e.append(c);list();g.append(h,L,e);g.onclose=()=>g.remove();document.body.append(g);g.showModal()}
 
 // ===== 空気圧と減衰のメモ =====
+// 減衰は「何段戻し」で持つ。0段戻しが一番硬く、20段戻しが一番柔らかい
 const SETS=[['pf','空気圧 前'],['pr','空気圧 後'],['df','減衰 前'],['dr','減衰 後']];
-const setText=s=>s?[s.pf||s.pr?'空気圧 '+(s.pf||'–')+'/'+(s.pr||'–'):'',s.df||s.dr?'減衰 '+(s.df||'–')+'/'+(s.dr||'–'):''].filter(Boolean).join('・'):'';
+const setText=s=>s?[s.pf||s.pr?'空気圧 '+(s.pf||'–')+'/'+(s.pr||'–'):'',s.df||s.dr?'減衰 '+(s.df||'–')+'/'+(s.dr||'–')+'段戻し':''].filter(Boolean).join('・'):'';
 // 入力欄。prev：前の走行のメモ（薄く出し、「前回と同じ」で入れられる）。入れたらすぐ保存する
 function setBox(m,prev){
   const d=el('div','','setB'),G=el('div','','setG'),I={},st=el('span','','small'),now=m.set||{};st.setAttribute('role','status');
   const save=async()=>{const s=Object.fromEntries(SETS.map(([k])=>[k,I[k].value.trim()]));if(SETS.every(([k])=>s[k]===((m.set||{})[k]||'')))return;m.set=s;st.textContent=await garage.setNote(m.id,s)?'保存しました':'保存できませんでした'};
-  for(const [k,n] of SETS){const l=el('label',n),i=I[k]=el('input');i.type='text';i.inputMode='decimal';i.maxLength=20;i.autocomplete='off';i.value=now[k]||'';i.placeholder=prev&&prev[k]||'';i.setAttribute('aria-label',n);i.onchange=save;l.append(i);G.append(l)}
+  for(const [k,n] of SETS){const l=el('label',n),damp=k[0]==='d',i=I[k]=el(damp?'select':'input'),old=prev&&prev[k]||'';
+    if(damp){const z=[...Array(21).keys()].map(String);for(const v of [now[k],old])if(v&&!z.includes(v))z.push(v); // 前に自由に入れた値も残す
+      i.append(new Option(old?'前回 '+old+'段戻し':'未入力',''),...z.map(v=>new Option(v+'段戻し'+(v==='0'?' 硬':v==='20'?' 柔':''),v)))}
+    else{i.type='text';i.inputMode='decimal';i.maxLength=20;i.autocomplete='off';i.placeholder=old}
+    i.value=now[k]||'';i.setAttribute('aria-label',n);i.onchange=save;l.append(i);G.append(l)}
   d.append(G);const w=el('div','','row');if(prev&&setText(prev)&&!setText(now)){const b=el('button','前回と同じ');b.onclick=()=>{for(const [k] of SETS)I[k].value=prev[k]||'';save();b.remove()};w.append(b)}w.append(st);d.append(w);return d}
 // 同じ車の、1つ前の走行のメモ
 const prevSet=(E,e)=>{const p=E.filter(x=>x.m&&x.abs<e.abs&&x.car===e.car&&setText(x.m.set)).sort((a,b)=>b.abs-a.abs)[0];return p?p.m.set:null};

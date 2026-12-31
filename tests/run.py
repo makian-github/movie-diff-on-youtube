@@ -335,9 +335,9 @@ def 目標を決めると次の走行で結果が出る(e):
 def 空気圧のメモと天気が残る(e):
     g = garage(e, 'old.bon4', n=1); until(g, "/℃/.test(document.querySelector('.run').textContent)"); assert 'くもり' in g.inner_text('.run'), g.inner_text('.run')
     q = e.wx[-1]; assert 'latitude=' in q and len(q.split('latitude=')[1].split('&')[0].split('.')[1]) <= 2, '位置は約1kmに丸めて送る'; n = len(e.wx); g.reload(); g.wait_for_timeout(700); eq(len(e.wx), n, '一度調べたら、もう調べない')
-    g.click('.run'); g.fill('[aria-label="空気圧 前"]', '180'); g.fill('[aria-label="空気圧 後"]', '190'); g.fill('[aria-label="減衰 前"]', '8'); g.press('[aria-label="減衰 前"]', 'Tab'); g.wait_for_timeout(300); g.click('#runX'); g.wait_for_timeout(400); t = g.inner_text('.run'); assert '空気圧 180/190' in t and '減衰 8/–' in t, t
+    g.click('.run'); g.fill('[aria-label="空気圧 前"]', '180'); g.fill('[aria-label="空気圧 後"]', '190'); eq(g.locator('[aria-label="減衰 前"] option').count(), 22, '未入力と、0〜20段戻し'); g.select_option('[aria-label="減衰 前"]', '0'); g.select_option('[aria-label="減衰 後"]', '12'); g.wait_for_timeout(300); g.click('#runX'); g.wait_for_timeout(400); t = g.inner_text('.run'); assert '空気圧 180/190' in t and '減衰 0/12段戻し' in t, t
     # 当日：まとめからも入れられ、前回と同じ値をひと押しで入れられる
-    g.goto(e.url + 'day.html'); g.wait_for_timeout(300); g.click('#empty button'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_selector('#digMemo', state='visible'); until(g, "/℃/.test(document.querySelector('#digWx').textContent)"); g.click('#digMemo >> text=前回と同じ'); g.wait_for_timeout(400); eq(g.input_value('#digMemo [aria-label="空気圧 後"]'), '190')
+    g.goto(e.url + 'day.html'); g.wait_for_timeout(300); g.click('#empty button'); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(700); g.click('#done'); g.wait_for_selector('#digMemo', state='visible'); until(g, "/℃/.test(document.querySelector('#digWx').textContent)"); g.click('#digMemo >> text=前回と同じ'); g.wait_for_timeout(400); eq([g.input_value(f'#digMemo [aria-label="{n}"]') for n in ('空気圧 後', '減衰 前', '減衰 後')], ['190', '0', '12'])
     g.goto(e.url + 'garage.html'); g.wait_for_timeout(700); eq(g.locator('.run', has_text='空気圧 180/190').count(), 2)
     # 通信できなくても、ほかは動く
     e.net = False; g = garage(e, 'new.bon4', n=1); g.wait_for_timeout(500); g.click('.run'); assert '自動で入ります' in g.inner_text('#F')
