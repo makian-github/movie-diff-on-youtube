@@ -106,6 +106,8 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 #ltT{overflow:auto;overscroll-behavior:contain;flex:0 1 auto;min-height:120px}#ltT table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
 #ltT th,#ltT td{padding:0;border-bottom:1px solid var(--line);background:var(--card)}#ltT button{width:100%;min-height:36px;border:0;border-radius:0;background:transparent;padding:2px 8px;font-size:15px;text-align:right}#ltT thead button{font-size:13px;line-height:1.2;color:var(--mute);min-height:42px}#ltT thead small{display:block;max-width:7.5em;margin-left:auto;overflow:hidden;text-overflow:ellipsis;font-size:11px}
 #ltT thead th{position:sticky;top:0;z-index:2}#ltT tfoot td,#ltT tfoot th{position:sticky;bottom:0;z-index:2;border-top:1px solid var(--line);padding:8px;text-align:right;font-weight:700}#ltT tr>:first-child{position:sticky;left:0;z-index:1;border-right:1px solid var(--line)}#ltT thead tr>:first-child,#ltT tfoot tr>:first-child{z-index:3}
+/* タイム（f1）と差（f2）も固定。狭い画面では周の右、広い画面では右端。位置は pin が測る */
+#ltT .f1,#ltT .f2{position:sticky;z-index:1}#ltT thead .f1,#ltT thead .f2,#ltT tfoot .f1,#ltT tfoot .f2{z-index:3}#ltT .L .f1{left:var(--f1)}#ltT .L .f2{left:var(--f2);border-right:1px solid var(--line)}#ltT .R .f1{right:var(--f1);border-left:1px solid var(--line)}#ltT .R .f2{right:0}#ltT .L button{padding:2px 6px}
 #ltT thead [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}#ltT .top button{background:var(--good);color:light-dark(#fff,#06210f);font-weight:700}#ltT .now>*{background:light-dark(#e6ecf8,#2b3447)}#ltT .slow button{color:var(--mute)}#ltT .d button{color:var(--acc)}#ltT tfoot th{white-space:nowrap;font-size:13px}
 #ltG{border-top:1px solid var(--line);padding:8px 12px 10px}#ltG p{margin:0 0 4px}#ltC{display:block;width:100%;height:150px}
 @media(max-height:520px){#ltC{height:84px}#ltH{padding:5px 10px}#ltT{min-height:70px}}
@@ -296,7 +298,7 @@ $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('lo
     const S=cols(),ok=okLaps(L),B=S.map(c=>secBest(L,c)),sum=B.reduce((a,b)=>a+b.t,0),cur=lapAt(T),can=!P||synced(),cell=(t,tx,f,l)=>{const d=el(t),b=el('button');b.append(tx);if(f)b.onclick=f;else b.disabled=true;if(l)b.setAttribute('aria-label',l);d.append(b);return d},go=f=>can?()=>{$('lt').close();f()}:null;
     if(li>=S.length)li=-1;press('[data-lt]','lt',lm);
     // 幅の狭い画面では、タイムを先に置く
-    const ord=(a,m,z)=>wide.matches?[a,...m,...z]:[a,...z,...m],hd=(i,tx)=>{const h=cell('th',tx,()=>{li=i;draw()});h.scope='col';h.firstChild.setAttribute('aria-pressed',li===i);return h},
+    const ord=(a,m,z)=>{z.forEach((c,i)=>c.classList.add('f'+(i+1)));return wide.matches?[a,...m,...z]:[a,...z,...m]},hd=(i,tx)=>{const h=cell('th',tx,()=>{li=i;draw()});h.scope='col';h.firstChild.setAttribute('aria-pressed',li===i);return h},
       name=(c,i)=>{const s=c.sec?'S'+c.sec:String(i+1),n=c.sec?c.n:(cornerLabel(L,CN,i).match(/（(.*)）$/)||[])[1],e=el('span',s);if(n)e.append(el('small',n));return e};
     const t=el('table'),th=el('thead'),tb=el('tbody'),tf=el('tfoot'),r0=el('tr'),rz=el('tr'),c0=el('th');c0.append(el('span','周','small'));c0.style.padding='0 8px';
     r0.append(...ord(c0,S.map((c,i)=>hd(i,name(c,i))),[hd(-1,'タイム'),(()=>{const h=el('th');h.append(el('span','差','small'));h.style.cssText='text-align:right;padding:0 8px';return h})()]));th.append(r0);
@@ -304,9 +306,10 @@ $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('lo
       const D=cell('td',q===L.best?'Best':'+'+(q.T-L.best.T).toFixed(2),lp);D.className=q===L.best?'top':'d';
       r.append(...ord(cell('th',String(q.n),lp,q.n+'周目へ'),S.map((c,i)=>top(cell('td',secTime(q,c).toFixed(2),go(()=>toCn(CN.indexOf(c),q.n))),B[i].n===q.n)),[top(cell('td',lapTm(q.T),lp),q===L.best),D]));tb.append(r)}
     const ft=x=>el('td',x);rz.append(...ord(el('th','最速'),B.map(b=>ft(b.t.toFixed(2))),S.length?[ft(lapTm(sum)),ft('−'+Math.max(0,L.best.T-sum).toFixed(2))]:[ft(lapTm(L.best.T)),ft('')]));tf.append(rz);
-    t.append(th,tb,tf);const y=$('ltT').scrollTop,x=$('ltT').scrollLeft;$('ltT').replaceChildren(t);$('ltT').scrollTop=y;$('ltT').scrollLeft=x;
+    t.className=wide.matches?'R':'L';t.append(th,tb,tf);const y=$('ltT').scrollTop,x=$('ltT').scrollLeft;$('ltT').replaceChildren(t);pin();$('ltT').scrollTop=y;$('ltT').scrollLeft=x;
     $('ltN').textContent=lm==='s'&&!S.length?'セクターは、「✎メモ」で種類を「┃ マーカー」にして付けると出ます。':!can?'動画とログを同期すると、タイムを押してその場面へ飛べます。':'タイムを押すとその場面へ、見出しを押すとグラフが切り替わります。';
     graph()};
+  const pin=()=>{const t=$('ltT').firstChild;if(!t)return;const w=q=>t.querySelector('thead '+q).getBoundingClientRect().width,a=w('th'),b=w('.f1');t.style.setProperty('--f1',(t.className==='L'?a:w('.f2'))+'px');t.style.setProperty('--f2',a+b+'px')};
   const graph=()=>{
     const c=li<0?null:cols()[li],ok=okLaps(L),V=L.laps.map(q=>val(q,c)),K=ok.map(q=>val(q,c)),av=K.reduce((a,b)=>a+b,0)/K.length,bt=Math.min(...K),z=canvas2d($('ltC'));
     $('ltP').textContent=(c?c.sec?secLabel(c):cornerLabel(L,CN,CN.indexOf(c)):'1周')+'のタイムの推移（上ほど速い）　最速 '+lapTm(bt)+'・平均 '+lapTm(av)+(ok.length<V.length?'　▽は平均に入れない遅い周':'');
@@ -321,7 +324,7 @@ $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('lo
   $('ltB').onclick=()=>{if(!L)return;$('lt').showModal();draw();const n=$('ltT').querySelector('.now');if(n){const s=$('ltT');s.scrollTop=n.offsetTop-s.clientHeight/2}};
   $('ltX').onclick=()=>$('lt').close();$('lt').onclick=e=>{if(e.target===$('lt'))$('lt').close()};
   document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{lm=b.dataset.lt;li=-1;LS.set('logTm',lm);draw()});
-  wide.addEventListener('change',()=>{if($('lt').open)draw()});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if($('lt').open)graph()});new ResizeObserver(()=>{if($('lt').open)graph()}).observe($('ltC'))}
+  wide.addEventListener('change',()=>{if($('lt').open)draw()});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if($('lt').open)graph()});new ResizeObserver(()=>{if($('lt').open){pin();graph()}}).observe($('ltC'))}
 // いまのコーナーのボタンに印を付ける
 function onCn(){if(lp===cnS)return;cnS=lp;for(const id of ['cnr','secR'])$(id).querySelectorAll('button').forEach(b=>{const on=b.dataset.c!=null&&+b.dataset.c===lp;b.setAttribute('aria-pressed',on);if(on){const s=$(id);s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
 function ui(){

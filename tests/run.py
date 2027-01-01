@@ -679,7 +679,9 @@ def LogPlayerのタイム表から場面へ飛べる(e):
     g.click('#ltB'); g.click('[data-lt=s]'); assert 'マーカー' in g.inner_text('#ltN'); g.click('#ltX'); [g.click('[data-s="5"]') for _ in range(3)]; g.click('.addM'); g.click('#memoD [data-kind=sec]'); g.click('#memoD button.pri'); g.wait_for_timeout(250)
     g.click('#ltB'); eq([x.split('\n')[0] for x in g.locator('#ltT thead button').all_inner_texts()], ['S1', 'S2', 'タイム'], '選んだほうを覚えている'); r = rows()[2]; assert abs(float(r[1]) + float(r[2]) - TRUE['old'][2]) < .06, r
     # スマホでは、タイムを先に。画面に収まる
-    g.set_viewport_size({'width': 393, 'height': 790}); g.wait_for_timeout(300); eq(g.locator('#ltT thead button').first.inner_text(), 'タイム'); b = g.locator('#lt').bounding_box(); assert b['x'] >= 0 and b['x'] + b['width'] <= 393 and b['y'] + b['height'] <= 790 and g.locator('#ltC').bounding_box()['height'] > 80; g.click('#ltX')
+    g.set_viewport_size({'width': 393, 'height': 790}); g.wait_for_timeout(300); eq(g.locator('#ltT thead button').first.inner_text(), 'タイム'); b = g.locator('#lt').bounding_box(); assert b['x'] >= 0 and b['x'] + b['width'] <= 393 and b['y'] + b['height'] <= 790 and g.locator('#ltC').bounding_box()['height'] > 80
+    # 横にスクロールしても、周・タイム・差は動かない
+    g.click('[data-lt=c]'); g.wait_for_timeout(200); X = lambda: g.locator('#ltT tr').evaluate_all("l=>l.map(r=>[r.children[0],r.querySelector('.f1'),r.querySelector('.f2')].map(c=>Math.round(c.getBoundingClientRect().x)))"); a = X(); g.evaluate("document.querySelector('#ltT').scrollLeft=9999"); g.wait_for_timeout(100); assert g.evaluate("document.querySelector('#ltT').scrollLeft") > 30; eq(X(), a); assert a[0][0] < a[0][1] < a[0][2] and all(abs(x - y) < 2 for r in a for x, y in zip(r, a[0])), a; g.click('#ltX')
 
 
 @test
