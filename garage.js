@@ -110,6 +110,13 @@ function garageCourses(E){
   for(const g of Z)g.E.sort((a,b)=>(b.abs||0)-(a.abs||0));
   return Z.sort((a,b)=>!!a.none-!!b.none||(b.E[0].abs||0)-(a.E[0].abs||0))}
 
+// 「保存済みから選ぶ」の中身を、コースごとに作る。vid：動画の付いた走行だけにして、値を動画IDにする（ふつうは 'gr:'+走行の番号）
+async function garageOptions(vid){
+  return garageCourses(garageEntries(await garage.list()).filter(e=>vid?e.v:e.m)).map(g=>{const o=el('optgroup');o.label=g.none?'コース未設定':g.name||'名前のないコース';
+    o.append(...g.E.map(e=>{const w=new Date((e.abs||0)*1000);return new Option([e.abs==null?'日付なし':w.getFullYear()+'/'+md(e.abs)+(e.m?' '+hm(e.abs):''),e.best?lapTm(e.best):'',e.car,e.mine?'':e.drv,e.m?'':e.q.t||e.v].filter(Boolean).join('　'),e.m&&!vid?'gr:'+e.m.id:e.v)}));return o})}
+// 選ぶ欄に入れる。選べるものがなければ、欄ごと隠す
+async function savedList(sel,label,vid){const g=await garageOptions(vid);sel.replaceChildren(new Option(label,''),...g);sel.hidden=!g.length}
+
 // ===== 書き出しと読み込み =====
 // 形式：'LGARAGE1'、見出しの長さ（4バイト）、見出し（JSON）、数字の並びとログの中身。全体を gzip で縮める
 const MAGIC='LGARAGE1',keepKey=k=>/^(sync_[\w-]{11}_[\w.]+|(logVid|pair)_[\w.]+|(marks|laps|vid)_[\w-]{11})$/.test(k);

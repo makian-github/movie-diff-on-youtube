@@ -112,8 +112,8 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <h2>ログの読み込み</h2>
   <p id="err" role="alert"></p>
   <p class="small" style="margin-bottom:14px">.bon4、.bnx4（パソコンで吸い出したもの。走行を1本選べます）、RaceChronoの .rcz / .csv を選びます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
-  <section><h3>今日のログ</h3><p class="st" id="sNow"></p><input type="file" id="fNow" multiple aria-label="今日のログ"><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
-  <section><h3>過去のログ</h3><p class="st" id="sPast"></p><input type="file" id="fPast" multiple aria-label="過去のログ"></section>
+  <section><h3>今日のログ</h3><p class="st" id="sNow"></p><input type="file" id="fNow" multiple aria-label="今日のログ"><select id="gNow" aria-label="今日に、保存済みの走行を使う" hidden></select><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
+  <section><h3>過去のログ</h3><p class="st" id="sPast"></p><input type="file" id="fPast" multiple aria-label="過去のログ"><select id="gPast" aria-label="過去に、保存済みの走行を使う" hidden></select></section>
   <section><h3>コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
   <p class="small">ファイルはこの端末に保存され、どこにも送信されません。天気を調べるために、コースのおよその位置と日付だけを Open-Meteo.com に送ります。</p>
   <p class="small" id="offMsg" hidden></p>
@@ -386,11 +386,16 @@ for(const [id,k] of [['fNow','now'],['fPast','past']])$(id).onchange=async e=>{c
   let q;try{const rec=addAll(raw[k]&&raw[k].rec,list);q=raw[k]={rec,...openRec(rec),saved:true};LS.set('dayLast',k)}catch(x){say(typeof x==='string'?x:'読み込めませんでした');return}rebuild();if(k==='now'&&O.now)fresh=true;
   if(!await dbSet(k==='now'?'dayNow':'dayPast',q.rec)){q.saved=false;status();say(JP[k]+'のログを'+NOT_SAVED);return}
   const p=toGarage(q.rec,say);if(k==='now')kept=p};
+// Log Garage の走行を使う。走行直後ではないので、まとめは自動で開かない
+const savedLogs=()=>{for(const i of ['gNow','gPast'])savedList($(i),'保存済みの走行から選ぶ…').catch(()=>{})};
+for(const [id,k] of [['gNow','now'],['gPast','past']])$(id).onchange=async()=>{const r=$(id).value.slice(3);$(id).value='';$('err').textContent='';if(!r)return;const rec=await garage.get(r),was=raw[k];if(!rec){say('この走行を開けませんでした');return}
+  try{raw[k]={rec,...openRec(rec),saved:true}}catch(x){raw[k]=was;say(typeof x==='string'?x:'この走行を開けませんでした');return}LS.set('dayLast',k);if(k==='now'){fresh=false;kept=null}rebuild();findCar();
+  if(!await dbSet(k==='now'?'dayNow':'dayPast',rec)){raw[k].saved=false;status();say(JP[k]+'のログを'+NOT_SAVED)}};
 $('fCrs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('crsNote').textContent='読み込んでいます…';
   const {ok,notes}=await courses.take(fs);if(ok.length)rebuild();$('crsNote').textContent=[ok.length?ok.length+'件を追加しました。':'',...notes].join(' ')};
 $('toPast').onclick=async()=>{const d=await dbGet('dayNow');raw.past=raw.now;raw.now=null;LS.set('dayLast','past');rebuild();
   if(raw.past.saved&&d&&await dbSet('dayPast',d))dbSet('dayNow',null);else{raw.past.saved=false;status();say('入れ替えを'+NOT_SAVED)}};
-document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('crsNote').textContent='';$('dlg').showModal()});
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('crsNote').textContent='';savedLogs();$('dlg').showModal()});
 $('done').onclick=()=>$('dlg').close();
 // 画面を回したときなど、描く場所の大きさが変わったら描き直す
 {let rt=0;const o=new ResizeObserver(()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{if(A)paint()})});for(const i of ['mc','sp'])o.observe($(i))}
@@ -401,7 +406,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>A&&draw(
   const get=d=>{try{return d?{rec:d,...openRec(d),saved:true}:null}catch(e){return null}};
   raw.now=get(n);raw.past=get(p)||(!n&&!p?get(l):null); // 初めてのときは「Log Player」のログを過去として使う
   rebuild();findCar();
-  if(location.hash==='#load'){history.replaceState(null,'',location.pathname);$('dlg').showModal()} // トップページの「今日のログを入れる」
+  if(location.hash==='#load'){history.replaceState(null,'',location.pathname);savedLogs();$('dlg').showModal()} // トップページの「今日のログを入れる」
   // Log Garage のまとめからコーナーを押して来たとき
   let g=null;try{g=JSON.parse(LS.get('dayGo')||'null')}catch(e){}LS.set('dayGo','');if(g&&O.now){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0&&O.now.laps[g.n-1])goCorner('now',i,g.n,g.n2)}})();
 saveOffline('day.html');

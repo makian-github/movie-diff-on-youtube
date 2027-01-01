@@ -168,6 +168,10 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 </dialog>
 
 <script src="common.js"></script>
+<script src="runlog.js"></script>
+<script src="racechrono.js"></script>
+<script src="courses.js"></script>
+<script src="garage.js"></script>
 <script>
 {
 const KS=['A','B'],other={A:'B',B:'A'};
@@ -182,7 +186,7 @@ for(const k of KS){
   panes[k].innerHTML=`
   <div class="row"><span class="lbl">${k}</span>
     <input type="text" id="url${k}" placeholder="YouTubeのURLを貼り付け" autocomplete="off">
-    <button id="load${k}">読込</button><button id="same${k}">${other[k]}と同じ動画</button></div>
+    <button id="load${k}">読込</button><button id="same${k}">${other[k]}と同じ動画</button><select id="src${k}" aria-label="${k}に保存済みの動画を使う" style="flex:1 1 100%" hidden></select></div>
   <div class="body">
     <aside class="marks">
       <button class="add" id="add${k}">＋ 基準点を記録</button>
@@ -263,7 +267,11 @@ function load(k){
   P[k]=ytPlayer($('pl'+k),v,k);
 }
 
+// Log Garage にある、動画の付いた走行から選ぶ
+const savedVids=()=>{for(const k of KS)savedList($('src'+k),'保存済みの走行から選ぶ…',true).catch(()=>{})};
+for(const e of ['focus','pageshow'])addEventListener(e,()=>{if(!KS.some(k=>document.activeElement===$('src'+k)))savedVids()});
 for(const k of KS){
+  $('src'+k).onchange=()=>{const v=$('src'+k).value;$('src'+k).value='';if(v){$('url'+k).value='https://youtu.be/'+v;load(k)}};
   $('load'+k).onclick=()=>load(k);
   $('same'+k).onclick=()=>{const u=$('url'+other[k]).value.trim();if(!u){info(other[k]+'の動画を先に読み込んでください');return}$('url'+k).value=u;load(k)};
   $('url'+k).onkeydown=e=>{if(e.key==='Enter')load(k)};

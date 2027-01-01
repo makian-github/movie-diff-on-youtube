@@ -740,6 +740,23 @@ def Garageは1つの走行にログと動画を付けられる(e):
 
 
 @test
+def どのページでも保存済みの走行から選べる(e):
+    g = e.page('log.html'); g.click('#vph button'); g.wait_for_timeout(300); assert not g.is_visible('#sLog'), '保存した走行がなければ出さない'
+    g = garage(e, 'old.bon4', 'new.bon4', 'long.bon4', n=3); pick = lambda s, t: g.select_option(s, value=g.evaluate("([s,t])=>[...document.querySelectorAll(s+' option')].find(o=>o.textContent.includes(t)).value", [s, t])); best = {k: f'{min(TRUE[k]):.2f}' for k in ('old', 'new')}
+    i = g.evaluate("t=>garage.list().then(l=>l.find(m=>m.best.toFixed(2)===t).id)", run_best(g)[run_best(g).index(best['old'])]); g.evaluate("i=>{LS.set('sync_abcdefghijk_'+i,'100');LS.set('logVid_'+i,'abcdefghijk');LS.set('marks_abcdefghijk','[100,150,200]');videos.keep('abcdefghijk');return garage.setInfo(i,{car:'S2000',drv:'Bさん'})}", i)
+    # Log Player：動画が付いていれば一緒に開き、付いていなければ前の動画を残さない
+    g.goto(e.url + 'log.html'); g.click('#vph button'); g.wait_for_selector('#sLog', state='visible'); eq(g.locator('#sLog option').count(), 4); assert 'Bさん' in g.inner_text('#sLog') and 'S2000' in g.inner_text('#sLog'); pick('#sLog', best['old']); g.wait_for_timeout(600); g.click('#done'); g.wait_for_timeout(300)
+    eq(g.locator('#vid iframe').count(), 1); assert g.is_visible('#cnr'), '同期もそのまま'; eq(g.locator('#laps button').count(), len(TRUE['old']))
+    g.click('.tools [data-open]'); g.wait_for_timeout(300); pick('#sLog', best['new']); g.wait_for_timeout(600); eq(g.input_value('#url'), ''); g.click('#done'); eq(g.locator('#vid iframe').count(), 0); g.reload(); g.wait_for_timeout(700); eq(g.locator('#laps button').count(), len(TRUE['new']))
+    g.click('.tools [data-open]'); g.wait_for_timeout(300); g.fill('#url', 'https://youtu.be/ABCDEFGHIJK'); g.dispatch_event('#url', 'change'); pick('#sLog', best['old']); g.wait_for_timeout(600); assert 'ABCDEFGHIJK' in g.input_value('#url'), '入れたばかりのURLは消さない'; g.click('#done'); g.wait_for_timeout(300); eq(g.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('pair_')&&LS.get(k)==='ABCDEFGHIJK').map(k=>k.slice(5))"), [i], '前に開いていた走行には、動画を付けない')
+    # Log Diff：今日と過去。まとめは勝手に開かない
+    g.goto(e.url + 'day.html#load'); g.wait_for_selector('#gNow', state='visible'); pick('#gNow', best['new']); until(g, "document.querySelector('#sNow').textContent.includes('ベスト')"); pick('#gPast', best['old']); until(g, "document.querySelector('#sPast').textContent.includes('ベスト')"); g.click('#done'); g.wait_for_timeout(400); eq(g.locator('#dig').count(), 0); assert best['new'] in g.inner_text('#pkA') + g.inner_text('#pkB') and best['old'] in g.inner_text('#pkA') + g.inner_text('#pkB')
+    # Diff Player：動画の付いた走行だけ
+    g.goto(e.url + 'diff.html'); g.click('#compactOff'); g.wait_for_selector('#srcA', state='visible'); eq(g.locator('#srcA option').count(), 2, '動画の付いた走行だけ'); pick('#srcA', 'Bさん'); g.wait_for_timeout(500); eq(g.locator('#listA li').count(), 3); assert 'abcdefghijk' in g.input_value('#urlA')
+    g.goto(e.url + 'dual.html'); g.click('#ctl [data-open]'); g.wait_for_timeout(500); assert 'Bさん' in g.locator('#dS select').first.inner_text()
+
+
+@test
 def 何人かの走りが入ったログを周で分ける(e):
     b, T = fake.bon4(fake.SHORT, [9, 9.6, 9.3, 8, 10, 9.8, 8.2, 9.5, 9.1], (2030, 8, 1, 1), stops={2: 15, 4: 60, 7: 45}); rc, _ = fake.racechrono(b); p, z = D / 'team.bon4', D / 'team.rcz'; p.write_bytes(b); z.write_bytes(rc)
     g = garage(e, n=0); g.set_input_files('#fAny', [str(p), str(z)]); until(g, "document.querySelectorAll('.run').length===1&&/アクセル/.test(document.querySelector('.run').textContent)", ms=20000); L = lambda: g.evaluate("garage.list().then(l=>l.map(m=>({id:m.id,drv:m.drv||'',laps:m.laps,abs:m.abs,more:m.more.length,vid:garage.video(m)})))"); o = L()[0]
