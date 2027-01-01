@@ -281,7 +281,7 @@ async function loadRuns(k){
 // 出すメモ：[{m, t:動画の時刻（場所のメモでは null）}]
 function memosOf(k){const L=new Map();for(const r of runs[k]){r.pts=memoPts(r.o,[r.log]);for(const p of r.pts)if(!L.has(p.memo.id))L.set(p.memo.id,{m:p.memo,t:null,at:p.m})}
   const Z=[...L.values()].sort((a,b)=>a.at-b.at);return [...Z,...memoAll().filter(m=>m.vid===vidOf[k]&&!L.has(m.id)&&(!m.c||!runs[k].length)).sort((a,b)=>a.t-b.t).map(m=>({m,t:m.t}))]}
-function drawMemos(k){const e=$('mm'+k),L=vidOf[k]?memosOf(k):[],add=el('button','＋メモ','addM');add.onclick=()=>openMemo(k);e.hidden=!vidOf[k];e.classList.toggle('none',!L.length);
+function drawMemos(k){const e=$('mm'+k),L=vidOf[k]?memosOf(k):[],add=el('button','✎メモ','addM');add.onclick=()=>openMemo(k);e.hidden=!vidOf[k];e.classList.toggle('none',!L.length);
   e.replaceChildren(add,...L.map(({m,t})=>{const b=el('button',memoShort(m));if(t!=null)b.append(el('small',fmt(t)));b.onclick=()=>{const o=other[k];toMemo(k,m);if($('link').checked&&!isSame()&&P[o])toMemo(o,m,true)};return b}))}
 // 今の時刻を含む走行（なければ最初の走行）
 const runAt=k=>{const t=ct(k);return runs[k].find(r=>t-r.off>=r.o.laps[0].s&&t-r.off<=r.o.laps[r.o.laps.length-1].e)||runs[k][0]};

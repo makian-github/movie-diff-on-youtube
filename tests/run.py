@@ -580,7 +580,7 @@ MEMO = lambda g, t: (g.click('.addM'), g.fill('#memoD input[type=text]', t), g.c
 
 @test
 def 場所にメモを付けて別の周や別の走行で飛べる(e):
-    g = log_player(e); g.click('#done'); g.wait_for_timeout(300); now = lambda: float(g.input_value('#seek')); q = [sum(TRUE['old'][:i]) for i in range(7)]; to = lambda t: (g.evaluate("t=>{const s=document.querySelector('#seek');s.value=t;s.dispatchEvent(new Event('input'))}", t), g.wait_for_timeout(150)); M = g.locator('#cnr button', has_text='✎')
+    g = log_player(e); g.click('#done'); g.wait_for_timeout(300); now = lambda: float(g.input_value('#seek')); q = [sum(TRUE['old'][:i]) for i in range(7)]; to = lambda t: (g.evaluate("t=>{const s=document.querySelector('#seek');s.value=t;s.dispatchEvent(new Event('input'))}", t), g.wait_for_timeout(150)); M = g.locator('#cnr button:not(.addM)', has_text='✎')
     to(q[2] + 21); t0 = now() - q[2]; g.click('.addM'); assert '3周目' in g.inner_text('#memoD') or '2周目' in g.inner_text('#memoD'); g.click('#memoD button.pri'); assert '入れてください' in g.inner_text('#memoD'), '空のままでは保存しない'; g.fill('#memoD input[type=text]', 'ここで踏みすぎて外へ流れた気がする'); g.click('#memoD button.pri'); g.wait_for_timeout(250)
     eq(g.locator('#memoD').count(), 0); eq(M.count(), 1); eq(M.inner_text(), '✎ ここで踏みすぎて外へ流れた…'); m = g.evaluate("memoAll()[0]"); assert m['lap'] and m['run'] and len(m['c']) == 2 and m['h'] is not None and 'vid' not in m
     # 別の周へ：その地点の手前へ飛び、印が付く
@@ -589,7 +589,7 @@ def 場所にメモを付けて別の周や別の走行で飛べる(e):
     # 別の走行でも出る。離れたコースでは出ない
     g.click('.tools [data-open]'); g.set_input_files('#fLog', F('new.bon4')); g.wait_for_timeout(900); g.click('#done'); eq(M.count(), 1); g.evaluate("()=>{const m=memoAll()[0];memoPut({...m,id:'far',c:[m.c[0]+.1,m.c[1]]});memoPut({...m,id:'back',h:m.h+Math.PI})}"); g.reload(); g.wait_for_timeout(700); eq(M.count(), 1, '遠い所と、逆向きに走る所のメモは出さない'); g.evaluate("memoDel('far');memoDel('back')")
     # Dual Player：区間として選べ、差も出る。「続ける」で抜けたらコーナーへ移る
-    d = dual(e); MEMO(d, '縁石に乗りすぎ'); S = d.locator('#segs button', has_text='✎'); eq(S.count(), 1); S.click(); d.wait_for_timeout(400); eq(S.get_attribute('aria-pressed'), 'true'); assert re.search(r'[+−]?\d\.\d\d', S.inner_text())
+    d = dual(e); MEMO(d, '縁石に乗りすぎ'); S = d.locator('#segs button:not(.addM)', has_text='✎'); eq(S.count(), 1); S.click(); d.wait_for_timeout(400); eq(S.get_attribute('aria-pressed'), 'true'); assert re.search(r'[+−]?\d\.\d\d', S.inner_text())
     d.select_option('#rate', '2'); d.click('[data-e=go]'); d.click('#play'); until(d, "!/✎/.test(document.querySelector('#segs [aria-pressed=true]').textContent)", 'コーナーへ移る', 20000); assert 'メモの手前からの差' in d.inner_text('#gapT')
     # 直す・消す
     d.click('.addM'); d.click('#memoD >> text=直す'); d.fill('#memoD input[type=text]', '縁石'); d.click('#memoD button.pri'); d.wait_for_timeout(250); assert '縁石' in S.inner_text() and '乗り' not in S.inner_text(); d.click('.addM'); d.click('#memoD >> text=消す'); eq(S.count(), 1); d.click('#memoD >> text=もう一度押すと消す'); d.wait_for_timeout(200); eq(S.count(), 0); eq(d.evaluate('memoAll()'), [])
@@ -602,7 +602,7 @@ def メモはログを限れてコーナーの間に並ぶ(e):
     # 間に並べない設定。コーナーのボタンは、並びが変わっても正しい所へ飛ぶ
     b = g.locator('#cnr button', has_text='3コーナー'); b.click(); g.wait_for_timeout(150); eq(b.get_attribute('aria-pressed'), 'true'); t = float(g.input_value('#seek')); g.click('.addM'); assert g.is_checked('#memoD label >> nth=0 >> input'), '前に選んだほうを覚えている'; g.uncheck('#memoD label >> nth=1 >> input'); g.click('#memoD >> text=閉じる'); g.wait_for_timeout(150); eq(T()[-1], '✎ 限定'); b.click(); g.wait_for_timeout(150); assert abs(float(g.input_value('#seek')) - t) < .2; g.evaluate("LS.set('memoMix','1')")
     # ほかのログでは出ない。外すと出る
-    M = g.locator('#cnr button', has_text='✎'); load = lambda f: (g.click('.tools [data-open]'), g.set_input_files('#fLog', F(f)), g.wait_for_timeout(900), g.click('#done'), g.wait_for_timeout(200)); load('new.bon4'); eq(M.count(), 0); load('old.bon4'); eq(M.count(), 1)
+    M = g.locator('#cnr button:not(.addM)', has_text='✎'); load = lambda f: (g.click('.tools [data-open]'), g.set_input_files('#fLog', F(f)), g.wait_for_timeout(900), g.click('#done'), g.wait_for_timeout(200)); load('new.bon4'); eq(M.count(), 0); load('old.bon4'); eq(M.count(), 1)
     g.click('.addM'); assert 'このログだけ' in g.inner_text('#memoD'); g.click('#memoD >> text=直す'); g.uncheck('#memoD label >> nth=0 >> input'); g.click('#memoD button.pri'); load('new.bon4'); eq(M.count(), 1)
     # 番号が変わっても（周で分けたときなど）、書いた時刻に走っていたログなら出る
     r = g.evaluate("()=>{const m={...memoAll()[0],own:true,run:'x'};memoPut(m);return 1}"); load('new.bon4'); eq(M.count(), 0); load('old.bon4'); eq(M.count(), 1)
@@ -627,7 +627,7 @@ def LogDiffとDiffPlayerでもメモを使える(e):
 @test
 def 動画だけのメモは時刻で残り同期すると場所になる(e):
     g = e.page('log.html'); g.click('#vph button'); g.fill('#url', 'https://youtu.be/abcdefghijk?t=100'); g.click('#done'); g.wait_for_timeout(900); v = lambda: g.frame_locator('#vid iframe').locator('#o').evaluate('()=>{tick();return t}'); [g.click('[data-s="5"]') for _ in range(6)]; g.wait_for_timeout(600)
-    MEMO(g, 'ふらついた'); m = g.evaluate('memoAll()[0]'); eq(m['vid'], 'abcdefghijk'); assert abs(m['t'] - 130) < 1 and 'c' not in m, m; b = g.locator('#cnr button', has_text='✎'); [g.click('[data-s="-5"]') for _ in range(6)]; g.wait_for_timeout(600); b.click(); g.wait_for_timeout(500); assert abs(v() - m['t'] + 2) < 1, v()
+    MEMO(g, 'ふらついた'); m = g.evaluate('memoAll()[0]'); eq(m['vid'], 'abcdefghijk'); assert abs(m['t'] - 130) < 1 and 'c' not in m, m; b = g.locator('#cnr button:not(.addM)', has_text='✎'); [g.click('[data-s="-5"]') for _ in range(6)]; g.wait_for_timeout(600); b.click(); g.wait_for_timeout(500); assert abs(v() - m['t'] + 2) < 1, v()
     g.click('.tools [data-open]'); g.set_input_files('#fCrs', ALL); g.set_input_files('#fLog', F('old.bon4')); g.wait_for_timeout(900); g.click('#done'); [g.click('[data-s="-5"]') for _ in range(5)]; g.click('[data-s="-1"]'); g.click('[data-s="-1"]'); g.click('[data-s="-1"]'); g.wait_for_timeout(600); g.click('#syncGo'); g.wait_for_timeout(500)
     m = g.evaluate('memoAll()[0]'); assert len(m['c']) == 2 and m['lap'] == 1, m; eq(b.count(), 1); b.click(); g.wait_for_timeout(500); assert 120 < v() < 132, v()
     # 書き出して、別の端末へ

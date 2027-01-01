@@ -101,7 +101,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 </div>
 <div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button><div id="goal0" style="width:100%;display:grid;gap:8px"></div></div>
 <div id="body" hidden>
-  <div class="lhR"><h1 id="lh">差が大きい順</h1><span style="display:flex;gap:6px;flex:none"><button id="memoB">＋メモ</button><button id="digB">まとめ</button><button id="tellB">相談</button></span></div>
+  <div class="lhR"><h1 id="lh">差が大きい順</h1><span style="display:flex;gap:6px;flex:none"><button id="memoB">✎メモ</button><button id="digB">まとめ</button><button id="tellB">相談</button></span></div>
   <div id="goal1"></div>
   <div id="list"></div>
   <p class="small" id="note"></p>
@@ -330,7 +330,7 @@ async function goVideo(r){
 // グラフの線の位置に、メモを付ける。比べる周（赤）があれば、その周の場所にする
 function openMemo(edit){
   const near=m=>{const i=cs.findIndex(c=>m>=c.a&&m<=c.b);return i<0?'':cName(i)+'の区間'},on=cur!=null&&(moved||open>=0),w=B||A,p=on?cars()[B?'b':'a']:null,at=m=>pick(w.q.p,'m',clamp(m,0,base.len)),l=raw[w.k].log;
-  memoBox({where:p?'グラフの線の場所（'+JP[w.k]+'の'+w.q.n+'周目・'+near(p.m)+'）に付けます。':'グラフをなぞって場所を選んでから「＋メモ」を押すと、そこに付けられます。',make:p&&(()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:l.key,lap:w.q.n,abs:l.abs+w.q.s+p.t})),list:ms.map(c=>({m:c.memo,t:near(c.m)})),edit,done(){spots();draw()}})}
+  memoBox({where:p?'グラフの線の場所（'+JP[w.k]+'の'+w.q.n+'周目・'+near(p.m)+'）に付けます。':'グラフをなぞって場所を選んでから「✎メモ」を押すと、そこに付けられます。',make:p&&(()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:l.key,lap:w.q.n,abs:l.abs+w.q.s+p.t})),list:ms.map(c=>({m:c.memo,t:near(c.m)})),edit,done(){spots();draw()}})}
 $('memoB').onclick=()=>openMemo();
 let nmi=-1;
 function rename(i){nmi=i;$('nmT').textContent=(i+1)+'コーナーの名前';const n=names().find(n=>near(n,cs[i]));$('nmI').value=n?n.n:'';$('nm').showModal()}

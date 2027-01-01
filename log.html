@@ -242,7 +242,7 @@ const drawCn=()=>{const no=!L||!CN.length||!!P&&(!synced()||redo);$('loopL').hid
 // コーナーのあとに、メモの地点を並べる。ログのない動画では、メモの時刻を並べる
 const vMemos=()=>memoAll().filter(m=>!m.c&&m.vid===vidId).sort((a,b)=>a.t-b.t);let cnK='';
 function cnBtns(){
-  const M=L?null:vMemos(),k=JSON.stringify(L?[L.key,memoMix(),CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','＋','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
+  const M=L?null:vMemos(),k=JSON.stringify(L?[L.key,memoMix(),CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','✎','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
   $('cnr').replaceChildren(...(L?memoOrder(CN.filter(c=>!c.memo),CN.filter(c=>c.memo)).map(i=>{const c=CN[i],b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
 const spots=()=>{const c=corners(L);CN=[...c,...memoPts(L,[raw.log])]};
 // ログを付ける前に動画の時刻で書いたメモは、同期したら、コース上の場所に直す
