@@ -203,14 +203,14 @@ function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';
   $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c)c.scrollIntoView({block:'center'})}
 $('plX').onclick=()=>$('pl').close();$('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
 // コーナー（はじめの nC 個）のあとに、メモの地点を並べる
-const spots=()=>{const c=corners(base);nC=c.length;cs=[...c,...memoPts(base)]};
+const spots=()=>{const c=corners(base);nC=c.length;cs=[...c,...memoPts(base,KS.filter(k=>S[k].O).map(k=>S[k].log))]};
 // 今の場所にメモを付ける。Aにログがあれば A の位置、なければ B の位置
 function openMemo(){
   const s=KS.map(k=>S[k]).find(s=>pos(s));if(!s)return;cmdAll('pauseVideo');running=false;again=0;const p=pos(s),near=m=>{const i=cs.findIndex((c,i)=>i<nC&&m>=c.a&&m<=c.b);return i<0?'':cornerLabel(base,cs,i)+'の区間'},L=lap(s),at=m=>pick(L.p,'m',clamp(m,0,base.len));
-  memoBox({where:'今の場所（'+s.k+'の'+s.n+'周目・'+near(p.m)+'）に付けます。',make:()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:s.log.key,lap:s.n,abs:s.log.abs+L.s+p.t}),list:cs.filter(c=>c.memo).map(c=>({m:c.memo,t:near(c.m)})),run:null,go(){},
+  memoBox({where:'今の場所（'+s.k+'の'+s.n+'周目・'+near(p.m)+'）に付けます。',make:()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:s.log.key,lap:s.n,abs:s.log.abs+L.s+p.t}),list:cs.filter(c=>c.memo).map(c=>({m:c.memo,t:near(c.m)})),
     done(){const id=seg()&&seg().memo&&seg().memo.id,o=open;spots();orig=Math.min(orig,nC-1);open=id?cs.findIndex(c=>c.memo&&c.memo.id===id):o;refresh()}})}
 function segs(){ // コーナーの番号順
-  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=cs.map((c,i)=>({i,d:ok?D(c):null}));
+  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=memoOrder(cs.slice(0,nC),cs.slice(nC)).map(i=>({i,d:ok?D(cs[i]):null}));
   const mk=(i,t,d)=>{const b=el('button',t);b.setAttribute('aria-pressed',open===i);if(d!=null)b.append(el('b',sg(d,2),Math.abs(d)<.005?'':d>0?'bad':'good'));b.onclick=()=>pickSeg(i);return b};
   const [a,b]=KS.map(k=>lap(S[k]));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,spotLabel(base,cs,q.i),q.d)));
   if(base){const m=el('button','＋メモ','addM');m.onclick=openMemo;$('segs').append(m)}
@@ -224,6 +224,7 @@ function rebuild(){
   if(base&&a.log&&b.log){if(a.log.key===b.log.key)b.O=base;
     else if(awayFrom(a.log,b.log.lo.filter((_,i)=>i%50===0).map((x,i)=>[x,b.log.la[i*50]]))>FAR)$('err').textContent='AとBで、コースが違うようです。Bのログは使っていません。';
     else try{b.O=build(b.log,crs.crs,base)}catch(e){$('err').textContent='Bのログ：'+(typeof e==='string'?e:'解析できませんでした')}}
+  if(base)spots(); // B だけのメモも入れる
   for(const s of [a,b]){if(!s.P&&s.log)s.P=clock();if(s.P&&s.P.sim&&!s.log)s.P=null;loadOff(s);
     const n=+LS.get('duoLap'+s.k),l=lapsOf(s),t=byTime(s),same=s.k==='B'&&(a.O?a.O===b.O:!b.O&&a.vid&&a.vid===b.vid)&&t[1]; // 同じ走行なら、別の周にする
    s.n=l[n-1]?n:t.length?(same?t[1]:t[0]).n:1;if(same&&s.n===a.n)s.n=t.find(q=>q.n!==a.n).n}
@@ -251,7 +252,7 @@ function drawMap(p){const q=canvas2d($('mc'));if(!q||!base)return;const {g,w,h}=
   base.edges.forEach(p=>path(p,col('mute'),1.2,p.length>20));path(base.cl,col('ink'),3);
   for(const k of KS)if(S[k].O&&lap(S[k]))path(lap(S[k]).p,col(CO[k]),big?3:2);
   if(!big){g.font='700 14px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';cs.slice(0,nC).forEach((c,i)=>{const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle=col('mute');g.fill();g.fillStyle=col('card');g.fillText(i+1,x,y+.5)});g.textBaseline='alphabetic'}
-  for(const c of cs)if(c.memo){const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);memoMark(g,x,y,big?8:6,col('ink'),col('card'))}
+  for(const c of cs)if(c.memo){const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);memoMark(g,...(big?[x,y]:memoOff(x,y,cs.slice(0,nC).map(c=>{const a=pick(base.best.p,'m',c.m);return T(a.x,a.y)}),18)),big?8:6,col('ink'),col('card'))}
   for(const [k,r] of [['B',10],['A',6]])if(p[k]){const [x,y]=T(p[k].x,p[k].y);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col(CO[k]);g.fill();g.strokeStyle=col('ink');g.lineWidth=2;g.stroke()}}
 function drawGraph(p){const q=canvas2d($('ch'));if(!q||!base)return;const {g,w,h}=q,M=mk(),mm=METRIC[M],[x0,x1]=range(),L=KS.map(k=>S[k]).filter(s=>s.O&&lap(s)),b=18,tp=8;
   const all=L.flatMap(s=>lap(s).p.filter(p=>p.m>=x0-1&&p.m<=x1+1).map(p=>p[M]/mm.k)).filter(isFinite),lo=M==='thr'?-3:M==='rpm'||!seg()?0:Math.floor((Math.min(...all)-4)/10)*10,hi=M==='thr'?104:M==='rpm'?(Math.max(1,...all)+.3)*1.4:Math.max(1,...all)+4,X=m=>GL+(m-x0)/(x1-x0)*(w-GL-GR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-tp);
@@ -308,7 +309,7 @@ $('done').onclick=()=>{if(KS.every(k=>setUrl(k)))$('dlg').close()};
     setMute(s,s.mute);s.url.value=LS.get('duoUrl'+k)||'';if(s.url.value)setUrl(k,true)});
   rebuild();
   // Log Diff の「動画で見る」から来たとき：そのコーナーを開いて、繰り返しにする
-  let g=null;try{g=JSON.parse(LS.get('duoGo')||'null')}catch(e){}LS.set('duoGo','');if(g){const i=cs.findIndex(c=>g.m>=c.a&&g.m<=c.b);if(i>=0){end='loop';drawEnd();setSeg(i);msg('「同時再生」で、'+cornerLabel(base,cs,i)+'を繰り返します。')}}
+  let g=null;try{g=JSON.parse(LS.get('duoGo')||'null')}catch(e){}LS.set('duoGo','');if(g){const i=cs.findIndex(c=>g.id?c.memo&&c.memo.id===g.id:g.m>=c.a&&g.m<=c.b);if(i>=0){end='loop';drawEnd();setSeg(i);msg('「同時再生」で、'+spotLabel(base,cs,i)+'を繰り返します。')}}
   requestAnimationFrame(frame)})();
 saveOffline('dual.html');
 }

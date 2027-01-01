@@ -242,17 +242,16 @@ const drawCn=()=>{const no=!L||!CN.length||!!P&&(!synced()||redo);$('loopL').hid
 // コーナーのあとに、メモの地点を並べる。ログのない動画では、メモの時刻を並べる
 const vMemos=()=>memoAll().filter(m=>!m.c&&m.vid===vidId).sort((a,b)=>a.t-b.t);let cnK='';
 function cnBtns(){
-  const M=L?null:vMemos(),k=JSON.stringify(L?[L.key,CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','＋','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
-  $('cnr').replaceChildren(...(L?CN.map((c,i)=>{const b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
-const spots=()=>{const c=corners(L);CN=[...c,...memoPts(L)]};
+  const M=L?null:vMemos(),k=JSON.stringify(L?[L.key,memoMix(),CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','＋','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
+  $('cnr').replaceChildren(...(L?memoOrder(CN.filter(c=>!c.memo),CN.filter(c=>c.memo)).map(i=>{const c=CN[i],b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
+const spots=()=>{const c=corners(L);CN=[...c,...memoPts(L,[raw.log])]};
 // ログを付ける前に動画の時刻で書いたメモは、同期したら、コース上の場所に直す
-function lift(){if(!P||!synced())return;let hit=false;for(const m of vMemos()){const T=m.t-offset,q=lapAt(T);if(!q)continue;memoPut({...m,...placeAt(T),ed:Date.now()});hit=true}if(hit){lp=-1;spots()}}
-const placeAt=T=>{const p=L.at(T),q=lapAt(T);return {...memoPlace(L,p.x,p.y,L.at(T-.3),L.at(T+.3)),run:L.key,lap:q?q.n:0,abs:raw.log.abs+T}};
+function lift(){if(P&&synced()&&memoLift(vidId,offset,L,raw.log)){lp=-1;spots()}}
 function openMemo(){
   if(P)P.cmd('pauseVideo');run=false;const done=()=>{if(L){lp=-1;spots()}drawCn()};
-  if(!L){const t=P.now(),dur=videos.get(vidId);memoBox({where:'動画の '+fmt(t)+'。ログと同期すると、コース上の場所として使えるようになります。',make:()=>({vid:vidId,t:Math.round(t*100)/100,abs:dur&&dur.date?new Date(dur.date+'T00:00').getTime()/1000:0}),list:vMemos().map(m=>({m,t:'動画の '+fmt(m.t)})),go:m=>P.seek(Math.max(0,m.t-2)),done});return}
+  if(!L){const t=P.now(),dur=videos.get(vidId);memoBox({where:'動画の '+fmt(t)+'。ログと同期すると、コース上の場所として使えるようになります。',make:()=>({vid:vidId,t:Math.round(t*100)/100,abs:dur&&dur.date?new Date(dur.date+'T00:00').getTime()/1000:0}),list:vMemos().map(m=>({m,t:'動画の '+fmt(m.t)})),can:()=>true,go:m=>P.seek(Math.max(0,m.t-2)),done});return}
   const q=lapAt(T),near=m=>{const i=CN.findIndex(c=>!c.memo&&m>=c.a&&m<=c.b);return i<0?'':cornerLabel(L,CN,i)+'の区間'},where=q?q.n+'周目・'+near(pick(q.p,'t',T-q.s).m):'周の外';
-  memoBox({where:'今の場所（'+where+'）に付けます。',make:()=>placeAt(T),list:CN.filter(c=>c.memo).map(c=>({m:c.memo,t:near(c.m)})),run:L.key,done,go:m=>{const i=CN.findIndex(c=>c.memo&&c.memo.id===m.id);if(i>=0&&L.laps[m.lap-1])toCn(i,m.lap)}})}
+  memoBox({where:'今の場所（'+where+'）に付けます。',make:()=>memoAt(L,raw.log,T),list:CN.filter(c=>c.memo).map(c=>({m:c.memo,t:near(c.m)})),can:m=>m.run===L.key&&m.lap,done,go:m=>{const i=CN.findIndex(c=>c.memo&&c.memo.id===m.id);if(i>=0&&L.laps[m.lap-1])toCn(i,m.lap)}})}
 // いま走っているコーナーを選んだことにする。選んだコーナーの前後の余白にいる間は変えない
 function cnHere(){const q=lapAt(T);if(lp>=0){const [a,b]=lpR();if(T>=a-.05&&T<=b+.05)return}
   lp=q?CN.findIndex(c=>{const m=pick(q.p,'t',T-q.s).m;return m>=c.a&&m<=c.b}):-1;if(q)lpN=q.n}
@@ -260,7 +259,7 @@ function toCn(i,n){lp=i;lpN=n;drawn='';lpAt=performance.now();seekLog(lpR()[0]);
 $('cnr').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!=null){P.seek(Math.max(0,b.dataset.t-2));return}if(b&&b.dataset.c!=null)toCn(+b.dataset.c,(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
 $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('logLoop',loop?'1':'0');drawn='';if(L)cnHere()};
 // いまのコーナーのボタンに印を付ける
-function onCn(){if(lp===cnS)return;cnS=lp;$('cnr').querySelectorAll('button').forEach((b,i)=>{const on=i===lp;b.setAttribute('aria-pressed',on);if(on){const s=$('cnr');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
+function onCn(){if(lp===cnS)return;cnS=lp;$('cnr').querySelectorAll('button').forEach(b=>{const on=b.dataset.c!=null&&+b.dataset.c===lp;b.setAttribute('aria-pressed',on);if(on){const s=$('cnr');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
 function ui(){
   $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('tbl').hidden=!P||!!L;$('syncM').hidden=$('sync').hidden||matchMarks()==null;drawVM();drawCn();$('view').hidden=!L;drawZoom();drawMs();
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);

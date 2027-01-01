@@ -63,6 +63,7 @@ main{max-width:1900px;margin:0 auto;padding:12px}
 .lbl{font-weight:700;width:1.4em;text-align:center}
 .tog{font-size:14px;min-height:36px;padding:4px 10px;color:var(--mute)}
 .closed .ctl{display:none}
+.mm{flex-wrap:nowrap!important;overflow-x:auto}.mm button{flex:none;font-size:15px}.mm small{display:block;font-size:12px;color:var(--mute)}.mm .addM{border-style:dashed}.compact .mm.none{display:none}.compact .mm button{min-height:34px;padding:3px 8px;font-size:14px}
 /* A・Bの基準点を選ぶ欄と、頭出し */
 .pick{display:flex;gap:4px;align-items:center;flex:1 1 260px;max-width:420px}.pick b{color:var(--acc);width:1.1em;text-align:center}.pick.b b{color:var(--b)}.pick select{flex:1;width:0;font-variant-numeric:tabular-nums}.pick button{flex:none}
 button:disabled,select:disabled{opacity:.45;cursor:default}
@@ -172,6 +173,8 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 <script src="racechrono.js"></script>
 <script src="courses.js"></script>
 <script src="garage.js"></script>
+<script src="corners.js"></script>
+<script src="memos.js"></script>
 <script>
 {
 const KS=['A','B'],other={A:'B',B:'A'};
@@ -197,6 +200,7 @@ for(const k of KS){
     </aside>
     <div class="vid" id="pl${k}"></div>
   </div>
+  <div class="row mm none" id="mm${k}" role="group" aria-label="${k}のメモ" hidden></div>
   <div class="row">
     <button class="tog" id="tog${k}" aria-expanded="true">▾ 操作</button>
     <span class="t" id="time${k}" data-l="${k}　">0:00.0</span>
@@ -264,9 +268,31 @@ function load(k){
   vidOf[k]=v.id; loadMarks(k); render(k);
   $('link').disabled=isSame();
   if(isSame())info('AとBは同じ動画です。基準点の一覧は共通で、AとBで別々の基準点を選ぶと、その周どうしを同時に再生して比べられます。');
-  P[k]=ytPlayer($('pl'+k),v,k);
+  P[k]=ytPlayer($('pl'+k),v,k);loadRuns(k);
 }
 
+// ===== メモ =====
+// Log Garage に、この動画と同期した走行があれば、メモの地点を今の周の中で探す。なければ、動画の時刻で書いたメモを使う
+const runs={A:[],B:[]};let crsOk=null; // runs：{o, log, off:動画の時刻 − ログの時刻, pts:メモの地点}
+async function loadRuns(k){
+  const v=vidOf[k];runs[k]=[];drawMemos(k);const R=[];
+  try{crsOk=crsOk||courses.load();await crsOk;for(const m of await garage.list()){const off=LS.get('sync_'+v+'_'+m.id);if(off==null||off===''||!isFinite(+off))continue;const r=await garage.get(m.id);if(!r)continue;const {log}=openRec(r);try{const o=build(log,courses.resolve(log).crs);R.push({o,log,off:+off});memoLift(v,+off,o,log)}catch(e){}}}catch(e){}
+  if(vidOf[k]===v){runs[k]=R;drawMemos(k)}}
+// 出すメモ：[{m, t:動画の時刻（場所のメモでは null）}]
+function memosOf(k){const L=new Map();for(const r of runs[k]){r.pts=memoPts(r.o,[r.log]);for(const p of r.pts)if(!L.has(p.memo.id))L.set(p.memo.id,{m:p.memo,t:null,at:p.m})}
+  const Z=[...L.values()].sort((a,b)=>a.at-b.at);return [...Z,...memoAll().filter(m=>m.vid===vidOf[k]&&!L.has(m.id)&&(!m.c||!runs[k].length)).sort((a,b)=>a.t-b.t).map(m=>({m,t:m.t}))]}
+function drawMemos(k){const e=$('mm'+k),L=vidOf[k]?memosOf(k):[],add=el('button','＋メモ','addM');add.onclick=()=>openMemo(k);e.hidden=!vidOf[k];e.classList.toggle('none',!L.length);
+  e.replaceChildren(add,...L.map(({m,t})=>{const b=el('button',memoShort(m));if(t!=null)b.append(el('small',fmt(t)));b.onclick=()=>{const o=other[k];toMemo(k,m);if($('link').checked&&!isSame()&&P[o])toMemo(o,m,true)};return b}))}
+// 今の時刻を含む走行（なければ最初の走行）
+const runAt=k=>{const t=ct(k);return runs[k].find(r=>t-r.off>=r.o.laps[0].s&&t-r.off<=r.o.laps[r.o.laps.length-1].e)||runs[k][0]};
+function toMemo(k,m,quiet,lap){
+  const r=runAt(k),p=r&&r.pts.find(p=>p.memo.id===m.id);if(p){const T=ct(k)-r.off,l=r.o.laps,q=l[lap-1]||l.find(q=>T>=q.s&&T<q.e)||(T<l[0].s?l[0]:l[l.length-1]);seek(k,Math.max(0,r.off+q.s+pick(q.p,'m',p.a).t));return}
+  if(m.vid===vidOf[k]&&m.t!=null&&!runs[k].length)seek(k,Math.max(0,m.t-2));else if(!quiet)info(k+'：このメモの場所が見つかりませんでした')}
+function openMemo(k){
+  if(!P[k])return;P[k].cmd('pauseVideo');const t=ct(k),r=runAt(k),T=r&&t-r.off,q=r&&r.o.laps.find(q=>T>=q.s&&T<q.e),near=(r,m)=>{r.cs=r.cs||corners(r.o);const i=r.cs.findIndex(c=>m>=c.a&&m<=c.b);return i<0?'':cornerLabel(r.o,r.cs,i)+'の区間'};
+  memoBox({where:q?k+'の今の場所（'+q.n+'周目・'+near(r,pick(q.p,'t',T-q.s).m)+'）に付けます。':k+'の動画の '+fmt(t)+'。'+(r?'':'Log Player でログと同期すると、コース上の場所として使えるようになります。'),
+    make:()=>q?memoAt(r.o,r.log,T):{vid:vidOf[k],t:Math.round(t*100)/100,abs:0},list:memosOf(k).map(x=>{const r=runs[k].find(r=>r.pts.some(p=>p.memo.id===x.m.id));return {m:x.m,t:x.t!=null?'動画の '+fmt(x.t):near(r,x.at)}}),
+    can:m=>runs[k].some(r=>r.log.key===m.run&&m.lap)||!runs[k].length&&m.vid===vidOf[k],go:m=>{const r=runs[k].find(r=>r.log.key===m.run);if(r){const q=r.o.laps[m.lap-1];if(q)seek(k,r.off+q.s+.1);setTimeout(()=>toMemo(k,m,false,m.lap),0)}else toMemo(k,m)},done(){KS.forEach(drawMemos)}})}
 // Log Garage にある、動画の付いた走行から選ぶ
 const savedVids=()=>{for(const k of KS)savedList($('src'+k),'保存済みの走行から選ぶ…',true).catch(()=>{})};
 for(const e of ['focus','pageshow'])addEventListener(e,()=>{if(!KS.some(k=>document.activeElement===$('src'+k)))savedVids()});
