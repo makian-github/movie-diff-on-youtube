@@ -664,6 +664,25 @@ def マーカーで区切るとセクタータイムが出る(e):
 
 
 @test
+def LogPlayerのタイム表から場面へ飛べる(e):
+    g = log_player(e, w=810, h=1030); g.click('#done'); g.wait_for_timeout(300); n = len(TRUE['old']); rows = lambda: [[x.strip() for x in g.locator('#ltT tbody tr').nth(i).locator('td,th').all_inner_texts()] for i in range(n)]; cur = lambda: g.inner_text('#laps button.on').split('周')[0]
+    g.click('#ltB'); eq(g.locator('#ltT tbody tr').count(), n); R = rows(); k = len(R[0]) - 3; assert k > 2; F = [float(x) for x in g.locator('#ltT tfoot td').all_inner_texts()[:k]]
+    sec = lambda s: sum(float(v) * 60 ** i for i, v in enumerate(reversed(s.split(':'))))
+    for i, r in enumerate(R): eq(r[0], str(i + 1)); assert abs(sec(r[-2]) - TRUE['old'][i]) < .05 and abs(sum(float(x) for x in r[1:1 + k]) - TRUE['old'][i]) < .08, r
+    ok = [i for i in range(n) if TRUE['old'][i] <= min(TRUE['old']) * 1.1]; assert all(F[j] == min(float(R[i][j + 1]) for i in ok) for j in range(k)), F; best = TRUE['old'].index(min(TRUE['old'])); eq(R[best][-1], 'Best'); eq(g.locator('#ltT .top').count(), k + 2)
+    assert abs(sec(g.locator('#ltT tfoot td').nth(k).inner_text()) - sum(F)) < .05
+    # 見出しでグラフが替わり、タイムでその場面へ
+    assert g.inner_text('#ltP').startswith('1周の'); g.locator('#ltT thead button').nth(1).click(); assert g.inner_text('#ltP').startswith('2コーナー'); eq(g.locator('#ltT thead [aria-pressed=true]').count(), 1)
+    g.locator('#ltT tbody tr').nth(3).locator('td').nth(1).click(); g.wait_for_timeout(250); assert not g.is_visible('#lt'); eq(cur(), '4'); eq(g.locator('#cnr [data-c]').nth(1).get_attribute('aria-pressed'), 'true')
+    g.click('#ltB'); eq(g.locator('#ltT .now').inner_text().split()[0], '4'); g.locator('#ltT tbody tr').nth(1).locator('button').first.click(); g.wait_for_timeout(200); eq(cur(), '2')
+    # セクター
+    g.click('#ltB'); g.click('[data-lt=s]'); assert 'マーカー' in g.inner_text('#ltN'); g.click('#ltX'); [g.click('[data-s="5"]') for _ in range(3)]; g.click('.addM'); g.click('#memoD [data-kind=sec]'); g.click('#memoD button.pri'); g.wait_for_timeout(250)
+    g.click('#ltB'); eq([x.split('\n')[0] for x in g.locator('#ltT thead button').all_inner_texts()], ['S1', 'S2', 'タイム'], '選んだほうを覚えている'); r = rows()[2]; assert abs(float(r[1]) + float(r[2]) - TRUE['old'][2]) < .06, r
+    # スマホでは、タイムを先に。画面に収まる
+    g.set_viewport_size({'width': 393, 'height': 790}); g.wait_for_timeout(300); eq(g.locator('#ltT thead button').first.inner_text(), 'タイム'); b = g.locator('#lt').bounding_box(); assert b['x'] >= 0 and b['x'] + b['width'] <= 393 and b['y'] + b['height'] <= 790 and g.locator('#ltC').bounding_box()['height'] > 80; g.click('#ltX')
+
+
+@test
 def LogPlayerの操作は縦画面でコース図の下に収まる(e):
     g = log_player(e, w=810, h=1030); g.click('#done'); g.wait_for_timeout(300); B = lambda q: g.locator(q).bounding_box(); ids = ['#play', '#loopL', '#laps', '#bst', '#cnr', '[data-s="-5"]', '[data-s="5"]']
     def below(h):
