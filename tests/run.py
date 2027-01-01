@@ -741,10 +741,10 @@ def Garageは1つの走行にログと動画を付けられる(e):
 
 @test
 def 何人かの走りが入ったログを周で分ける(e):
-    b, T = fake.bon4(fake.SHORT, [9, 9.6, 9.3, 8, 10, 9.8, 8.2, 9.5, 9.1], (2030, 8, 1, 1), stops={4: 60, 7: 45}); rc, _ = fake.racechrono(b); p, z = D / 'team.bon4', D / 'team.rcz'; p.write_bytes(b); z.write_bytes(rc)
+    b, T = fake.bon4(fake.SHORT, [9, 9.6, 9.3, 8, 10, 9.8, 8.2, 9.5, 9.1], (2030, 8, 1, 1), stops={2: 15, 4: 60, 7: 45}); rc, _ = fake.racechrono(b); p, z = D / 'team.bon4', D / 'team.rcz'; p.write_bytes(b); z.write_bytes(rc)
     g = garage(e, n=0); g.set_input_files('#fAny', [str(p), str(z)]); until(g, "document.querySelectorAll('.run').length===1&&/アクセル/.test(document.querySelector('.run').textContent)", ms=20000); L = lambda: g.evaluate("garage.list().then(l=>l.map(m=>({id:m.id,drv:m.drv||'',laps:m.laps,abs:m.abs,more:m.more.length,vid:garage.video(m)})))"); o = L()[0]
     g.evaluate("([id])=>{LS.set('sync_abcdefghijk_'+id,'100');LS.set('logVid_'+id,'abcdefghijk');LS.set('marks_abcdefghijk','[100]');videos.keep('abcdefghijk')}", [o['id']]); g.reload(); g.wait_for_timeout(700)
-    # 止まっていた周が、はじめから区切りになっている。押すと足したり外したりできる
+    # 40秒以上遅い周だけが、はじめから区切りになっている（2周目は、スピンで短く止まっただけ）。押すと足したり外したりできる
     g.locator('.run').first.click(); g.click('text=周で分ける'); g.wait_for_selector('#cutL .sg'); eq(g.locator('.sg').count(), 3); eq([t.split('・')[0] for t in g.locator('.sg > div:first-child').all_inner_texts()], ['1〜3周\n3周', '4〜6周\n3周', '7〜9周\n3周'])
     g.click('[data-n="7"]'); eq(g.inner_text('#cutOk'), '2本に分ける'); g.click('[data-n="7"]'); s = g.locator('.sg select'); s.nth(0).select_option(label='1人目'); s.nth(1).select_option(label='自分'); g.click('[data-n="5"]'); g.click('[data-n="5"]'); eq(g.locator('.sg select').nth(1).input_value(), 'c:自分', '区切りを変えても、選んだ人は残る'); g.click('#cutOk'); until(g, "document.querySelectorAll('.run').length===3")
     q = L(); eq([m['drv'] for m in q], ['1人目', '自分', '3人目']); [close_to(m['laps'], T[i * 3:i * 3 + 3], .06) for i, m in enumerate(q)]; eq([m['more'] for m in q], [2, 2, 2], 'アクセルと回転数も分ける'); eq([m['vid'] for m in q], ['abcdefghijk'] * 3)

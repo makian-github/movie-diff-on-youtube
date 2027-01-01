@@ -206,13 +206,15 @@ $('runOk').onclick=async()=>{if(await save()===null)return;$('runD').close();dra
 // ===== 1本に入った何人かの走りを、周で分ける =====
 async function openCut(e){
   if(await save()===null)return;let q;try{const r=await garage.get(e.m.id),{log}=openRec(r),o=build(log,courses.resolve(log).crs);
-    // 止まっていた時間（5km/h未満）。10秒より長い周は、ピットで交代したとみて区切りの候補にする
-    q=o.laps.map(l=>{let s=0;for(let i=1;i<log.t.length;i++)if(log.t[i]>l.s&&log.t[i]<=l.e&&log.v[i]<5)s+=log.t[i]-log.t[i-1];return {n:l.n,T:l.T,stop:s}});q.auto=o.auto}catch(x){say('この走行の周を読み取れませんでした。',true);$('runD').close();return}
-  const cut=new Set(q.filter(l=>l.n>1&&l.stop>=10).map(l=>l.n)),D=new Map(),known=[ME,...uniq(E.map(x=>x.drv)).filter(d=>d!==ME)],C=['var(--b)','var(--acc)','var(--good)','light-dark(#8a5a00,#e0b050)','light-dark(#7a3fb0,#c39af0)'];let S=[];
-  $('cutT').textContent=(cut.size?'止まっていた周で、仮に分けてあります。':'')+'交代した周を押すと、そこから次の人になります。もう一度押すと戻ります。'+(q.auto?'計測線が仮の位置なので、分けたあとに周の区切りがずれることがあります。':'');
+    // stop：止まっていた時間（5km/h未満）。表示するだけで、スピンもあるので区切りには使わない
+    q=o.laps.map(l=>{let s=0;for(let i=1;i<log.t.length;i++)if(log.t[i]>l.s&&log.t[i]<=l.e&&log.v[i]<5)s+=log.t[i]-log.t[i-1];return {n:l.n,T:l.T,stop:s}});q.auto=o.auto;
+    // slow：いつもの周（真ん中のタイム）より40秒以上遅い周。ピットで交代したとみて区切りの候補にする。続いたときは最初の周だけ
+    const md=q.map(l=>l.T).sort((a,b)=>a-b)[q.length>>1];for(const l of q)l.slow=l.T>=md+40;for(let i=q.length-1;i>0;i--)if(q[i-1].slow)q[i].slow=false}catch(x){say('この走行の周を読み取れませんでした。',true);$('runD').close();return}
+  const cut=new Set(q.filter(l=>l.n>1&&l.slow).map(l=>l.n)),D=new Map(),known=[ME,...uniq(E.map(x=>x.drv)).filter(d=>d!==ME)],C=['var(--b)','var(--acc)','var(--good)','light-dark(#8a5a00,#e0b050)','light-dark(#7a3fb0,#c39af0)'];let S=[];
+  $('cutT').textContent=(cut.size?'いつもより40秒以上遅い周で、仮に分けてあります。':'')+'交代した周を押すと、そこから次の人になります。もう一度押すと戻ります。'+(q.auto?'計測線が仮の位置なので、分けたあとに周の区切りがずれることがあります。':'');
   const list=()=>{const F=[1,...[...cut].sort((a,b)=>a-b)];S=F.map((a,i)=>{const L=q.slice(a-1,(F[i+1]||q.length+1)-1),no=(i+1)+'人目',now=D.get(a)||(i?no:e.drv||ME),box=carBox(now,no+'のドライバー',o=>{const v=o.value();if(v)D.set(a,v)},uniq([...known,...F.map((_,j)=>(j+1)+'人目'),...D.values()]),'例：〇〇さん');return {from:a,L,box}});
     $('cutL').replaceChildren(...S.map(({from,L,box},i)=>{const s=el('section','','sg'),h=el('div'),g=el('div','','lp'),last=L[L.length-1].n;s.style.setProperty('--c',C[i%C.length]);h.append(el('b',from===last?from+'周':from+'〜'+last+'周'),el('span',L.length+'周・ベスト '+tm(Math.min(...L.map(l=>l.T))),'small'));
-      for(const l of L){const b=el('button',l.n+'周',l.n===from&&i?'cut':l.stop>=10?'st':'');b.append(el('small',l.stop>=10?'停止'+(l.stop<60?Math.round(l.stop)+'秒':Math.round(l.stop/60)+'分'):tm(l.T)));b.dataset.n=l.n;if(l.n===1)b.disabled=true;else{b.setAttribute('aria-pressed',cut.has(l.n));b.setAttribute('aria-label',l.n+'周目から次の人にする');b.onclick=()=>{cut.has(l.n)?cut.delete(l.n):cut.add(l.n);const y=$('cutL').scrollTop;list();$('cutL').scrollTop=y;const z=$('cutL').querySelector('[data-n="'+l.n+'"]');if(z)z.focus({preventScroll:true})}}g.append(b)}
+      for(const l of L){const b=el('button',l.n+'周',l.n===from&&i?'cut':l.slow?'st':'');b.append(el('small',l.stop>=10?'停止'+(l.stop<60?Math.round(l.stop)+'秒':Math.round(l.stop/60)+'分'):tm(l.T)));b.dataset.n=l.n;if(l.n===1)b.disabled=true;else{b.setAttribute('aria-pressed',cut.has(l.n));b.setAttribute('aria-label',l.n+'周目から次の人にする');b.onclick=()=>{cut.has(l.n)?cut.delete(l.n):cut.add(l.n);const y=$('cutL').scrollTop;list();$('cutL').scrollTop=y;const z=$('cutL').querySelector('[data-n="'+l.n+'"]');if(z)z.focus({preventScroll:true})}}g.append(b)}
       s.append(h,...box.els,g);return s}));
     $('cutOk').textContent=S.length>1?S.length+'本に分ける':'周を選んでください'};
   list();$('cutE').hidden=true;
