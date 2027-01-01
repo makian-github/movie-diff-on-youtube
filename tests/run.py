@@ -927,7 +927,7 @@ def どのページでも保存済みの走行から選べる(e):
     # Log Diff：今日と過去。まとめは勝手に開かない
     g.goto(e.url + 'day.html#load'); g.wait_for_selector('#gNow', state='visible'); pick('#gNow', best['new']); until(g, "document.querySelector('#sNow').textContent.includes('ベスト')"); pick('#gPast', best['old']); until(g, "document.querySelector('#sPast').textContent.includes('ベスト')"); g.click('#done'); g.wait_for_timeout(400); eq(g.locator('#dig').count(), 0); assert best['new'] in g.inner_text('#pkA') + g.inner_text('#pkB') and best['old'] in g.inner_text('#pkA') + g.inner_text('#pkB')
     # Diff Player：動画の付いた走行だけ
-    g.goto(e.url + 'diff.html'); g.click('#compactOff'); g.wait_for_selector('#srcA', state='visible'); eq(g.locator('#srcA option').count(), 2, '動画の付いた走行だけ'); pick('#srcA', 'Bさん'); g.wait_for_timeout(500); eq(g.locator('#listA li').count(), 3); assert 'abcdefghijk' in g.input_value('#urlA')
+    g.goto(e.url + 'diff.html'); g.click('#compactOff'); g.wait_for_selector('#srcA', state='visible'); eq(g.locator('#srcA option').count(), 2, '動画の付いた走行だけ'); pick('#srcA', 'Bさん'); g.wait_for_timeout(1000); eq(g.locator('#listA li').count(), len(TRUE['old']) + 1, '同期した動画は、計測線が基準点'); g.click('#swpA'); eq(g.locator('#listA li').count(), 3, '手で付けた分も残る'); assert 'abcdefghijk' in g.input_value('#urlA')
     g.goto(e.url + 'dual.html'); g.click('#ctl [data-open]'); g.wait_for_timeout(500); assert 'Bさん' in g.locator('#dS select').first.inner_text()
 
 
