@@ -664,6 +664,19 @@ def マーカーで区切るとセクタータイムが出る(e):
 
 
 @test
+def LogPlayerの操作は縦画面でコース図の下に収まる(e):
+    g = log_player(e, w=810, h=1030); g.click('#done'); g.wait_for_timeout(300); B = lambda q: g.locator(q).bounding_box(); ids = ['#play', '#loopL', '#laps', '#bst', '#cnr', '[data-s="-5"]', '[data-s="5"]']
+    def below(h):
+        m = B('#map')
+        for q in ids: b = B(q); assert b['y'] >= m['y'] + m['height'] and b['x'] + b['width'] <= m['x'] + m['width'] + 1 and b['y'] + b['height'] <= h and b['height'] > 30, (q, b, m)
+    below(1030); assert g.evaluate("document.querySelector('#ops').scrollHeight<=document.querySelector('#ops').clientHeight"), 'スクロールなしで届く'
+    g.set_viewport_size({'width': 393, 'height': 790}); g.wait_for_timeout(300); below(790)
+    g.click('#play'); g.wait_for_timeout(500); g.set_viewport_size({'width': 1080, 'height': 760}); g.wait_for_timeout(400); assert not g.is_visible('#ops'); eq(g.inner_text('#play'), '一時停止', '向きを変えても止まらない')
+    eq(g.evaluate("['play','loopL','laps','bst','cnr','secR'].every(i=>document.querySelector('.panel').contains(document.getElementById(i)))&&document.querySelectorAll('.tools [data-s]').length"), 4); eq(g.locator('#laps button.on').count(), 1)
+    g.click('#play'); g.set_viewport_size({'width': 810, 'height': 1030}); g.wait_for_timeout(300); below(1030); g.locator('#laps button').nth(2).click(); g.wait_for_timeout(150); eq(g.inner_text('#laps button.on').split('周')[0], '3')
+
+
+@test
 def コーナーの最速の場面へ飛べる(e):
     g = log_player(e); g.click('#done'); g.wait_for_timeout(300); C = g.locator('#cnr button[data-c]'); cur = lambda: int(re.search(r'\d+', g.locator('#laps button.on').inner_text()).group()); eq(g.get_attribute('[data-bst="0"]', 'aria-pressed'), 'true')
     eq(C.nth(1).locator('small').count(), 0); g.click('[data-bst="1"]'); n = C.count(); W = [C.nth(i).locator('small').inner_text() for i in range(n)]; B = [int(w.split('周')[0]) for w in W]

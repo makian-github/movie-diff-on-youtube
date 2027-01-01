@@ -21,7 +21,7 @@ button{cursor:pointer;white-space:nowrap}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:1px}
 button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
 main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(300px,1fr);grid-template-areas:"v v" "s s" "m p"}
-#vid{grid-area:v}#map{grid-area:m}#sync{grid-area:s}.panel{grid-area:p}
+#vid{grid-area:v}#map{grid-area:m}#ops{display:none}#sync{grid-area:s}.panel{grid-area:p}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
 #vid{aspect-ratio:16/9;background:#000}
 #vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -79,7 +79,9 @@ main{height:100dvh;min-height:0;grid-template-rows:minmax(120px,1fr) auto auto;g
 }
 /* 縦画面：動画を全幅、下を左右に分けて1画面に収める */
 @media(orientation:portrait),(max-width:599px){
-main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minmax(280px,1fr)}
+main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minmax(150px,1fr) auto;grid-template-areas:"v v" "s s" "m p" "c p"}
+/* 再生の操作は、スクロールしなくても届くよう、コース図の下に置く（中身は placeOps が移す） */
+#ops{grid-area:c;display:grid;gap:8px;padding:8px;container-type:inline-size;align-content:start;grid-auto-rows:max-content;overflow-y:auto}#ops .row{flex-wrap:nowrap}#ops .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#ops .steps button{padding:4px 2px;font-size:14px}
 #mapctl{top:6px;bottom:auto;flex-direction:column}
 #vid{margin:0 -6px;border:0;border-radius:0;aspect-ratio:auto}
 .panel{overflow-y:auto;align-content:start}
@@ -96,7 +98,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 @container(min-width:231px) and (max-width:520px){#gm{width:140px;height:140px}.spd{font-size:56px}}
 @container(min-width:341px) and (max-width:520px){.gauges{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px}.picks{order:-1}}
 @container(max-width:340px){.picks{grid-column:1/-1}}
-@container(max-width:230px){#cnr .addM{padding:6px 10px}#cnr .addM span{display:none}#cnr .mm{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seek{gap:6px 4px}#play{padding:6px;min-width:76px;flex:none}#loopL{gap:4px;font-size:14px}.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
+@container(max-width:230px){#ops .row{gap:4px}#cnr .addM{padding:6px 10px}#cnr .addM span{display:none}#cnr .mm{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seek{gap:6px 4px}#play{padding:6px;min-width:76px;flex:none}#loopL{gap:4px;font-size:14px}.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
 nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
 /* iOS 26以降のホーム画面アプリは、画面上端の内容にぼかしをかける。
    上端に固定の不透明な帯（幅90%以上・高さ11px以上）があるとかからないため、帯を置いて内容をその下から始める */
@@ -113,6 +115,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 <div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div><div class="ph" id="vng" hidden><span id="vngT"></span><button id="vngGo">動画を読み直す</button></div></div>
 <div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と車の位置"></canvas><div class="ph" id="mph">走行ログを読み込むと、コース図が出ます</div>
 <div id="mapctl"><select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select><div id="zoom" role="group" aria-label="表示倍率" hidden><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div></div>
+<div class="box" id="ops" role="group" aria-label="再生の操作"></div>
 <div class="sync" id="sync" hidden>
     <p><b>同期：</b>動画を、選んだ周の計測線を通過する瞬間に合わせて「ここで通過」を押します。</p>
     <div class="row">
@@ -212,6 +215,7 @@ addEventListener('message',e=>{const d=ytMessage(e);if(!d||!P||P.f.contentWindow
 
 // ===== 時計：同期済みなら動画、それ以外はログ単独 =====
 const synced=()=>!!(P&&L&&offset!=null);
+let shown=null,drawn=''; // shown：印を付けた周、drawn：最後に描いたときの状態。空にすると描き直す
 let T=0,run=false,lt=performance.now(),ghostN=0,redo=false;
 const memOff={};let need=null; // need：共有リンクが求めるファイル
 const offKey=()=>'sync_'+vidId+'_'+(L?L.key:'');
@@ -273,6 +277,10 @@ function ui(){
   $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('tbl').hidden=!P||!!L;$('syncM').hidden=$('sync').hidden||matchMarks()==null;drawVM();drawCn();$('view').hidden=!L;drawZoom();drawMs();
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
   if(P&&L&&offset==null)seekLog(L.laps[$('syncLap').value-1||0].s)}
+// 縦画面では、再生の操作をコース図の下へ、横画面では下の欄へ置く
+{const q=matchMedia('(orientation:portrait),(max-width:599px)'),R=el('div','','row'),S=el('div','','steps'),steps=[...document.querySelectorAll('[data-s]')],lists=['laps','bst','cnr','secR'].map($),head=[$('play'),$('loopL')],seek=document.querySelector('.seek');
+  const placeOps=()=>{if(q.matches){R.append(...head);S.append(...steps);$('ops').replaceChildren(R,...lists,S)}else{seek.prepend(...head);seek.after(...lists);document.querySelector('.tools').prepend(...steps)}shown=null;cnS=null;drawn=''};
+  placeOps();q.addEventListener('change',placeOps)}
 $('play').onclick=()=>{if(P){if(synced()&&T+offset<0)T=Math.max(T,-offset);P.cmd(P.state===1?'pauseVideo':'playVideo')}else if(L){if(T>=L.t.at(-1))T=0;run=!run}else{savedLog();$('dlg').showModal()}};
 $('seek').oninput=e=>{if(P&&!L){P.seek(+e.target.value);return}if(P&&!synced()){msg('先に動画とログを同期してください');return}seekLog(+e.target.value);cnHere()};$('seek').onchange=()=>{drawn=''};
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(P&&!synced())P.seek(P.now()+ +b.dataset.s);else seekLog(T+ +b.dataset.s)});
@@ -295,7 +303,6 @@ addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT
 const lapAt=s=>L.laps.find(q=>s>=q.s-1e-6&&s<q.e)||null;
 
 // ===== 描画 =====
-let drawn=''; // 最後に描いたときの状態。空にすると描き直す
 const C={},colors=()=>{for(const k of ['ink','mute','line','acc','b','card'])C[k]=col(k);drawn=''}; // 毎コマ描くので、色は覚えておく
 colors();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);
 function drawMap(now,lap,gh,gp){
@@ -339,7 +346,7 @@ function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M
 {let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t));cnHere()};
 c.onpointerdown=e=>{q=L&&!(P&&!synced())?lapAt(T):null;if(q&&e.pointerType==='mouse')c.setPointerCapture(e.pointerId);if(e.pointerType==='mouse')go(e)};
 c.onpointermove=e=>{if(q&&e.buttons)go(e)};c.onpointerup=e=>{go(e);q=null};c.onpointercancel=()=>{q=null}}
-let shown=null;
+
 // 大きさが変わったとき、別のアプリから戻ったときは描き直す
 {const o=new ResizeObserver(()=>{drawn='';shown=null});for(const i of ['mc','gm','chart'])o.observe($(i))}
 for(const e of ['visibilitychange','pageshow'])addEventListener(e,()=>{drawn=''});
