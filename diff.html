@@ -147,7 +147,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
     <div class="pick"><b>A</b><select id="selA" aria-label="Aの基準点"></select><button id="cueA" aria-label="Aを頭出し">頭出し</button></div>
     <div class="pick b"><b>B</b><select id="selB" aria-label="Bの基準点"></select><button id="cueB" aria-label="Bを頭出し">頭出し</button></div>
     <label class="chk"><input type="checkbox" id="link" checked>AとBを連動</label><button class="only-c" id="shareOpen2">共有</button><button class="only-c" id="compactOff">通常表示</button></div>
-  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★、2nd〜5thは速い順）。ラップ表があれば「ラップ表から作る」で一度に記録できます。A・Bの欄か一覧で基準点を選ぶと、その位置へ移動します。「AとBを連動」が入っていると、もう片方も同じ番号へ移ります。「頭出し」は、選んである基準点へ戻るボタンです。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
+  <p class="small" id="info">各動画でコントロールラインを通過した瞬間に「＋ 基準点を記録」を押すと、L1、L2…と記録されます（下の数字は、そこから始まるラップのタイム。★、2nd〜5thは速い順）。ラップ表があれば「ラップ表から作る」で一度に記録できます。Log Playerでログと同期した動画では、ログの計測線を通った所が自動で基準点になります。A・Bの欄か一覧で基準点を選ぶと、その位置へ移動します。「AとBを連動」が入っていると、もう片方も同じ番号へ移ります。「頭出し」は、選んである基準点へ戻るボタンです。そのまま「同時再生」で、そのラップを並べて比較できます。基準点は動画ごとにこのブラウザに保存されます。</p>
 </div>
 </main>
 <nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
@@ -179,7 +179,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 {
 const KS=['A','B'],other={A:'B',B:'A'};
 const panes={A:$('paneA'),B:$('paneB')};
-const P={A:null,B:null},marks={A:[],B:[]},active={A:-1,B:-1},vidOf={A:null,B:null};
+const P={A:null,B:null},marks={A:[],B:[]},active={A:-1,B:-1},auto={A:false,B:false},vidOf={A:null,B:null};
 const info=m=>{$('info').textContent=m};
 
 if(!/^https?:/.test(location.protocol))
@@ -193,10 +193,12 @@ for(const k of KS){
   <div class="body">
     <aside class="marks">
       <button class="add" id="add${k}">＋ 基準点を記録</button>
+      <p class="empty" id="logN${k}" hidden>ログの計測線を通った所です</p>
       <ol id="list${k}"></ol>
       <p class="empty" id="empty${k}">まだ基準点がありません</p>
       <button class="tbl" id="tbl${k}">ラップ表から作る</button>
       <button class="clr" id="clr${k}">すべて消去</button>
+      <button class="clr" id="swp${k}" hidden></button>
     </aside>
     <div class="vid" id="pl${k}"></div>
   </div>
@@ -224,28 +226,38 @@ function saveMarks(k){
   if(isSame()){const o=other[k],t=mk(o);marks[o]=marks[k].map(m=>({...m}));active[o]=t==null?-1:marks[o].findIndex(m=>m.t===t);render(o)}
 }
 function loadMarks(k){marks[k]=[];active[k]=-1;try{const s=JSON.parse(LS.get('marks_'+vidOf[k])||'[]');if(Array.isArray(s))marks[k]=s.filter(n=>typeof n==='number').map(t=>({t}))}catch(e){}}
+// 基準点の番号。ログから出したものは周の番号、手で付けたものは並び順
+const noOf=(k,i)=>marks[k][i].n||i+1,lapsT=k=>marks[k].map((m,i,a)=>a[i+1]&&!m.z?a[i+1].t-m.t:null);
+// ログと同期した動画では、コントロールラインを通る時刻を基準点として出す（保存はしない。同期をやり直せば一緒に直る）。手で付けた分はそのまま残し、切り替えられる
+function useLog(k){
+  const R=runs[k].filter(r=>!r.o.auto),v=vidOf[k],was=mk(k),dur=P[k]&&P[k].dur,M=[]; // 仮の計測線は、場所が違うので使わない
+  for(const r of R){const l=r.o.laps;l.forEach((q,i)=>{const n=R.length<2;M.push({t:q.s+r.off,n:n?q.n:0});if(!l[i+1]||l[i+1].s-q.e>.05)M.push({t:q.e+r.off,n:n?q.n+1:0,z:true})})}
+  const L=M.sort((a,b)=>a.t-b.t||!!a.z-!!b.z).filter((m,i,a)=>m.t>=0&&(!dur||m.t<=dur)&&!(m.z&&a.some(x=>!x.z&&Math.abs(x.t-m.t)<.3))),on=L.length>0&&LS.get('mkOwn_'+v)!=='1',own=videos.marks(v).length;
+  if(on)marks[k]=L;else if(auto[k])loadMarks(k);
+  if(on||auto[k])active[k]=was==null?-1:marks[k].findIndex(m=>Math.abs(m.t-was)<1);
+  auto[k]=on;for(const i of ['add','tbl','clr'])$(i+k).hidden=on;$('logN'+k).hidden=!on;$('swp'+k).hidden=!L.length||on&&!own;$('swp'+k).textContent=on?'手で付けた'+own+'個を使う':'ログの計測線を使う';render(k)}
 function render(k){
-  const ol=$('list'+k),T=marks[k].map((m,i,a)=>a[i+1]?a[i+1].t-m.t:null),R=T.length>2?ranks(T):[]; // T：そこから始まるラップのタイム、R：速い順の印
+  const ol=$('list'+k),T=lapsT(k),R=T.length>2?ranks(T):[]; // T：そこから始まるラップのタイム、R：速い順の印
   ol.innerHTML=marks[k].map((m,i)=>{
     const lap='<small>'+(T[i]?'ラップ '+lapFmt(T[i])+(R[i]?' '+R[i]:''):'最後の通過')+'</small>';
-    return `<li class="${i===active[k]?'on':''}"><button class="go" data-i="${i}">L${i+1}　${fmt(m.t)}${lap}</button><button class="del" data-i="${i}" aria-label="L${i+1}を削除">×</button></li>`;
+    return `<li class="${i===active[k]?'on':''}"><button class="go" data-i="${i}">L${noOf(k,i)}　${fmt(m.t)}${lap}</button>${auto[k]?'':`<button class="del" data-i="${i}" aria-label="L${i+1}を削除">×</button>`}</li>`;
   }).join('');
   $('empty'+k).style.display=marks[k].length?'none':'';
   const on=ol.querySelector('li.on'); if(on&&!document.body.classList.contains('compact')) on.scrollIntoView({block:'nearest'});
   renderLaps();
 }
 // 基準点を選ぶ欄。タイムは、そこから始まるラップのもの
-function renderLaps(){for(const k of KS){const m=marks[k],s=$('sel'+k),T=m.map((x,i)=>m[i+1]?m[i+1].t-x.t:null),R=T.length>2?ranks(T):[];
-  s.replaceChildren(new Option(m.length?'選ぶ…':'基準点なし',''),...m.map((_,i)=>new Option('L'+(i+1)+(T[i]?' '+lapTm(T[i])+(R[i]?' '+R[i]:''):''),i)));s.value=active[k]>=0?active[k]:'';s.disabled=!m.length;$('cue'+k).disabled=mk(k)==null}}
+function renderLaps(){for(const k of KS){const m=marks[k],s=$('sel'+k),T=lapsT(k),R=T.length>2?ranks(T):[];
+  s.replaceChildren(new Option(m.length?'選ぶ…':'基準点なし',''),...m.map((_,i)=>new Option('L'+noOf(k,i)+(T[i]?' '+lapTm(T[i])+(R[i]?' '+R[i]:''):''),i)));s.value=active[k]>=0?active[k]:'';s.disabled=!m.length;$('cue'+k).disabled=mk(k)==null}}
 const mk=k=>active[k]>=0&&marks[k][active[k]]?marks[k][active[k]].t:null;
 
 function selectMark(k,i){
   if(!marks[k][i]){render(k);return}
   active[k]=i; seek(k,marks[k][i].t); render(k);
   if($('link').checked&&!isSame()){
-    const o=other[k];
-    if(marks[o][i]){active[o]=i;seek(o,marks[o][i].t);render(o)}
-    else info(o+'にはL'+(i+1)+'がありません');
+    const o=other[k],n=noOf(k,i),j=marks[o].findIndex((_,j)=>noOf(o,j)===n);
+    if(j>=0){active[o]=j;seek(o,marks[o][j].t);render(o)}
+    else info(o+'にはL'+n+'がありません');
   }
 }
 
@@ -265,7 +277,7 @@ function load(k){
   const raw=$('url'+k).value, v=ytId(raw);
   if(!v){info(k+'：URLを読み取れませんでした');return}
   LS.set('url'+k,raw);
-  vidOf[k]=v.id; loadMarks(k); render(k);
+  vidOf[k]=v.id; runs[k]=[]; auto[k]=false; loadMarks(k); useLog(k);
   $('link').disabled=isSame();
   if(isSame())info('AとBは同じ動画です。基準点の一覧は共通で、AとBで別々の基準点を選ぶと、その周どうしを同時に再生して比べられます。');
   P[k]=ytPlayer($('pl'+k),v,k);loadRuns(k);
@@ -277,7 +289,7 @@ const runs={A:[],B:[]};let crsOk=null; // runs：{o, log, off:動画の時刻 �
 async function loadRuns(k){
   const v=vidOf[k];runs[k]=[];drawMemos(k);const R=[];
   try{crsOk=crsOk||courses.load();await crsOk;for(const m of await garage.list()){const off=LS.get('sync_'+v+'_'+m.id);if(off==null||off===''||!isFinite(+off))continue;const r=await garage.get(m.id);if(!r)continue;const {log}=openRec(r);try{const o=build(log,courses.resolve(log).crs);R.push({o,log,off:+off});memoLift(v,+off,o,log)}catch(e){}}}catch(e){}
-  if(vidOf[k]===v){runs[k]=R;drawMemos(k)}}
+  if(vidOf[k]===v){runs[k]=R;drawMemos(k);useLog(k)}}
 // 出すメモ：[{m, t:動画の時刻（場所のメモでは null）}]
 function memosOf(k){const L=new Map();for(const r of runs[k]){r.pts=memoPts(r.o,[r.log]);for(const p of r.pts)if(!L.has(p.memo.id))L.set(p.memo.id,{m:p.memo,t:null,at:p.m})}
   const Z=[...L.values()].sort((a,b)=>a.at-b.at);return [...Z,...memoAll().filter(m=>m.vid===vidOf[k]&&!L.has(m.id)&&(!m.c||!runs[k].length)).sort((a,b)=>a.t-b.t).map(m=>({m,t:m.t}))]}
@@ -324,8 +336,10 @@ for(const k of KS){
     if(b.dataset.arm){marks[k]=[];active[k]=-1;saveMarks(k);render(k);b.textContent='すべて消去';delete b.dataset.arm}
     else{b.dataset.arm=1;b.textContent='もう一度押すと消去';setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent='すべて消去'}},3000)}
   };
+  $('swp'+k).onclick=()=>{LS.set('mkOwn_'+vidOf[k],auto[k]?'1':'');for(const o of KS)if(vidOf[o]===vidOf[k])useLog(o)};
   render(k);
 }
+addEventListener('pageshow',e=>{if(e.persisted)for(const k of KS)if(vidOf[k])loadRuns(k)}); // Log Player で同期して戻ってきたとき
 // ===== ラップ表から基準点を作る =====
 for(const k of KS)$('tbl'+k).onclick=()=>{
   if(!P[k]){info(k+'：先に動画を読み込んでください');return}
@@ -395,7 +409,7 @@ function applyShare(d){
   for(const k of KS){
     if(!d[k])continue;
     $('url'+k).value=d[k].u; load(k);
-    marks[k]=d[k].m.map(t=>({t})); active[k]=-1; saveMarks(k); render(k);
+    if(auto[k]){auto[k]=false;runs[k]=[];useLog(k)}marks[k]=d[k].m.map(t=>({t})); active[k]=-1; saveMarks(k); render(k);
   }
   info('共有データを読み込みました'+(d.A?'（A：基準点'+d.A.m.length+'個）':'')+(d.B?'（B：基準点'+d.B.m.length+'個）':''));
 }
@@ -434,8 +448,9 @@ if(location.hash.startsWith('#s=')){
 const grid=$('grid'),lb=$('layout');
 lb.onclick=()=>{grid.classList.toggle('v');lb.textContent=grid.classList.contains('v')?'横に並べる':'縦に並べる'};
 
-setInterval(()=>{for(const k of KS){const t=ct(k),m=mk(k);$('time'+k).textContent=fmt(t)
-  +(m!=null?'（L'+(active[k]+1)+'から '+(t-m>=0?'+':'')+(t-m).toFixed(1)+'秒）':'')}},100);
+const durOf={};
+setInterval(()=>{for(const k of KS){if(P[k]&&runs[k].length&&P[k].dur!==durOf[k]){durOf[k]=P[k].dur;useLog(k)}const t=ct(k),m=mk(k);$('time'+k).textContent=fmt(t)
+  +(m!=null?'（L'+noOf(k,active[k])+'から '+(t-m>=0?'+':'')+(t-m).toFixed(1)+'秒）':'')}},100);
 saveOffline();
 }
 </script>

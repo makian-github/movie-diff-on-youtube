@@ -443,6 +443,23 @@ def Diffは同じ動画の周どうしを比べられる(e):
 
 
 @test
+def ログと同期した動画は計測線が基準点になる(e):
+    g = dual(e); g.evaluate("()=>{LS.set('marks_abcdefghijk','[5,30]')}"); g.goto(e.url + 'diff.html'); g.click('#compactOff') if g.is_visible('#compactOff') else None
+    for k, u in (('A', 'abcdefghijk'), ('B', 'ABCDEFGHIJK')): g.fill('#url' + k, 'https://youtu.be/' + u); g.click('#load' + k)
+    until(g, "document.querySelectorAll('#listB li').length>2"); g.wait_for_timeout(600); t = lambda k: g.frame_locator(f'#pl{k} iframe').locator('#o').evaluate('()=>{tick();return t}'); own = lambda: g.evaluate("LS.get('marks_abcdefghijk')")
+    for k, n, o in (('A', 'old', 100), ('B', 'new', 200)):
+        L = g.locator(f'#list{k} .go'); eq(L.count(), len(TRUE[n]) + 1); eq(g.locator(f'#list{k} .del').count(), 0); assert not g.is_visible('#add' + k) and not g.is_visible('#tbl' + k) and g.is_visible('#logN' + k)
+        L.nth(2).click(); g.wait_for_timeout(500); assert abs(t(k) - o - sum(TRUE[n][:2])) < .1, (k, t(k)); assert '★' in L.nth(TRUE[n].index(min(TRUE[n]))).inner_text()
+    eq([g.input_value('#sel' + k) for k in 'AB'], ['2', '2'], '連動する'); assert not g.is_visible('#swpB'), '手で付けた分がなければ、切り替えは出さない'
+    # 手で付けた分は消えず、切り替えられる
+    eq(own(), '[5,30]'); g.click('#swpA'); eq(g.locator('#listA li').count(), 2); assert g.is_visible('#addA') and g.locator('#listA .del').count() == 2; g.reload(); g.wait_for_timeout(1200); eq(g.locator('#listA li').count(), 2, '選んだほうを覚えている'); g.click('#swpA'); eq(g.locator('#listA li').count(), len(TRUE['old']) + 1); eq(own(), '[5,30]')
+    # 共有リンクには、ログから出した基準点が入る
+    g.click('#shareOpen'); eq(g.evaluate("JSON.parse(b64d(document.querySelector('#expText').value.split('#s=')[1])).B.m.length"), len(TRUE['new']) + 1); g.click('#shareClose')
+    # 動画に写っていない周は出さず、番号は周の番号のまま
+    g.evaluate("()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('sync_ABCDEFGHIJK'));LS.set(k,-%f)}" % (TRUE['new'][0] + 2)); g.reload(); g.wait_for_timeout(1300); assert g.locator('#listB .go').first.inner_text().startswith('L3'), g.locator('#listB .go').first.inner_text(); g.locator('#listB .go').first.click(); eq(g.input_value('#selA'), '2', '連動は、同じ番号の周へ')
+
+
+@test
 def ラップ表から基準点を作る(e):
     T = [80.5, 71.25, 66.125, 63.5, 60.25]; f = lambda t: f'{int(t // 60)}:{t % 60:06.3f}'; s = ''.join(f'{i + 1}\t{f(t)}\n' for i, t in enumerate(T))
     g = two(e); M = lambda k='A': g.evaluate("k=>JSON.parse(LS.get('marks_'+(k==='A'?'SLOW_______':'FAST_______'))||'[]')", k); at = drift(g)[0]
