@@ -261,7 +261,7 @@ def アクセルと回転数を比べる(e):
 @test
 def アクセルと回転数のコメントが出る(e):
     g = log_diff(e); g.set_input_files('#fNow', F('new.rcz')); g.wait_for_timeout(900); eq(g.locator('.ped').count(), 0, '片方だけなら出ない'); assert '両方の周に' in g.text_content('#note')
-    g.click('#done'); g.click('#mode [data-m=now]'); g.click('#pkB'); g.locator('#plL button').nth(1).click(); g.wait_for_timeout(400)  # 一番遅い1周目
+    g.click('#done'); g.click('#mode [data-m=now]'); g.click('#pkB'); g.locator('#plL button:not(.bs)').nth(1).click(); g.wait_for_timeout(400)  # 一番遅い1周目
     t = ' '.join(g.locator('.ped').all_inner_texts()); assert re.search(r'回転数が低い（[\d,]+→[\d,]+）', t), t; assert '両方の周に' not in g.text_content('#note')
 
 
@@ -271,7 +271,7 @@ def Claudeに相談する文を作る(e):
     g.click('#tellB'); g.fill('#tellQ', 'テストの質問'); t = g.input_value('#tellT'); assert 'テストの質問' in t and 'short' in t and 'アクセル' in t, t[:400]
     for k, v in d.items(): m = re.search('【' + k + r'】.*?秒（([-+][\d.]+)）', t); assert abs(float(m[1]) - float(v)) < .011, (k, v, m[1])
     assert not re.search(r'NaN|undefined|null|Infinity', t) and '150.0' not in t and '10.00' not in re.sub(r'\d{3}', '', t[:200]), '座標や壊れた値が入らない'; assert 1500 < len(t) < 12000, len(t)
-    g.click('#tellX'); g.click('#pkB'); g.locator('#plL button').first.click(); g.click('#tellB'); assert 'この周：' in g.input_value('#tellT') and '→' not in g.input_value('#tellT').split('# コーナー')[1].split('# データ')[0], '1周だけでも作れる'
+    g.click('#tellX'); g.click('#pkB'); g.locator('#plL button:not(.bs)').first.click(); g.click('#tellB'); assert 'この周：' in g.input_value('#tellT') and '→' not in g.input_value('#tellT').split('# コーナー')[1].split('# データ')[0], '1周だけでも作れる'
 
 
 @test
@@ -480,7 +480,7 @@ def 周を選ぶ欄に速い順の印が出る(e):
     g = two(e); g.evaluate("()=>LS.set('marks_SLOW_______','[0,61,121,184,243,307,369]')"); g.click('#loadA'); g.wait_for_timeout(500); eq([t.split()[2:] for t in g.locator('#selA option').all_inner_texts()[1:]], [['3rd'], ['2nd'], ['5th'], ['★'], [], ['4th'], []]); assert '2nd' in g.locator('#listA li').nth(1).inner_text()
     T = TRUE['old']; want = [(['★', '2nd', '3rd', '4th', '5th'] + [''] * 9)[sorted(T).index(t)] for t in T]
     g = log_player(e); eq([(t.split() + [''])[2] for t in g.locator('#ghost option').all_inner_texts()[1:]], want)
-    g = log_diff(e, now=None); g.click('#done'); g.click('#pkB'); eq([b.locator('span').nth(3).inner_text() for b in g.locator('#plL button').all()[1:]], want)
+    g = log_diff(e, now=None); g.click('#done'); g.click('#pkB'); eq([b.locator('span').nth(3).inner_text() for b in g.locator('#plL button:not(.bs)').all()[1:]], want)
 
 
 @test
@@ -536,7 +536,7 @@ def dual(e, b_log=True):
     return g
 
 
-def lap_to(g, k, n): g.click(f'#s{k} .pk'); g.locator('#plL button').nth(n - 1).click(); g.wait_for_timeout(700)
+def lap_to(g, k, n): g.click(f'#s{k} .pk'); g.locator('#plL button:not(.bs)').nth(n - 1).click(); g.wait_for_timeout(700)
 
 
 @test
@@ -661,6 +661,30 @@ def マーカーで区切るとセクタータイムが出る(e):
     for k, n in ((0, 'old'), (1, 'new')): assert abs(sum(r[k] for r in c) - min(TRUE[n])) < .05, c
     assert all(abs(r[1] - r[0] - r[2]) < .011 for r in c), c
     d.click('#digB'); d.wait_for_selector('#digSec'); d.click('#digSec summary'); d.wait_for_timeout(200); eq(d.locator('#digSec details tr').count(), len(TRUE['new']) + 1)
+
+
+@test
+def コーナーの最速の場面へ飛べる(e):
+    g = log_player(e); g.click('#done'); g.wait_for_timeout(300); C = g.locator('#cnr button[data-c]'); cur = lambda: int(re.search(r'\d+', g.locator('#laps button.on').inner_text()).group()); eq(g.get_attribute('[data-bst="0"]', 'aria-pressed'), 'true')
+    eq(C.nth(1).locator('small').count(), 0); g.click('[data-bst="1"]'); n = C.count(); W = [C.nth(i).locator('small').inner_text() for i in range(n)]; B = [int(w.split('周')[0]) for w in W]
+    # 自分で計算した答えと比べる：どの周よりも速い
+    for i in range(n):
+        g.locator('#laps button').nth((B[i] + 1) % C.count() % 5).click(); g.wait_for_timeout(120); C.nth(i).click(); g.wait_for_timeout(200); eq(cur(), B[i], f'{i + 1}コーナーが一番速い周へ'); eq(C.nth(i).get_attribute('aria-pressed'), 'true')
+    R = g.evaluate("async()=>{const r=openRec(await dbGet('log')),o=build(r.log,courses.resolve(r.log).crs);return corners(o).map(c=>o.laps.map(q=>q.T>o.best.T*1.1?99:pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t))}")
+    for i, r in enumerate(R): eq(r.index(min(r)) + 1, B[i]); assert abs(min(r) - float(W[i].split(' ')[1])) < .006
+    g.reload(); g.wait_for_timeout(800); eq(g.get_attribute('[data-bst="1"]', 'aria-pressed'), 'true', '選んだほうを覚えている'); g.click('[data-bst="0"]'); g.locator('#laps button').nth(1).click(); g.wait_for_timeout(120); C.nth(1).click(); g.wait_for_timeout(200); eq(cur(), 2, 'この周へ')
+    # 動画に映っていない周は選ばない
+    eq(g.evaluate("async()=>{const r=openRec(await dbGet('log')),o=build(r.log,courses.resolve(r.log).crs),c=corners(o)[0],n=spotBest(o,c).n,q=o.laps[n-1];return spotBest(o,c,0,q.s).n<n&&spotBest(o,c,-q.e).n>n||n===1||n===o.laps.length}"), True)
+    eq(g.evaluate("async()=>{const r=openRec(await dbGet('log')),o=build(r.log,courses.resolve(r.log).crs),c=corners(o)[0],q=o.laps.find(q=>q!==o.best);q.T=o.best.T*1.3;q.p.forEach(p=>{p.t/=9});const d={...c,a:100,b:200};return [spotBest(o,d).n,secBest(o,d).n].includes(q.n)}"), False, 'ピットを通った周などは選ばない')
+    # Dual Player：片側を「区間ごとの最速」にする
+    d = dual(e); lap_to(d, 'A', 4); a0 = d.inner_text('#sA .pk'); d.click('#sB .pk'); d.click('#plL .bs'); d.wait_for_timeout(300); s = d.locator('#segs button:not(.addM)'); best = TRUE['new'].index(min(TRUE['new'])) + 1; pk = lambda k='B': d.inner_text(f'#s{k} .pk'); assert '最速' in pk() and f' {best}周' in pk(), pk()
+    R = d.evaluate("async()=>{const a=openRec(await dbGet('duoA')),b=openRec(await dbGet('duoB')),c=courses.resolve(a.log).crs,A=build(a.log,c),B=build(b.log,c,A),t=(o,c)=>o.laps.map(q=>q.T>o.best.T*1.1?99:secTime(q,c));return corners(A).map(c=>[t(A,c),t(B,c)])}"); seen = set()
+    for i, (x, y) in enumerate(R):
+        b = s.nth(i + 1); eq(float(b.locator('b').inner_text().replace('−', '-')), round(min(y) - x[3], 2), '差は、Bの最速との差') if abs(round(min(y) - x[3], 3) * 1000 % 10 - 5) > 1 else None
+        b.click(); d.wait_for_timeout(250); k = y.index(min(y)) + 1; seen.add(k); assert f' {k}周' in pk() and pk('A') == a0, (k, pk(), pk('A'), a0); v = vget(d); assert sum(TRUE['new'][:k - 1]) - .5 < v[1] - 200 < sum(TRUE['new'][:k]) + .5, (k, v)
+    d.reload(); d.wait_for_timeout(1200); assert '最速' in pk(), '覚えている'
+    d.select_option('#rate', '2'); d.click('[data-e=go]'); s.nth(1).click(); d.click('#play'); until(d, "document.querySelectorAll('#segs button')[2].getAttribute('aria-pressed')==='true'", '続けると、次のコーナーの最速へ', 25000); d.wait_for_timeout(300); assert f' {R[1][1].index(min(R[1][1])) + 1}周' in pk(); eq(d.inner_text('#play'), '同時停止'); d.click('#play')
+    lap_to(d, 'B', 2); assert '最速' not in pk() and '2周' in pk(), '周を選ぶと元に戻る'
 
 
 @test

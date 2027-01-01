@@ -29,7 +29,11 @@ const secPts=o=>memoAll().filter(m=>m.k==='sec'&&m.c).map(memo=>({m:memoM(o,memo
 function secOf(o){const P=secPts(o);if(!P.length)return [];const E=[0,...P.map(p=>p.m),o.len];return E.slice(1).map((b,i)=>({a:E[i],b,m:(E[i]+b)/2,s:E[i],e:b,dip:false,sec:i+1,n:i?P[i-1].memo.n:''}))}
 const secTime=(q,c)=>pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t;
 // 全部の周の中で、そのセクターが一番速い周
-const secBest=(o,c)=>o.laps.map(q=>({n:q.n,t:secTime(q,c)})).reduce((a,b)=>b.t<a.t?b:a);
+// その区間（コーナー・セクター・メモ）が一番速かった周。off：動画の時刻＝ログの時刻＋off、dur：動画の長さ。動画に映っていない周は選ばない
+const spotBest=(o,c,off,dur)=>{const L=okLaps(o),l=off==null?L:L.filter(q=>{const t=m=>q.s+pick(q.p,'m',m).t+off;return t(c.a)>=0&&(!dur||t(c.b)<=dur)});return secBest({laps:l.length?l:L,best:o.best},c)};
+// 最速を探す周。ピットを通った周などは、区間の区切りが合わず、ありえない速さになることがあるので、ベストより1割を超えて遅い周は除く
+const okLaps=o=>o.laps.filter(q=>q.T<=o.best.T*1.1);
+const secBest=(o,c)=>okLaps(o).map(q=>({n:q.n,t:secTime(q,c)})).reduce((a,b)=>b.t<a.t?b:a);
 const secLabel=c=>'S'+c.sec+(c.n?'（'+(c.n.length>8?c.n.slice(0,7)+'…':c.n)+'〜）':'');
 // コース図に、区切りの線を描く。T：コースの位置を画面の位置にする関数
 function secMark(g,o,c,T,ink){if(!c.a)return;const R=o.ref,i=clamp(Math.round(c.a),3,R.length-4),[x,y]=T(...R[i]),p=T(...R[i-3]),q=T(...R[i+3]),l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=-(q[1]-p[1])/l*9,v=(q[0]-p[0])/l*9;g.save();g.strokeStyle=ink;g.lineWidth=3;g.setLineDash([]);g.beginPath();g.moveTo(x-u,y-v);g.lineTo(x+u,y+v);g.stroke();g.restore()}

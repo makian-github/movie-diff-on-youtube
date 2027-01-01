@@ -49,6 +49,7 @@ dialog h2{font-size:19px;margin:0 0 12px}dialog h3{font-size:16px;margin:0}dialo
 #pl{padding:0;max-height:80dvh;overflow:hidden;width:min(400px,92vw)}#pl[open]{display:flex;flex-direction:column}
 #plH{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line);font-weight:700}#plL{overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
 #plL button{display:grid;grid-template-columns:4em 5.6em 1fr;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 16px;font-size:18px;font-variant-numeric:tabular-nums}#plL button span:nth-child(-n+2){text-align:right}#plL button span:nth-child(3){padding-left:16px;color:var(--mute);font-size:16px}
+#plL .bs{display:block;position:sticky;top:0;z-index:1;background:var(--card);border-bottom:1px solid var(--line)}#plL .bs small{display:block;font-size:13px;line-height:1.35;color:var(--mute)}
 #plL button[aria-pressed=true]{background:light-dark(#e6ecf8,#2b3447);color:var(--ink)}
 .crsPick{display:grid;gap:2px;font-size:14px;color:var(--mute)}.crsPick select{width:100%;font-size:16px}
 .crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
@@ -126,6 +127,9 @@ const seg=()=>open>=0?cs[open]:null;
 // 区間の頭と終わり。ログがない側は、相手の経過時間を使う
 const t0=s=>!seg()?0:s.O?atM(s,seg().a):S[other[s.k]].O&&lap(S[other[s.k]])?atM(S[other[s.k]],seg().a):0;
 const t1=s=>{const c=end==='go'?null:seg(),o=S[other[s.k]];return s.O?(c?atM(s,c.b):lap(s).T):c&&o.O&&lap(o)?atM(o,c.b):lap(s).T||(o.O&&lap(o)?lap(o).T:1e9)};
+// 「区間ごとの最速」（s.bs）のとき、区間 c で使う周。1周を見ているときはベストの周
+const bsLap=(s,c)=>c?s.O.laps.find(q=>q.n===spotBest(s.O,c,s.P&&!s.P.sim?s.off:null,s.P&&s.P.dur).n):byTime(s)[0];
+const setBs=()=>KS.map(k=>S[k]).filter(s=>s.bs).map(s=>{const n=bsLap(s,seg()).n,d=n!==s.n;s.n=n;return d}).some(Boolean); // 周が替わったら true
 const goLap=(s,t)=>{const v=vStart(s)+t;if(v<-.5)msg(s.k+'のこの周は、動画が始まる前です。別の周を選んでください。');s.P.seek(v);s.done=false;again=0};
 const both=l=>l.length===2&&l.every(s=>s.O);
 
@@ -169,7 +173,7 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>live().forEach(s=
 $('rate').onchange=()=>KS.forEach(k=>S[k].P&&S[k].P.setRate(+$('rate').value));
 $('fol').onclick=()=>{follow=!follow;LS.set('duoFol',follow?'1':'0');drawn=''};
 document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mt=b.dataset.mt;LS.set('duoCh',mt);drawn=''});
-function setSeg(i){open=i;const go=live().some(s=>s.P.state===1);if(go)cmdAll('pauseVideo');running=false;toHead();segs();drawn=''}
+function setSeg(i){open=i;const go=live().some(s=>s.P.state===1);if(go)cmdAll('pauseVideo');running=false;if(setBs())refresh();toHead();segs();drawn=''}
 const pickSeg=i=>{const was=!!again||live().some(s=>s.P.state===1);setSeg(i);if((end==='loop'||end==='go'&&was)&&i>=0&&live().length)start()}; // 繰り返すときは、押すとすぐ始める。続けるときは、再生中なら再生のまま
 { // グラフをなぞると、2本とも同じ場所へ
   const c=$('ch');let on=false;
@@ -196,9 +200,11 @@ function adjust(s){
 // ===== 周と区間 =====
 const byTime=s=>lapsOf(s).filter(q=>q.T).sort((a,b)=>a.T-b.T),rank=(s,q)=>{const l=lapsOf(s);return ranks(l.map(x=>x.T))[l.findIndex(x=>x.n===q.n)]||''};
 const lapTxt=(s,q)=>(s.O?q.n+'周':'L'+q.n)+' '+(q.T?tm(q.T):'')+' '+(byTime(s).findIndex(x=>x.n===q.n)===0?'★':'');
-function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';
-  L.replaceChildren(...lapsOf(s).map(q=>{const b=el('button');b.setAttribute('aria-pressed',q.n===s.n);b.append(el('span',(s.O?q.n+'周':'L'+q.n)),el('span',q.T?tm(q.T):'–'),el('span',rank(s,q)));
-    b.onclick=()=>{s.n=q.n;LS.set('duoLap'+k,q.n);$('pl').close();running=false;cmdAll('pauseVideo');refresh();toHead()};return b}));
+function pickLap(k){const s=S[k],L=$('plL'),o=S[other[k]];$('plT').textContent=k+'の周';
+  L.replaceChildren(...lapsOf(s).map(q=>{const b=el('button');b.setAttribute('aria-pressed',!s.bs&&q.n===s.n);b.append(el('span',(s.O?q.n+'周':'L'+q.n)),el('span',q.T?tm(q.T):'–'),el('span',rank(s,q)));
+    b.onclick=()=>{s.bs=false;s.n=q.n;LS.set('duoLap'+k,q.n);$('pl').close();running=false;cmdAll('pauseVideo');refresh();toHead()};return b}));
+  if(s.O&&cs.length&&s.O.laps.length>1){const b=el('button','','bs');b.setAttribute('aria-pressed',!!s.bs);b.append(el('b','区間ごとの最速'),el('small','コーナーやセクターを選ぶたびに、そこが一番速かった周へ替わります'));L.prepend(b);
+    b.onclick=()=>{if(o.bs&&o.O===s.O){o.bs=false;LS.set('duoLap'+o.k,o.n)}s.bs=true;LS.set('duoLap'+k,'best');$('pl').close();running=false;cmdAll('pauseVideo');setBs();refresh();toHead()}}
   if(!lapsOf(s).length){if(s.P&&!s.O){s.adj=true;ui()}else openDlg();return}
   $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c)c.scrollIntoView({block:'center'})}
 $('plX').onclick=()=>$('pl').close();$('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
@@ -210,9 +216,9 @@ function openMemo(){
   memoBox({where:'今の場所（'+s.k+'の'+s.n+'周目・'+near(p.m)+'）に付けます。',make:()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:s.log.key,lap:s.n,abs:s.log.abs+L.s+p.t}),o:base,list:memoList(base,KS.filter(k=>S[k].O).map(k=>S[k].log),near),
     done(){const id=seg()&&seg().memo&&seg().memo.id,sc=seg()&&seg().sec,o=open;spots();orig=Math.min(orig,nC-1);open=id?cs.findIndex(c=>c.memo&&c.memo.id===id):sc?cs.findIndex(c=>c.sec===sc):o;refresh()}})}
 function segs(){ // コーナーの番号順
-  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=[...cs.keys()].slice(nC+nM).concat(memoOrder(cs.slice(0,nC),cs.slice(nC,nC+nM))).map(i=>({i,d:ok?D(cs[i]):null}));
+  const ok=KS.every(k=>S[k].O&&lap(S[k])),W=(s,c)=>s.bs?bsLap(s,c):lap(s),D=c=>secTime(W(S.B,c),c)-secTime(W(S.A,c),c),l=[...cs.keys()].slice(nC+nM).concat(memoOrder(cs.slice(0,nC),cs.slice(nC,nC+nM))).map(i=>({i,d:ok?D(cs[i]):null}));
   const mk=(i,t,d)=>{const b=el('button',t);b.setAttribute('aria-pressed',open===i);if(d!=null)b.append(el('b',sg(d,2),Math.abs(d)<.005?'':d>0?'bad':'good'));b.onclick=()=>pickSeg(i);return b};
-  const [a,b]=KS.map(k=>lap(S[k]));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,spotLabel(base,cs,q.i),q.d)));
+  const [a,b]=KS.map(k=>W(S[k],null));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,spotLabel(base,cs,q.i),q.d)));
   if(base){const m=el('button','✎メモ','addM');m.onclick=openMemo;$('segs').append(m)}
   const e=$('segs'),p=e.querySelector('[aria-pressed=true]');if(p)e.scrollLeft=p.offsetLeft-e.offsetLeft-e.clientWidth/2+p.offsetWidth/2}
 
@@ -228,10 +234,11 @@ function rebuild(){
   for(const s of [a,b]){if(!s.P&&s.log)s.P=clock();if(s.P&&s.P.sim&&!s.log)s.P=null;loadOff(s);
     const n=+LS.get('duoLap'+s.k),l=lapsOf(s),t=byTime(s),same=s.k==='B'&&(a.O?a.O===b.O:!b.O&&a.vid&&a.vid===b.vid)&&t[1]; // 同じ走行なら、別の周にする
    s.n=l[n-1]?n:t.length?(same?t[1]:t[0]).n:1;if(same&&s.n===a.n)s.n=t.find(q=>q.n!==a.n).n}
-  if(open>=cs.length)open=-1;refresh();toHead()}
+  for(const s of [a,b])s.bs=LS.get('duoLap'+s.k)==='best'&&!!s.O&&s.O.laps.length>1;if(a.bs&&a.O===b.O)b.bs=false;
+  if(open>=cs.length)open=-1;setBs();refresh();toHead()}
 function refresh(){ui();segs();drawn=''}
 function ui(){
-  for(const k of KS){const s=S[k],q=lap(s);s.pk.textContent=k+'　'+(q?lapTxt(s,q):s.P?'計測線を記録してください':'未選択');s.ph.hidden=!!(s.P&&!s.P.sim);
+  for(const k of KS){const s=S[k],q=lap(s);s.pk.textContent=k+'　'+(s.bs?'最速 ':'')+(q?lapTxt(s,q):s.P?'計測線を記録してください':'未選択');s.ph.hidden=!!(s.P&&!s.P.sim);
     if(s.P&&s.P.sim&&!s.phT.textContent)s.phT.textContent='動画なし（ログだけで動きます）';if(!s.P)s.phT.textContent='';
     if(s.P&&!s.P.sim&&(s.O?s.off==null:!s.marks.length))s.adj=true;adjust(s);s.mb.hidden=!s.P||s.P.sim;
     s.st.textContent=s.log?'✓ '+s.name+(s.log.info?'　'+s.log.info:'')+(s.auto?'　前に同期した動画も入れました。':'')+(s.saved===false?'　⚠ '+NOT_SAVED:''):'ログなし（他の人の動画などは、このままで使えます）'}
@@ -274,7 +281,7 @@ function frame(){
   const l=live();
   if(running){for(const s of l)if(!s.done&&s.P.state===1&&lt(s)>=t1(s)){s.P.cmd('pauseVideo');s.done=true}if(l.length&&l.every(s=>s.done)){running=false;if(end==='loop')again=performance.now()+600}
     // 続けるとき：ログのある車がすべて次のコーナーに入ったら、見る区間も移す
-    if(end==='go'&&open>=0&&(open<nC-1||seg().memo||seg().sec&&cs[open+1])){const o=l.filter(s=>s.O);if(o.length&&o.every(s=>lt(s)>=atM(s,cs[open].b))){const e=seg().b;open=seg().memo?cs.findIndex((c,i)=>i<nC&&e>=c.a&&(e<c.b||i===nC-1)):open+1;segs();drawn=''}}}
+    if(end==='go'&&open>=0&&(open<nC-1||seg().memo||seg().sec&&cs[open+1])){const o=l.filter(s=>s.O);if(o.length&&o.every(s=>lt(s)>=atM(s,cs[open].b))){const e=seg().b;open=seg().memo?cs.findIndex((c,i)=>i<nC&&e>=c.a&&(e<c.b||i===nC-1)):open+1;if(KS.some(k=>S[k].bs)){setSeg(open);start()}else{segs();drawn=''}}}}
   if(again&&performance.now()>=again){toHead();start()}
   const on=!!again||l.some(s=>s.P.state===1),t=on?'同時停止':'同時再生';if($('play').textContent!==t)$('play').textContent=t;
   const key=[open,mt,follow,...KS.map(k=>ready(S[k])?S[k].n+'/'+lt(S[k]).toFixed(3):'')].join();

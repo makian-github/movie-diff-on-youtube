@@ -50,7 +50,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 .scroll button{flex:none;min-height:40px;padding:3px 9px;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
 .scroll button small{display:block;font-size:12px;color:var(--mute)}
 .scroll button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.scroll button.on small{color:var(--on)}
-#cnr{align-items:center}#secR [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}#secR [aria-pressed=true] small{color:inherit}#cnr .addM{flex:none;order:-1;position:sticky;left:0;z-index:1;background:var(--card);border-style:dashed}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+#cnr{align-items:center}#secR [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}#secR [aria-pressed=true] small,#cnr [aria-pressed=true] small{color:inherit}#cnr .addM{flex:none;order:-1;position:sticky;left:0;z-index:1;background:var(--card);border-style:dashed}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
 .sync{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
 .sync p,dialog p{margin:0}
@@ -140,6 +140,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <canvas id="chart" role="img" aria-label="距離ごとの車速・アクセル・回転数。赤が今の周、青が基準の周"></canvas>
   <div class="seek"><button class="pri" id="play">再生</button><label id="loopL" hidden><input type="checkbox" id="loop">繰り返す</label><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="再生位置"><span id="now">0:00.0</span></div>
   <div class="scroll" id="laps"></div>
+  <div class="al" id="bst" role="group" aria-label="コーナーやセクターのボタンで見る周" hidden><button data-bst="0">この周へ</button><button data-bst="1">最速の周へ</button></div>
   <div class="scroll" id="cnr" role="group" aria-label="コーナーへ移る" hidden></div>
   <div class="scroll" id="secR" role="group" aria-label="セクターへ移る" hidden></div>
   <div class="row tools">
@@ -237,19 +238,21 @@ const playing=()=>P?P.state===1:run;
 function seekLog(s){if(!L)return;T=clamp(s,0,L.t.at(-1));if(synced())P.seek(T+offset)}
 // ===== コーナーへ移る・繰り返す：周の中の、そのコーナーの1秒前から0.5秒後まで =====
 // CN：コーナー、lp・lpN：最後に選んだ（またはいま走っている）コーナーと周。-1はなし、lpAt：最後に頭へ戻した時刻、cnS：印を付けたコーナー
-let CN=[],lp=-1,lpN=1,lpAt=0,cnS=null,loop=LS.get('logLoop')==='1';
+let CN=[],lp=-1,lpN=1,lpAt=0,cnS=null,loop=LS.get('logLoop')==='1',bst=LS.get('logBest')==='1',bstD=0; // bst：ボタンで、そこが一番速かった周へ飛ぶ。bstD：周を選んだときの動画の長さ
 const lpR=()=>{const q=L.laps[lpN-1],c=CN[lp],t=m=>q.s+pick(q.p,'m',m).t;return [Math.max(q.s+.01,t(c.a)-1),Math.min(q.e-.02,t(c.b)+.5)]};
-const drawCn=()=>{const no=!L||!CN.length||!!P&&(!synced()||redo);$('loopL').hidden=no;$('cnr').hidden=no&&!(P&&!L);if(!no)lift();if(L||P)cnBtns();secBtns();cnS=null;drawn=''};
+const drawCn=()=>{const no=!L||!CN.length||!!P&&(!synced()||redo);$('loopL').hidden=no;$('cnr').hidden=no&&!(P&&!L);if(!no)lift();$('bst').hidden=no||L.laps.length<2;press('[data-bst]','bst',bst?'1':'0');if(L||P)cnBtns();secBtns();cnS=null;drawn=''};
+// その区間が一番速かった周と、ボタンに出す「5周 3.21」
+const best1=c=>spotBest(L,c,synced()?offset:null,P&&P.dur),bstT=c=>{const b=best1(c);return b.n+'周 '+b.t.toFixed(2)};
 // コーナーのあとに、メモの地点を並べる。ログのない動画では、メモの時刻を並べる
 const vMemos=()=>memoAll().filter(m=>!m.c&&m.vid===vidId).sort((a,b)=>a.t-b.t);let cnK='';
 function cnBtns(){
-  const M=L?null:vMemos(),k=JSON.stringify(L?[L.key,memoMix(),CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','✎','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
-  $('cnr').replaceChildren(...(L?memoOrder(CN.filter(c=>!c.memo&&!c.sec),CN.filter(c=>c.memo)).map(i=>{const c=CN[i],b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
+  const M=L?null:vMemos(),bt=!!L&&bst&&!$('bst').hidden,k=JSON.stringify(L?[L.key,memoMix(),bt&&CN.map(bstT),CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','✎','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
+  $('cnr').replaceChildren(...(L?memoOrder(CN.filter(c=>!c.memo&&!c.sec),CN.filter(c=>c.memo)).map(i=>{const c=CN[i],b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;if(bt)b.append(el('small',bstT(c)));return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
 const spots=()=>{const c=corners(L);CN=[...c,...memoPts(L,[raw.log]),...secOf(L)];SB=CN.filter(c=>c.sec).map(c=>secBest(L,c));scK=''};
 // 自分用セクター。いま見ている周のタイムと、このログの最速との差を出す
 let SB=[],scK='';
-function secBtns(){const e=$('secR'),S=L?CN.filter(c=>c.sec):[];e.hidden=$('cnr').hidden||!S.length;if(e.hidden)return;const q=L.laps[shown-1],k=L.key+'_'+shown;if(k===scK)return;scK=k;
-  e.replaceChildren(...S.map((c,i)=>{const b=el('button',secLabel(c)),t=q&&secTime(q,c);b.dataset.c=CN.indexOf(c);b.append(el('small',q?t.toFixed(2)+(SB[i].n===q.n?' ★':' +'+(t-SB[i].t).toFixed(2)):'–'));return b}));cnS=null};
+function secBtns(){const e=$('secR'),S=L?CN.filter(c=>c.sec):[];e.hidden=$('cnr').hidden||!S.length;if(e.hidden)return;const q=L.laps[shown-1],bt=bst&&!$('bst').hidden,k=[L.key,bt?S.map(bstT):shown].join('_');if(k===scK)return;scK=k;
+  e.replaceChildren(...S.map((c,i)=>{const b=el('button',secLabel(c)),t=q&&secTime(q,c);b.dataset.c=CN.indexOf(c);b.append(el('small',bt?bstT(c):q?t.toFixed(2)+(SB[i].n===q.n?' ★':' +'+(t-SB[i].t).toFixed(2)):'–'));return b}));cnS=null};
 // ログを付ける前に動画の時刻で書いたメモは、同期したら、コース上の場所に直す
 function lift(){if(P&&synced()&&memoLift(vidId,offset,L,raw.log)){lp=-1;spots()}}
 function openMemo(){
@@ -261,7 +264,8 @@ function openMemo(){
 function cnHere(){const q=lapAt(T);if(lp>=0){const [a,b]=lpR();if(T>=a-.05&&T<=b+.05)return}
   lp=q?CN.findIndex(c=>{const m=pick(q.p,'t',T-q.s).m;return m>=c.a&&m<=c.b}):-1;if(q)lpN=q.n}
 function toCn(i,n){lp=i;lpN=n;drawn='';lpAt=performance.now();seekLog(lpR()[0]);if(loop){if(P)P.cmd('playVideo');else run=true}}
-$('secR').onclick=$('cnr').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!=null){P.seek(Math.max(0,b.dataset.t-2));return}if(b&&b.dataset.c!=null)toCn(+b.dataset.c,(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
+$('secR').onclick=$('cnr').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!=null){P.seek(Math.max(0,b.dataset.t-2));return}if(b&&b.dataset.c!=null)toCn(+b.dataset.c,bst&&!$('bst').hidden?best1(CN[b.dataset.c]).n:(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
+document.querySelectorAll('[data-bst]').forEach(b=>b.onclick=()=>{bst=b.dataset.bst==='1';LS.set('logBest',bst?'1':'0');drawCn()});
 $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('logLoop',loop?'1':'0');drawn='';if(L)cnHere()};
 // いまのコーナーのボタンに印を付ける
 function onCn(){if(lp===cnS)return;cnS=lp;for(const id of ['cnr','secR'])$(id).querySelectorAll('button').forEach(b=>{const on=b.dataset.c!=null&&+b.dataset.c===lp;b.setAttribute('aria-pressed',on);if(on){const s=$(id);s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
@@ -358,6 +362,7 @@ function show(){
   $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
   $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
   if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);
+  if(bst&&P&&P.dur&&P.dur!==bstD){bstD=P.dur;drawCn()}
   onLap(lap?lap.n:0);secBtns();onCn()}
 // 今の周のボタンに印を付ける
 function onLap(n){if(n!==shown){shown=n;$('laps').querySelectorAll('button').forEach(b=>{const on=+b.dataset.i===n;b.classList.toggle('on',on);if(on){const s=$('laps');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}}
