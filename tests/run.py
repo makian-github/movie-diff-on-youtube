@@ -625,6 +625,45 @@ def LogDiffとDiffPlayerでもメモを使える(e):
 
 
 @test
+def 目標と全体の課題を自分で書ける(e):
+    g = garage(e, 'old.bon4', n=1); g.goto(e.url); g.wait_for_timeout(900); I = '#goalD .todo > .row input'; add = lambda t: (g.fill(I, t), g.click('#goalD .todo > .row button'), g.wait_for_timeout(100))
+    assert '書いておけます' in g.inner_text('.lifeC'); g.click('.lifeC'); add('目線を遠くに'); add('力を抜く'); g.click('#goalX'); t = g.inner_text('.lifeC'); assert '目線を遠くに' in t and '力を抜く' in t
+    # コースの目標。全体とは混ざらない
+    if not g.locator('.crs.on').count(): g.locator('.ch').click(); g.wait_for_timeout(300)
+    g.click('.goalC0'); eq(g.locator('#goalD .goalI').count(), 0); add('縁石の手前で抜く'); g.click('#goalX'); assert '縁石の手前' in g.inner_text('.goalC') and '目標1つ' in g.inner_text('.ch') and '縁石' not in g.inner_text('.lifeC')
+    # 直す・できた・戻す・消す
+    g.click('.lifeC'); g.click('[aria-label="「力を抜く」を直す"]'); g.fill('[aria-label="内容を直す"]', '肩の力を抜く'); g.click('#goalD >> text=保存'); g.click('[aria-label="「目線を遠くに」をできた"]'); assert 'できたもの（1）' in g.inner_text('#goalD'); g.click('#goalX'); t = g.inner_text('.lifeC'); assert '肩の力を抜く' in t and '目線' not in t
+    g.click('.lifeC'); g.click('#goalD summary'); g.click('[aria-label="「目線を遠くに」を戻す"]'); b = g.locator('[aria-label="「目線を遠くに」を消す"]'); b.click(); b.click(); g.click('#goalX'); assert '目線' not in g.inner_text('.lifeC')
+    # Log Diff・Log Garage・まとめにも出る。まとめでは、できたと付けられる
+    g.goto(e.url + 'day.html'); g.wait_for_timeout(500); assert '縁石の手前' in g.inner_text('#goal0'); g.goto(e.url + 'garage.html'); g.wait_for_timeout(600); assert '縁石の手前' in g.inner_text('.goalC')
+    g.click('#exp'); g.wait_for_selector('#outF', state='visible')
+    with g.expect_download() as d: g.click('#outF')
+    f = D / 'todo.garage'; d.value.save_as(f); h = garage(e, n=0); h.set_input_files('#fAny', str(f)); until(h, "document.querySelectorAll('.run').length===1", ms=20000); h.wait_for_timeout(300); eq(sorted(h.evaluate("todoAll().map(t=>t.n)")), ['縁石の手前で抜く', '肩の力を抜く'])
+    h.locator('.run').first.click(); h.click('#runB [aria-label="まとめ 開く"]'); h.wait_for_selector('#digOwn'); b = h.locator('#digOwn button'); b.click(); eq(b.inner_text(), '✓ できた'); h.click('#digX'); h.wait_for_timeout(300); eq(h.locator('.goalC').count(), 0)
+
+
+@test
+def マーカーで区切るとセクタータイムが出る(e):
+    g = log_player(e); g.click('#done'); g.wait_for_timeout(300); q = [sum(TRUE['old'][:i]) for i in range(7)]; lap = lambda i: (g.locator('#laps button').nth(i).click(), g.wait_for_timeout(200)); assert not g.is_visible('#secR')
+    def mark(n, name=''):
+        lap(1); [g.click('[data-s="5"]') for _ in range(n)]; g.wait_for_timeout(200); g.click('.addM'); g.click('#memoD [data-kind=sec]'); g.fill('#memoD input[type=text]', name); g.click('#memoD button.pri'); g.wait_for_timeout(250)
+    lap(1); g.click('.addM'); g.click('#memoD [data-kind=sec]'); g.click('#memoD button.pri'); assert '計測線に近すぎます' in g.inner_text('#memoD'); g.click('#memoD >> text=閉じる')
+    mark(3); mark(6, '登り'); S = g.locator('#secR button'); eq(S.count(), 3); assert S.nth(2).inner_text().startswith('S3（登り〜）'); eq(g.locator('#cnr button:not(.addM)', has_text='✎').count(), 0, 'メモとしては出さない')
+    T = lambda: [float(re.search(r'\d+\.\d\d', t.split('\n')[-1]).group()) for t in S.all_inner_texts()]
+    for i in (1, 3, 4): lap(i); assert abs(sum(T()) - TRUE['old'][i]) < .06, (T(), TRUE['old'][i])
+    lap(3); S.nth(1).click(); g.wait_for_timeout(150); eq(S.nth(1).get_attribute('aria-pressed'), 'true'); t = float(g.input_value('#seek')) - q[3]; assert abs(t - T()[0] - .2) < 1.8, (t, T())
+    # 1mずつ動かせる。近すぎる所には付けられない
+    a = T()[0]; g.click('.addM'); [g.locator('#memoD >> text=＋5m').first.click() for _ in range(2)]; g.click('#memoD >> text=閉じる'); g.wait_for_timeout(200); assert .1 < T()[0] - a < 1, (a, T())
+    # Dual Player と Log Diff とまとめ
+    z = g.evaluate("LS.get('memos')"); d = dual(e); d.evaluate("z=>LS.set('memos',z)", z); d.reload(); d.wait_for_timeout(1200); s = d.locator('#segs button'); assert [x.split('（')[0][:2] for x in s.all_inner_texts()[1:4]] == ['S1', 'S2', 'S3']; lap_to(d, 'A', 4); lap_to(d, 'B', 3); D3 = [float(s.nth(i).locator('b').inner_text().replace('−', '-')) for i in range(4)]; assert abs(sum(D3[1:]) - D3[0]) < .03, D3
+    d.select_option('#rate', '2'); d.click('[data-e=go]'); s.nth(1).click(); d.click('#play'); until(d, "document.querySelectorAll('#segs button')[2].getAttribute('aria-pressed')==='true'", '次のセクターへ移る', 25000); assert 'S1の頭からの差' in d.inner_text('#gapT')
+    d.goto(e.url + 'day.html'); d.wait_for_timeout(300); d.evaluate("localStorage.setItem('digestAuto','0')"); d.click('#empty button'); d.set_input_files('#fPast', F('old.bon4')); d.wait_for_timeout(900); d.set_input_files('#fNow', F('new.bon4')); d.wait_for_timeout(900); d.click('#done'); R = d.locator('#list table tr'); eq(R.count(), 4); c = [[float(x.replace('−', '-').split(' ')[0]) for x in R.nth(i).locator('td').all_inner_texts()[1:]] for i in (1, 2, 3)]
+    for k, n in ((0, 'old'), (1, 'new')): assert abs(sum(r[k] for r in c) - min(TRUE[n])) < .05, c
+    assert all(abs(r[1] - r[0] - r[2]) < .011 for r in c), c
+    d.click('#digB'); d.wait_for_selector('#digSec'); d.click('#digSec summary'); d.wait_for_timeout(200); eq(d.locator('#digSec details tr').count(), len(TRUE['new']) + 1)
+
+
+@test
 def 動画だけのメモは時刻で残り同期すると場所になる(e):
     g = e.page('log.html'); g.click('#vph button'); g.fill('#url', 'https://youtu.be/abcdefghijk?t=100'); g.click('#done'); g.wait_for_timeout(900); v = lambda: g.frame_locator('#vid iframe').locator('#o').evaluate('()=>{tick();return t}'); [g.click('[data-s="5"]') for _ in range(6)]; g.wait_for_timeout(600)
     MEMO(g, 'ふらついた'); m = g.evaluate('memoAll()[0]'); eq(m['vid'], 'abcdefghijk'); assert abs(m['t'] - 130) < 1 and 'c' not in m, m; b = g.locator('#cnr button:not(.addM)', has_text='✎'); [g.click('[data-s="-5"]') for _ in range(6)]; g.wait_for_timeout(600); b.click(); g.wait_for_timeout(500); assert abs(v() - m['t'] + 2) < 1, v()

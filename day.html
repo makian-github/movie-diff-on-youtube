@@ -155,8 +155,13 @@ const sg=(v,n)=>(v<0?'−':'+')+Math.abs(v).toFixed(n);
 
 const names=cornerNames,cPos=c=>cornerPos(base,c),near=(n,c)=>cornerNear(base,n,c),cName=i=>cornerLabel(base,cs,i);
 // メモの地点。rows では、コーナーのあとの番号（cs.length から）で扱う
+let SC=[];
+// 自分用セクターの表。★は、その走行の全部の周で一番速いセクター
+function secCard(){
+  if(!SC.length)return null;const d=el('section','','item'),h=el('h3','セクタータイム'),W=[A,B].filter(Boolean);d.style.padding='12px';h.style.cssText='font-size:16px;margin:0 0 4px';const R=SC.map(c=>{const t=W.map(w=>secTime(w.q,c)),r=[secLabel(c),...W.map((w,i)=>t[i].toFixed(2)+(secBest(O[w.k],c).n===w.q.n?' ★':''))];if(B){const x=t[1]-t[0];r.push(el('b',(x<0?'−':'+')+Math.abs(x).toFixed(2),Math.abs(x)<.005?'':x>0?'bad':'good'))}return r});
+  d.append(h,secTable(['',...W.map(w=>JP[w.k]+' '+w.q.n+'周'),...(B?['差']:[])],R));return d}
 let ms=[];const spot=i=>i<cs.length?cs[i]:ms[i-cs.length];
-function spots(){const id=open>=cs.length&&spot(open)?spot(open).memo.id:null;ms=base?memoPts(base,[A,B].filter(Boolean).map(w=>raw[w.k].log)):[];if(open>=cs.length){const k=ms.findIndex(c=>c.memo.id===id);open=k<0?-1:cs.length+k}}
+function spots(){SC=base?secOf(base):[];const id=open>=cs.length&&spot(open)?spot(open).memo.id:null;ms=base?memoPts(base,[A,B].filter(Boolean).map(w=>raw[w.k].log)):[];if(open>=cs.length){const k=ms.findIndex(c=>c.memo.id===id);open=k<0?-1:cs.length+k}}
 
 // ===== 区間の比較 =====
 function pedal(a,b,c,bad){
@@ -231,7 +236,7 @@ function drawSpeed(){
   const sel=open<0?null:spot(open);if(sel){g.fillStyle=ink;g.globalAlpha=.12;g.fillRect(xm(sel.a),tp,xm(sel.b)-xm(sel.a),h-b-tp);g.globalAlpha=1}
   gridY(g,PL,w-PR,Y,0,M==='rpm'&&open<0?mx/1.55:mx,M==='rpm'&&h<80?4:mm.st,col('line'),mute);
   g.textAlign='center';const st=(T?[5,10,20,30,60]:[100,200,500,1000,2000]).find(a=>X(a)-X(0)>=52)||(T?120:5000);for(let m=st;m<end-st*.3;m+=st)g.fillText(m+(T?'秒':'m'),X(m),h-4);
-  cs.forEach((c,i)=>{g.fillStyle=i===open?ink:mute;g.font=(i===open?'700 ':'')+'12px system-ui,sans-serif';g.fillText(i+1,xm(c.m),10)});for(const c of ms)memoMark(g,xm(c.m),h-b-4,4.5,ink,col('card'));
+  cs.forEach((c,i)=>{g.fillStyle=i===open?ink:mute;g.font=(i===open?'700 ':'')+'12px system-ui,sans-serif';g.fillText(i+1,xm(c.m),10)});for(const c of SC)secLine(g,xm(c.a),14,h-b,c,mute);for(const c of ms)memoMark(g,xm(c.m),h-b-4,4.5,ink,col('card'));
   const at=a=>[X(T?a.t:a.m),Y(a[M]/mm.k)];poly(g,A.q.p,at,col('b'),2);if(B)poly(g,B.q.p,at,col('acc'),2);
   if(M==='rpm'&&open<0)[A,B].forEach((w,i)=>{if(w)gearBand(g,gearRuns(T?w.q.p.map(p=>({m:p.t,gear:p.gear})):w.q.p),X,0,end,tp+1+i*16,col(i?'acc':'b'))});
   $('al').hidden=!B;press('#al button','a',al);
@@ -262,7 +267,7 @@ function drawMap(){
   const path=(p,c,lw,close)=>poly(g,p,a=>T(a.x??a[0],a.y??a[1]),c,lw,close);
   const mute=col('mute'),ink=col('ink'),card=col('card');
   base.edges.forEach(p=>path(p,mute,1.2,p.length>20));path(base.cl,ink,3);
-  const lw=sel||fol?3:2;path(A.q.p,col('b'),lw);if(B)path(B.q.p,col('acc'),lw);
+  const lw=sel||fol?3:2;path(A.q.p,col('b'),lw);if(B)path(B.q.p,col('acc'),lw);for(const c of SC)secMark(g,base,c,T,ink);
   g.font='700 15px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
   if(sel){[[sel.a,'b',-1],B&&[sel.b,'acc',1]].filter(Boolean).forEach(([s,c,d])=>{const [x,y]=T(s.low.x,s.low.y);g.beginPath();g.arc(x,y,moved?4:7,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=card;g.lineWidth=2;g.stroke();if(moved)return;
     const t=s.low.v.toFixed(0),l=x+d*24;g.lineWidth=5;g.strokeStyle=card;g.strokeText(t,l,y);g.fillStyle=col(c);g.fillText(t,l,y)})}
@@ -291,8 +296,8 @@ function cornerSeek(cv,r){const syncTau=()=>{tau=pick(A.q.p,'m',cur).t-t0(A.q,r)
   document.querySelectorAll('.more [data-a]').forEach(b=>b.onclick=()=>{alc=b.dataset.a;LS.set('diffAlignC',alc);if(moved){cur=clamp(cur,r.c.a,r.c.b);syncTau()}paint()})}
 // 次の目標。ログがあればそのコースのもの、なければ全部
 let carNow=null; // いま見ているコースで、最後に乗った車（Log Garage から）
-function drawGoals(){const ch=()=>drawGoals();if(!base){$('goal0').replaceChildren(...goalAll().filter(r=>r.items.length).sort((a,b)=>b.ed-a.ed).slice(0,3).map(r=>goalCard(r,ch)));return}
-  const L=goalAll().filter(r=>r.items.length&&sameCourse(r,goalPlace(base))),r=L.find(r=>r.car===carNow)||L.sort((a,b)=>b.ed-a.ed)[0],c=r&&goalCard(r,ch);$('goal1').replaceChildren(...(c?[c]:[]));$('goal1').style.marginBottom=c?'10px':''}
+function drawGoals(){const ch=()=>drawGoals();if(!base){const P=goalAll().filter(r=>r.items.length).sort((a,b)=>b.ed-a.ed);for(const t of todoAll())if(t.la!=null&&!t.ok&&!P.some(p=>sameCourse(p,t)))P.push(t);$('goal0').replaceChildren(...P.slice(0,3).map(r=>goalCard(r,r.car||'',r.items?r:null,ch)));return}
+  const L=goalAll().filter(r=>r.items.length&&sameCourse(r,goalPlace(base))),r=L.find(r=>r.car===carNow)||L.sort((a,b)=>b.ed-a.ed)[0],c=goalCard(goalPlace(base),carNow||'',r||null,ch);$('goal1').replaceChildren(...(c?[c]:[]));$('goal1').style.marginBottom=c?'10px':''}
 async function findCar(){if(!base)return;const pl=goalPlace(base),m=(await garage.list()).filter(m=>m.car&&sameCourse({la:m.la,lo:m.lo,len:m.len},pl)).pop();carNow=m?m.car:null;drawGoals()}
 function draw(){
   drawGoals();
@@ -301,7 +306,7 @@ function draw(){
   $('sum').textContent=B?sg(B.q.T-A.q.T,2):A.q.T.toFixed(2);$('sum').className=B?(B.q.T-A.q.T>0?'bad':'good'):'';$('sum').hidden=open>=0;
   $('lh').textContent=B?'タイム差が大きい順（秒）':'コーナーごとの車速';
   const mx=B?Math.max(.05,...rows.map(r=>Math.abs(r.d))):1;
-  $('list').replaceChildren(...rows.map(r=>{
+  const sc=secCard();$('list').replaceChildren(...(sc?[sc]:[]),...rows.map(r=>{
     const mo=r.c.memo,it=el('div','','item'+(r.i===open?' on':'')+(mo?' memo':'')),h=el('button','','hd'),d=el('span','','d');h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);h.append(el('b',mo?'✎ '+mo.n:cName(r.i)),d);
     if(B){if(Math.abs(r.d)>=.005)d.classList.add(r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=el('span','','bar'),i=el('i');i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);h.append(bar,el('span',r.why,'why'));if(r.ped)h.append(el('span',r.ped,'why ped'))}
     else d.textContent=r.a.low.v.toFixed(0)+'km/h';
@@ -330,7 +335,7 @@ async function goVideo(r){
 // グラフの線の位置に、メモを付ける。比べる周（赤）があれば、その周の場所にする
 function openMemo(edit){
   const near=m=>{const i=cs.findIndex(c=>m>=c.a&&m<=c.b);return i<0?'':cName(i)+'の区間'},on=cur!=null&&(moved||open>=0),w=B||A,p=on?cars()[B?'b':'a']:null,at=m=>pick(w.q.p,'m',clamp(m,0,base.len)),l=raw[w.k].log;
-  memoBox({where:p?'グラフの線の場所（'+JP[w.k]+'の'+w.q.n+'周目・'+near(p.m)+'）に付けます。':'グラフをなぞって場所を選んでから「✎メモ」を押すと、そこに付けられます。',make:p&&(()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:l.key,lap:w.q.n,abs:l.abs+w.q.s+p.t})),list:ms.map(c=>({m:c.memo,t:near(c.m)})),edit,done(){spots();draw()}})}
+  memoBox({where:p?'グラフの線の場所（'+JP[w.k]+'の'+w.q.n+'周目・'+near(p.m)+'）に付けます。':'グラフをなぞって場所を選んでから「✎メモ」を押すと、そこに付けられます。',make:p&&(()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:l.key,lap:w.q.n,abs:l.abs+w.q.s+p.t})),o:base,list:memoList(base,[A,B].filter(Boolean).map(w=>raw[w.k].log),near),edit,done(){spots();draw()}})}
 $('memoB').onclick=()=>openMemo();
 let nmi=-1;
 function rename(i){nmi=i;$('nmT').textContent=(i+1)+'コーナーの名前';const n=names().find(n=>near(n,cs[i]));$('nmI').value=n?n.n:'';$('nm').showModal()}

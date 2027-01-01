@@ -26,16 +26,48 @@ function goalJudge(o,cs,F,g){
   const ok=v=>g.k==='brk'?v>=pm-3:g.k==='on'?v<=pm+3:v>=g.v-.5,hit=V.filter(ok).length,best=V.length?(g.k==='on'?Math.min(...V):Math.max(...V)):null,kmh=g.k==='low'||g.k==='at';
   return {hit,n:F.length,done:hit*2>=F.length,best,near:best==null?'':hit?F.length+'周のうち'+hit+'周でできた'+(kmh?'。最高'+Math.round(best)+'km/h':''):kmh?'あと'+Math.max(1,Math.round(g.v-best))+'km/h。最高'+Math.round(best)+'km/h':'あと約'+Math.max(5,Math.round(Math.abs(best-pm)/5)*5)+'m'}}
 
-// 走る前に見るカード。押すと大きく出て、数字を直したり外したりできる
-function goalCard(rec,changed){
-  if(!rec||!rec.items.length)return null;const b=el('button','','goalC');b.append(el('span','次の目標'+(rec.car?'（'+rec.car+'）':''),'small'));for(const g of rec.items){const s=el('span');s.append(el('b',goalName(g)),'　'+goalText(g));b.append(s)}b.onclick=()=>goalShow(rec,changed);return b}
-function goalShow(rec,changed){
-  const g=el('dialog');g.id='goalD';g.setAttribute('aria-labelledby','goalH');const h=el('h2','次の目標'+(rec.car?'（'+rec.car+'）':''));h.id='goalH';const L=el('div');
-  const save=()=>{goalSave(rec,rec.car,rec.items);changed()},list=()=>{L.replaceChildren(...rec.items.map(q=>{
+// ===== 自分で書く目標・課題 =====
+// 'todos' に [{id, n:書いたこと, ed, ok:できた時刻（まだなら0）, la,lo,len:コース（なければ全体の課題）}]
+const TODO_LEN=80;
+const todoAll=()=>{try{const a=JSON.parse(LS.get('todos')||'[]');return Array.isArray(a)?a.filter(t=>t&&typeof t.id==='string'&&typeof t.n==='string'):[]}catch(e){return []}};
+const todoSet=L=>{const s=JSON.stringify(L);LS.set('todos',s);return LS.get('todos')===s};
+const todoPut=t=>{const L=todoAll(),i=L.findIndex(x=>x.id===t.id);i<0?L.push(t):L[i]=t;return todoSet(L)};
+// pl：コース（null なら全体の課題）
+const todoOf=pl=>todoAll().filter(t=>pl?t.la!=null&&sameCourse(t,pl):t.la==null);
+// 書く・直す・できた・消す をまとめた部品
+function todoEdit(pl,changed){
+  const d=el('div','','todo'),L=el('div'),old=el('details'),f=el('div','','row'),i=el('input'),a=el('button','追加','pri'),er=el('p','','small');er.setAttribute('role','alert');er.style.color='var(--acc)';let ed=null;
+  i.type='text';i.maxLength=TODO_LEN;i.autocomplete='off';i.placeholder=pl?'例：1コーナーは縁石の手前でブレーキを抜く':'例：目線を遠くに置く';i.setAttribute('aria-label',pl?'このコースの目標':'全体の課題・目標');i.style.cssText='flex:1 1 200px;font-size:16px;width:auto';
+  const put=t=>{const ok=todoPut(t);er.textContent=ok?'':'端末の空き容量が足りず、保存できませんでした。';if(ok){list();changed()}return ok};
+  const add=()=>{const n=i.value.trim();if(!n){i.focus();return}const now=Date.now();if(put({id:now.toString(36)+Math.random().toString(36).slice(2,6),n,ed:now,ok:0,...(pl?{la:pl.la,lo:pl.lo,len:pl.len}:{})}))i.value=''};
+  a.onclick=add;i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
+  const row=t=>{const r=el('div','','goalI'),w=el('div','','row'),btn=(n,f)=>{const b=el('button',n);b.setAttribute('aria-label','「'+t.n+'」を'+n);b.onclick=()=>f(b);w.append(b)};
+    if(ed===t.id){const q=el('input');q.type='text';q.maxLength=TODO_LEN;q.value=t.n;q.setAttribute('aria-label','内容を直す');q.style.cssText='width:100%;font-size:16px;margin-bottom:8px';const save=()=>{const n=q.value.trim();if(!n)return;ed=null;put({...t,n,ed:Date.now()})};q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save()};r.append(q);btn('保存',save);btn('やめる',()=>{ed=null;list()});setTimeout(()=>q.focus(),0)}
+    else{const b=el('b',t.n);b.style.cssText='display:block;margin-bottom:8px;overflow-wrap:anywhere;font-size:17px';r.append(b);if(t.ok){const z=new Date(t.ok);b.append(el('span','　'+z.getFullYear()+'/'+(z.getMonth()+1)+'/'+z.getDate()+' にできた','small'))}
+      btn(t.ok?'戻す':'できた',()=>put({...t,ok:t.ok?0:Date.now(),ed:Date.now()}));if(!t.ok)btn('直す',()=>{ed=t.id;list()});btn('消す',b=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと消す';return}todoSet(todoAll().filter(x=>x.id!==t.id));list();changed()})}
+    r.append(w);return r};
+  function list(){const T=todoOf(pl),D=T.filter(t=>t.ok).sort((a,b)=>b.ok-a.ok);L.replaceChildren(...T.filter(t=>!t.ok).map(row));old.hidden=!D.length;old.replaceChildren(el('summary','できたもの（'+D.length+'）'),...D.map(row))}
+  f.append(i,a);list();d.append(L,f,er,old);return d}
+// 全体の課題のカード（トップページ）
+function lifeCard(changed){
+  const T=todoOf(null).filter(t=>!t.ok),b=el('button','','lifeC');b.append(el('span','全体の課題・目標','small'));for(const t of T.slice(0,5))b.append(el('span','・'+t.n));
+  if(!T.length)b.append(el('span','＋ 課題や目標を書いておけます'));if(T.length>5)b.append(el('span','ほか'+(T.length-5)+'つ','small'));
+  b.onclick=()=>goalDlg('全体の課題・目標',todoEdit(null,changed));return b}
+function goalDlg(t,...x){const g=el('dialog');g.id='goalD';g.setAttribute('aria-labelledby','goalH');const h=el('h2',t);h.id='goalH';const e=el('div','','row'),c=el('button','閉じる','pri');e.style.cssText='justify-content:flex-end;margin-top:12px';c.id='goalX';c.onclick=()=>g.close();e.append(c);g.append(h,...x,e);g.style.maxHeight='90dvh';g.style.overflow='auto';g.onclose=()=>g.remove();document.body.append(g);g.showModal();return g}
+
+// 走る前に見るカード。押すと大きく出て、数字を直したり外したりできる。pl：コース、rec：数字の目標（なければ null）、always：何もなくても、書くためのボタンを出す
+function goalCard(pl,car,rec,changed,always){
+  const I=rec?rec.items:[],T=todoOf(pl).filter(t=>!t.ok);if(!I.length&&!T.length&&!always)return null;
+  const b=el('button','',I.length||T.length?'goalC':'goalC0');if(!I.length&&!T.length)b.append(el('span','＋ このコースの目標を書く'));
+  else{b.append(el('span','次の目標'+(I.length&&rec.car?'（'+rec.car+'）':''),'small'));for(const g of I){const s=el('span');s.append(el('b',goalName(g)),'　'+goalText(g));b.append(s)}for(const t of T)b.append(el('span','・'+t.n))}
+  b.onclick=()=>goalShow(pl,rec,changed);return b}
+function goalShow(pl,rec,changed){
+  const L=el('div'),I=()=>rec?rec.items:[],h=el('h3','自分で書いた目標');h.style.margin='14px 0 0';
+  const save=()=>{goalSave(rec,rec.car,rec.items);changed()},list=()=>{h.hidden=!I().length;L.replaceChildren(...I().map(q=>{
     const d=el('div','','goalI'),t=el('div','','goalT'),w=el('div','','row'),x=el('button','外す');t.append(el('span',goalName(q)),el('b',goalText(q)),el('span',goalWas(q),'small'));
     if(q.k==='low'||q.k==='at')for(const [n,a] of [['−1',-1],['＋1',1]]){const b=el('button',n);b.setAttribute('aria-label',goalName(q)+'の目標を'+n+'km/h');b.onclick=()=>{q.v=clamp(q.v+a,10,350);save();list()};w.append(b)}
-    x.setAttribute('aria-label',goalName(q)+'の目標を外す');x.onclick=()=>{rec.items=rec.items.filter(y=>y!==q);save();rec.items.length?list():g.close()};w.append(x);d.append(t,w);return d}))};
-  const e=el('div','','row'),c=el('button','閉じる','pri');e.style.cssText='justify-content:flex-end;margin-top:12px';c.id='goalX';c.onclick=()=>g.close();e.append(c);list();g.append(h,L,e);g.onclose=()=>g.remove();document.body.append(g);g.showModal()}
+    x.setAttribute('aria-label',goalName(q)+'の目標を外す');x.onclick=()=>{rec.items=rec.items.filter(y=>y!==q);save();list()};w.append(x);d.append(t,w);return d}))};
+  list();goalDlg('次の目標'+(I().length&&rec.car?'（'+rec.car+'）':''),L,h,todoEdit(pl,changed))}
 
 // ===== 空気圧と減衰のメモ =====
 // 減衰は「何段戻し」で持つ。0段戻しが一番硬く、20段戻しが一番柔らかい

@@ -116,7 +116,7 @@ function card(g){
   if(cs.length>1||cs[0]){const w=el('div','','cars');for(const c of cs){const q=el('button',(c||'車が未設定')+'（'+g.E.filter(e=>e.car===c).length+'本）');q.setAttribute('aria-pressed',c===now);q.onclick=()=>{view[k]=c;draw()};w.append(q)}s.append(w)}
   if(!g.none){const p=el('div','','pb');if(g.best)p.append(el('b',tm(g.best.best)),el('span','自己ベスト'+(g.best.abs==null?'':'　'+dy(g.best.abs)),'small'));else p.append(el('span',R.some(e=>e.best)?'ドライバーを「自分」にした走行が、自己ベストに入ります':'周回が見つかった走行はありません','small'));s.append(p);
     if(g.R.length>1){const c=el('canvas');c.setAttribute('role','img');c.setAttribute('aria-label','走行ごとのベストタイムの推移。自己ベストは '+tm(g.best.best)+'秒');g.c=c;s.append(c)}}
-  const gc=g.runs&&goalCard(goalRec(g,now)||goalRec({la:g.la,lo:g.lo,len:g.len},''),draw);if(gc){const w=el('div');w.style.padding='0 14px 12px';w.append(gc);s.append(w)}
+  const gc=g.runs&&goalCard({la:g.la,lo:g.lo,len:g.len},now,goalRec(g,now)||goalRec(g,''),draw);if(gc){const w=el('div');w.style.padding='0 14px 12px';w.append(gc);s.append(w)}
   const all=open.has(k)||R.length<=SHOW+1;for(const e of all?R:R.slice(0,SHOW))s.append(row(e,!g.none&&e===g.best));
   if(!all){const a=el('button','すべて表示（'+R.length+'本）','all');a.onclick=()=>{open.add(k);draw()};s.append(a)}
   return s}

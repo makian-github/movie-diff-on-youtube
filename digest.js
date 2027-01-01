@@ -89,6 +89,10 @@ function showDigest(s){
     L.append(el('p','押すと、一番速かった周とベストの周をそのコーナーで比べます。'+(s.log.rough?'位置の記録が粗いログなので、コーナーごとの数字は目安です。':'')+(s.o.auto?'計測線は仮の位置です。':''),'small'));I.append(L);
     const bk=brakeBox(d,s,box,head,(b,r,n)=>{goalB.push([b,r,n]);goals(carNow)},r=>{g.close();s.go(r,d)});if(bk)I.append(bk)}
   else I.append(box(el('p','ベストに近い周が3周以上あると、理論ベストと、次に試すこと、コーナーの伸びしろが出ます。','small')));
+  // 自分用セクター
+  const SC=secOf(s.o);if(SC.length){
+    const Z=SC.map(c=>secBest(s.o,c)),F=d.F.length?d.F:[s.o.best],sum=Z.reduce((a,z)=>a+z.t,0),x=box(head('セクタータイム','全部そろえば '+digTm(sum)),secTable(['','最速',...(F.length>1?['平均']:[]),'ベストの周'],SC.map((c,i)=>{const b=secTime(s.o.best,c);return [secLabel(c),(()=>{const v=el('span',Z[i].t.toFixed(2));v.append(el('span',' '+Z[i].n+'周','small'));return v})(),...(F.length>1?[(F.reduce((a,q)=>a+secTime(q,c),0)/F.length).toFixed(2)]:[]),b.toFixed(2)+(Z[i].n===s.o.best.n?' ★':'')]})));
+    const dt=el('details'),sm=el('summary','全部の周のセクタータイム');sm.style.cssText='cursor:pointer;padding:10px 0';dt.append(sm);dt.ontoggle=()=>{if(dt.open&&dt.childNodes.length<2)dt.append(secTable(['周','タイム',...SC.map(c=>'S'+c.sec)],s.o.laps.map(q=>[q.n+(q.n===s.o.best.n?' ★':''),digTm(q.T),...SC.map((c,i)=>el(Z[i].n===q.n?'b':'span',secTime(q,c).toFixed(2),Z[i].n===q.n?'up':''))])))};x.append(dt);x.id='digSec';I.append(x)}
   I.append(memo);const e=el('div','','dgE'),lb=el('label'),cb=el('input'),x=el('button','閉じる','pri');cb.type='checkbox';cb.checked=LS.get('digestAuto')!=='0';cb.onchange=()=>LS.set('digestAuto',cb.checked?'1':'0');lb.append(cb,'読み込んだら自動で開く');x.id='digX';x.onclick=()=>g.close();e.append(lb,x);
   g.append(st,I,e);g.onclose=()=>g.remove();document.body.append(g);g.showModal();I.scrollTop=0;
   // 目標：この走行より前に決めたものの結果と、「目標にする」ボタン
@@ -97,6 +101,8 @@ function showDigest(s){
     for(const [b,r,N=goalN] of goalB){const nm=s.label(r.i),rc=goalGeo(s.o,r.c.m),same=q=>q.k===r.tip.k&&goalSame(q,r.i,rc)&&Math.abs(q.abs-abs)<60,has=rec&&rec.items.some(same);b.textContent=has?'✓ 目標':'目標にする';b.setAttribute('aria-pressed',!!has);
       b.onclick=()=>{const it=rec?rec.items:[];if(has)goalSave(pl,c,it.filter(q=>!same(q)));else{const k=it.filter(q=>!goalSame(q,r.i,rc));if(k.length>=GOAL_MAX){N.textContent='目標は'+GOAL_MAX+'つまでです。Log Garageのコースの枠か、Log Diffの「次の目標」から、どれかを外してください。';return}goalSave(pl,c,[...k,goalOf(s.o,r,nm,abs)])}N.textContent='';goals(c);if(s.changed)s.changed()}}};
   goals('');
+  // 自分で書いた目標は、できたかどうかを自分で付ける
+  const own=box(),owns=()=>{const T=todoOf(pl).filter(t=>!t.ok||own.dataset[t.id]);own.hidden=!T.length;own.replaceChildren(head('自分で書いた目標'),...T.map(t=>{const r=el('div','','dgH'),b=el('button',t.ok?'✓ できた':'できた');r.style.cssText='flex-wrap:nowrap;align-items:center;border-top:1px solid var(--line);padding-top:8px';b.style.flex='none';b.setAttribute('aria-pressed',!!t.ok);b.setAttribute('aria-label','「'+t.n+'」ができた');b.onclick=()=>{own.dataset[t.id]=1;todoPut({...t,ok:t.ok?0:Date.now(),ed:Date.now()});owns();if(s.changed)s.changed()};const n=el('span',t.n);n.style.overflowWrap='anywhere';r.append(n,b);return r}))};own.id='digOwn';owns();res.after(own);
   // 自己ベストとの差。保管庫から、同じコース・同じ車の、自分の走行を探す
   let asked=false;const compare=async()=>{const E=garageEntries(await garage.list()),me=E.find(q=>q.m&&(q.m.id===s.id||(q.m.alt||[]).some(a=>a.k===s.id)));if(!me||!g.isConnected)return;
     const c=garageCourses(E).find(q=>q.E.includes(me)),oth=c.E.filter(q=>q!==me&&q.best&&q.mine&&(!me.car||q.car===me.car)),b=oth.length?oth.reduce((p,q)=>q.best<p.best?q:p):null,cars=garageCars(E.map(q=>({car:q.car,carAt:q.m&&q.m.carAt||0})));

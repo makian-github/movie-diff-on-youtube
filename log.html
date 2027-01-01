@@ -50,7 +50,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 .scroll button{flex:none;min-height:40px;padding:3px 9px;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
 .scroll button small{display:block;font-size:12px;color:var(--mute)}
 .scroll button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.scroll button.on small{color:var(--on)}
-#cnr{align-items:center}#cnr .addM{flex:none;order:-1;position:sticky;left:0;z-index:1;background:var(--card);border-style:dashed}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+#cnr{align-items:center}#secR [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}#secR [aria-pressed=true] small{color:inherit}#cnr .addM{flex:none;order:-1;position:sticky;left:0;z-index:1;background:var(--card);border-style:dashed}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
 .sync{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
 .sync p,dialog p{margin:0}
@@ -141,6 +141,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <div class="seek"><button class="pri" id="play">再生</button><label id="loopL" hidden><input type="checkbox" id="loop">繰り返す</label><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="再生位置"><span id="now">0:00.0</span></div>
   <div class="scroll" id="laps"></div>
   <div class="scroll" id="cnr" role="group" aria-label="コーナーへ移る" hidden></div>
+  <div class="scroll" id="secR" role="group" aria-label="セクターへ移る" hidden></div>
   <div class="row tools">
     <button data-s="-5">−5秒</button><button data-s="-1">−1秒</button><button data-s="1">+1秒</button><button data-s="5">+5秒</button>
     <button id="tbl" hidden>ラップ表から作る</button><button id="share" hidden>共有</button><button id="resync" hidden>同期をやり直す</button><button data-open>読み込み</button>
@@ -238,28 +239,32 @@ function seekLog(s){if(!L)return;T=clamp(s,0,L.t.at(-1));if(synced())P.seek(T+of
 // CN：コーナー、lp・lpN：最後に選んだ（またはいま走っている）コーナーと周。-1はなし、lpAt：最後に頭へ戻した時刻、cnS：印を付けたコーナー
 let CN=[],lp=-1,lpN=1,lpAt=0,cnS=null,loop=LS.get('logLoop')==='1';
 const lpR=()=>{const q=L.laps[lpN-1],c=CN[lp],t=m=>q.s+pick(q.p,'m',m).t;return [Math.max(q.s+.01,t(c.a)-1),Math.min(q.e-.02,t(c.b)+.5)]};
-const drawCn=()=>{const no=!L||!CN.length||!!P&&(!synced()||redo);$('loopL').hidden=no;$('cnr').hidden=no&&!(P&&!L);if(!no)lift();if(L||P)cnBtns();cnS=null;drawn=''};
+const drawCn=()=>{const no=!L||!CN.length||!!P&&(!synced()||redo);$('loopL').hidden=no;$('cnr').hidden=no&&!(P&&!L);if(!no)lift();if(L||P)cnBtns();secBtns();cnS=null;drawn=''};
 // コーナーのあとに、メモの地点を並べる。ログのない動画では、メモの時刻を並べる
 const vMemos=()=>memoAll().filter(m=>!m.c&&m.vid===vidId).sort((a,b)=>a.t-b.t);let cnK='';
 function cnBtns(){
   const M=L?null:vMemos(),k=JSON.stringify(L?[L.key,memoMix(),CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','✎','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
-  $('cnr').replaceChildren(...(L?memoOrder(CN.filter(c=>!c.memo),CN.filter(c=>c.memo)).map(i=>{const c=CN[i],b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
-const spots=()=>{const c=corners(L);CN=[...c,...memoPts(L,[raw.log])]};
+  $('cnr').replaceChildren(...(L?memoOrder(CN.filter(c=>!c.memo&&!c.sec),CN.filter(c=>c.memo)).map(i=>{const c=CN[i],b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
+const spots=()=>{const c=corners(L);CN=[...c,...memoPts(L,[raw.log]),...secOf(L)];SB=CN.filter(c=>c.sec).map(c=>secBest(L,c));scK=''};
+// 自分用セクター。いま見ている周のタイムと、このログの最速との差を出す
+let SB=[],scK='';
+function secBtns(){const e=$('secR'),S=L?CN.filter(c=>c.sec):[];e.hidden=$('cnr').hidden||!S.length;if(e.hidden)return;const q=L.laps[shown-1],k=L.key+'_'+shown;if(k===scK)return;scK=k;
+  e.replaceChildren(...S.map((c,i)=>{const b=el('button',secLabel(c)),t=q&&secTime(q,c);b.dataset.c=CN.indexOf(c);b.append(el('small',q?t.toFixed(2)+(SB[i].n===q.n?' ★':' +'+(t-SB[i].t).toFixed(2)):'–'));return b}));cnS=null};
 // ログを付ける前に動画の時刻で書いたメモは、同期したら、コース上の場所に直す
 function lift(){if(P&&synced()&&memoLift(vidId,offset,L,raw.log)){lp=-1;spots()}}
 function openMemo(){
   if(P)P.cmd('pauseVideo');run=false;const done=()=>{if(L){lp=-1;spots()}drawCn()};
   if(!L){const t=P.now(),dur=videos.get(vidId);memoBox({where:'動画の '+fmt(t)+'。ログと同期すると、コース上の場所として使えるようになります。',make:()=>({vid:vidId,t:Math.round(t*100)/100,abs:dur&&dur.date?new Date(dur.date+'T00:00').getTime()/1000:0}),list:vMemos().map(m=>({m,t:'動画の '+fmt(m.t)})),can:()=>true,go:m=>P.seek(Math.max(0,m.t-2)),done});return}
   const q=lapAt(T),near=m=>{const i=CN.findIndex(c=>!c.memo&&m>=c.a&&m<=c.b);return i<0?'':cornerLabel(L,CN,i)+'の区間'},where=q?q.n+'周目・'+near(pick(q.p,'t',T-q.s).m):'周の外';
-  memoBox({where:'今の場所（'+where+'）に付けます。',make:()=>memoAt(L,raw.log,T),list:CN.filter(c=>c.memo).map(c=>({m:c.memo,t:near(c.m)})),can:m=>m.run===L.key&&m.lap,done,go:m=>{const i=CN.findIndex(c=>c.memo&&c.memo.id===m.id);if(i>=0&&L.laps[m.lap-1])toCn(i,m.lap)}})}
+  memoBox({where:'今の場所（'+where+'）に付けます。',make:()=>memoAt(L,raw.log,T),o:L,list:memoList(L,[raw.log],near),can:m=>m.run===L.key&&m.lap,done,go:m=>{const i=CN.findIndex(c=>c.memo&&c.memo.id===m.id);if(i>=0&&L.laps[m.lap-1])toCn(i,m.lap)}})}
 // いま走っているコーナーを選んだことにする。選んだコーナーの前後の余白にいる間は変えない
 function cnHere(){const q=lapAt(T);if(lp>=0){const [a,b]=lpR();if(T>=a-.05&&T<=b+.05)return}
   lp=q?CN.findIndex(c=>{const m=pick(q.p,'t',T-q.s).m;return m>=c.a&&m<=c.b}):-1;if(q)lpN=q.n}
 function toCn(i,n){lp=i;lpN=n;drawn='';lpAt=performance.now();seekLog(lpR()[0]);if(loop){if(P)P.cmd('playVideo');else run=true}}
-$('cnr').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!=null){P.seek(Math.max(0,b.dataset.t-2));return}if(b&&b.dataset.c!=null)toCn(+b.dataset.c,(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
+$('secR').onclick=$('cnr').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!=null){P.seek(Math.max(0,b.dataset.t-2));return}if(b&&b.dataset.c!=null)toCn(+b.dataset.c,(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
 $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('logLoop',loop?'1':'0');drawn='';if(L)cnHere()};
 // いまのコーナーのボタンに印を付ける
-function onCn(){if(lp===cnS)return;cnS=lp;$('cnr').querySelectorAll('button').forEach(b=>{const on=b.dataset.c!=null&&+b.dataset.c===lp;b.setAttribute('aria-pressed',on);if(on){const s=$('cnr');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
+function onCn(){if(lp===cnS)return;cnS=lp;for(const id of ['cnr','secR'])$(id).querySelectorAll('button').forEach(b=>{const on=b.dataset.c!=null&&+b.dataset.c===lp;b.setAttribute('aria-pressed',on);if(on){const s=$(id);s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
 function ui(){
   $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('tbl').hidden=!P||!!L;$('syncM').hidden=$('sync').hidden||matchMarks()==null;drawVM();drawCn();$('view').hidden=!L;drawZoom();drawMs();
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
@@ -301,6 +306,7 @@ function drawMap(now,lap,gh,gp){
   g.lineJoin='round';L.edges.forEach(p=>path(p,C.mute,1.2,p.length>20));path(L.cl,C.ink,3);
   if(gh)path(gh.p,C.b,1.5);if(lap)path(lap.p,C.acc,1.5);else{g.globalAlpha=.4;path(L.best.p,C.mute,1.5);g.globalAlpha=1}
   const dot=(p,c,r)=>{g.beginPath();g.arc(X(p.x,p.y),Y(p.x,p.y),r,0,7);g.fillStyle=c;g.fill();g.strokeStyle=C.card;g.lineWidth=2;g.stroke()};
+  for(const c of CN)if(c.sec)secMark(g,L,c,(x,y)=>[X(x,y),Y(x,y)],C.ink);
   for(const c of CN)if(c.memo){const p=L.ref[clamp(Math.round(c.m),0,L.ref.length-1)];memoMark(g,X(...p),Y(...p),6,C.ink,C.card)}
   if(gp)dot(gp,C.b,6);dot(now,C.acc,8)}
 const TRAIL=2.5; // Gの軌跡を残す秒数
@@ -322,6 +328,7 @@ function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M
   if(loop&&lp>=0){g.globalAlpha=.12;g.fillStyle=C.ink;g.fillRect(X(CN[lp].a),4,X(CN[lp].b)-X(CN[lp].a),h-b-4);g.globalAlpha=1}
   gridY(g,l,w-6,Y,0,M==='rpm'?mx/1.6:mx,mm.st,C.line,C.mute);
   g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',X(m),h-3);
+  for(const c of CN)if(c.sec)secLine(g,X(c.a),4,h-b,c,C.mute);
   for(const c of CN)if(c.memo)memoMark(g,X(c.m),h-b,4.5,C.ink,C.card);
   const at=a=>[X(a.m),Y(a[M]/mm.k)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}
   if(M==='rpm'){if(gh)gearBand(g,gearRuns(gh.p),X,0,L.len,2,C.b);if(lap)gearBand(g,gearRuns(lap.p),X,0,L.len,gh?18:2,C.acc)}}
@@ -351,7 +358,7 @@ function show(){
   $('lapL').textContent=lap?lap.n+'周目':T<L.laps[0].s?'計測前':'計測後';$('lapT').textContent=lap?(T-lap.s).toFixed(1)+' / '+lap.T.toFixed(2):'–';
   $('dl').textContent=gh?gh.n+'周目との差':'基準との差';$('dt').textContent=lap&&gh?(gh===lap?'基準':sgn(cur.t-pick(gh.p,'m',cur.m).t,2)+'秒'):'–';
   if(document.activeElement!==$('seek')||!$('seek').matches(':active'))$('seek').value=T;$('now').textContent=fmt(T);
-  onLap(lap?lap.n:0);onCn()}
+  onLap(lap?lap.n:0);secBtns();onCn()}
 // 今の周のボタンに印を付ける
 function onLap(n){if(n!==shown){shown=n;$('laps').querySelectorAll('button').forEach(b=>{const on=+b.dataset.i===n;b.classList.toggle('on',on);if(on){const s=$('laps');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}}
 

@@ -101,7 +101,7 @@ const msg=t=>{$('msg').textContent=t},say=t=>{$('err').textContent=t;$('err').sc
 // 片側ずつの状態。P：動画（なければログだけで動く時計）、rec/log：走行ログ、O：解析結果、off：動画の時刻＝ログの時刻＋off、
 // marks：ログがないときに手で記録した計測線の通過時刻、n：選んだ周の番号、ref：最後に2台をそろえたときの、周の中の時刻
 const S={};for(const k of KS)S[k]={k,vid:null,P:null,rec:null,log:null,name:'',O:null,off:null,marks:[],n:1,ref:0,adj:false,done:false,mute:k==='B'};
-let base=null,cs=[],nC=0,crs=null,open=-1,running=false,follow=LS.get('duoFol')==='1',mt=LS.get('duoCh')||'v',drawn='',end=LS.get('duoEnd')||(LS.get('duoLoop')==='1'?'loop':'stop'),orig=-1,again=0; // end：区間の終わりで stop 止める・loop 繰り返す・go 周の終わりまで続ける、orig：頭をそろえた区間
+let base=null,cs=[],nC=0,nM=0,crs=null,open=-1,running=false,follow=LS.get('duoFol')==='1',mt=LS.get('duoCh')||'v',drawn='',end=LS.get('duoEnd')||(LS.get('duoLoop')==='1'?'loop':'stop'),orig=-1,again=0; // end：区間の終わりで stop 止める・loop 繰り返す・go 周の終わりまで続ける、orig：頭をそろえた区間
 // // again：繰り返しで、頭から始める時刻（0は待っていない）
 
 // ===== 画面の部品（左右で同じもの） =====
@@ -202,15 +202,15 @@ function pickLap(k){const s=S[k],L=$('plL');$('plT').textContent=k+'の周';
   if(!lapsOf(s).length){if(s.P&&!s.O){s.adj=true;ui()}else openDlg();return}
   $('pl').showModal();const c=L.querySelector('[aria-pressed=true]');if(c)c.scrollIntoView({block:'center'})}
 $('plX').onclick=()=>$('pl').close();$('pl').onclick=e=>{if(e.target===$('pl'))$('pl').close()};
-// コーナー（はじめの nC 個）のあとに、メモの地点を並べる
-const spots=()=>{const c=corners(base);nC=c.length;cs=[...c,...memoPts(base,KS.filter(k=>S[k].O).map(k=>S[k].log))]};
+// コーナー（はじめの nC 個）のあとに、メモの地点（nM 個）、自分用セクターを並べる
+const spots=()=>{const c=corners(base);M=memoPts(base,KS.filter(k=>S[k].O).map(k=>S[k].log));nC=c.length;nM=M.length;cs=[...c,...M,...secOf(base)]};
 // 今の場所にメモを付ける。Aにログがあれば A の位置、なければ B の位置
 function openMemo(){
   const s=KS.map(k=>S[k]).find(s=>pos(s));if(!s)return;cmdAll('pauseVideo');running=false;again=0;const p=pos(s),near=m=>{const i=cs.findIndex((c,i)=>i<nC&&m>=c.a&&m<=c.b);return i<0?'':cornerLabel(base,cs,i)+'の区間'},L=lap(s),at=m=>pick(L.p,'m',clamp(m,0,base.len));
-  memoBox({where:'今の場所（'+s.k+'の'+s.n+'周目・'+near(p.m)+'）に付けます。',make:()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:s.log.key,lap:s.n,abs:s.log.abs+L.s+p.t}),list:cs.filter(c=>c.memo).map(c=>({m:c.memo,t:near(c.m)})),
-    done(){const id=seg()&&seg().memo&&seg().memo.id,o=open;spots();orig=Math.min(orig,nC-1);open=id?cs.findIndex(c=>c.memo&&c.memo.id===id):o;refresh()}})}
+  memoBox({where:'今の場所（'+s.k+'の'+s.n+'周目・'+near(p.m)+'）に付けます。',make:()=>({...memoPlace(base,p.x,p.y,at(p.m-5),at(p.m+5)),run:s.log.key,lap:s.n,abs:s.log.abs+L.s+p.t}),o:base,list:memoList(base,KS.filter(k=>S[k].O).map(k=>S[k].log),near),
+    done(){const id=seg()&&seg().memo&&seg().memo.id,sc=seg()&&seg().sec,o=open;spots();orig=Math.min(orig,nC-1);open=id?cs.findIndex(c=>c.memo&&c.memo.id===id):sc?cs.findIndex(c=>c.sec===sc):o;refresh()}})}
 function segs(){ // コーナーの番号順
-  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=memoOrder(cs.slice(0,nC),cs.slice(nC)).map(i=>({i,d:ok?D(cs[i]):null}));
+  const ok=KS.every(k=>S[k].O&&lap(S[k])),D=c=>(atM(S.B,c.b)-atM(S.B,c.a))-(atM(S.A,c.b)-atM(S.A,c.a)),l=[...cs.keys()].slice(nC+nM).concat(memoOrder(cs.slice(0,nC),cs.slice(nC,nC+nM))).map(i=>({i,d:ok?D(cs[i]):null}));
   const mk=(i,t,d)=>{const b=el('button',t);b.setAttribute('aria-pressed',open===i);if(d!=null)b.append(el('b',sg(d,2),Math.abs(d)<.005?'':d>0?'bad':'good'));b.onclick=()=>pickSeg(i);return b};
   const [a,b]=KS.map(k=>lap(S[k]));$('segs').replaceChildren(mk(-1,'1周',a&&b&&a.T&&b.T?b.T-a.T:null),...l.map(q=>mk(q.i,spotLabel(base,cs,q.i),q.d)));
   if(base){const m=el('button','✎メモ','addM');m.onclick=openMemo;$('segs').append(m)}
@@ -252,6 +252,7 @@ function drawMap(p){const q=canvas2d($('mc'));if(!q||!base)return;const {g,w,h}=
   base.edges.forEach(p=>path(p,col('mute'),1.2,p.length>20));path(base.cl,col('ink'),3);
   for(const k of KS)if(S[k].O&&lap(S[k]))path(lap(S[k]).p,col(CO[k]),big?3:2);
   if(!big){g.font='700 14px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';cs.slice(0,nC).forEach((c,i)=>{const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle=col('mute');g.fill();g.fillStyle=col('card');g.fillText(i+1,x,y+.5)});g.textBaseline='alphabetic'}
+  for(const c of cs)if(c.sec)secMark(g,base,c,T,col('ink'));
   for(const c of cs)if(c.memo){const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);memoMark(g,...(big?[x,y]:memoOff(x,y,cs.slice(0,nC).map(c=>{const a=pick(base.best.p,'m',c.m);return T(a.x,a.y)}),18)),big?8:6,col('ink'),col('card'))}
   for(const [k,r] of [['B',10],['A',6]])if(p[k]){const [x,y]=T(p[k].x,p[k].y);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col(CO[k]);g.fill();g.strokeStyle=col('ink');g.lineWidth=2;g.stroke()}}
 function drawGraph(p){const q=canvas2d($('ch'));if(!q||!base)return;const {g,w,h}=q,M=mk(),mm=METRIC[M],[x0,x1]=range(),L=KS.map(k=>S[k]).filter(s=>s.O&&lap(s)),b=18,tp=8;
@@ -259,20 +260,21 @@ function drawGraph(p){const q=canvas2d($('ch'));if(!q||!base)return;const {g,w,h
   const st=M==='v'&&hi-lo<70?20:mm.st;gridY(g,GL,w-GR,Y,Math.ceil(lo/st)*st+0,M==='rpm'?hi/1.4:hi,st,col('line'),col('mute'));
   g.textAlign='center';const sm=[20,50,100,200,500,1000,2000].find(a=>X(x0+a)-GL>=52)||5000;for(let m=Math.ceil((x0+5)/sm)*sm;m<x1-sm*.2;m+=sm)g.fillText(m+'m',X(m),h-4);
   g.save();g.beginPath();g.rect(GL,0,w-GL-GR+2,h-b+2);g.clip();for(const s of L)poly(g,lap(s).p,a=>[X(a.m),Y(a[M]/mm.k)],col(CO[s.k]),2.2);
+  for(const c of cs)if(c.sec&&c.a>x0&&c.a<x1)secLine(g,X(c.a),4,h-b,c,col('mute'));
   for(const c of cs)if(c.memo&&c.m>=x0&&c.m<=x1)memoMark(g,X(c.m),h-b-5,5,col('ink'),col('card'));
   if(M==='rpm')L.forEach((s,i)=>gearBand(g,gearRuns(lap(s).p),X,x0,x1,2+i*16,col(CO[s.k])));
   for(const s of L)if(p[s.k])poly(g,[[X(p[s.k].m),2],[X(p[s.k].m),h-b]],a=>a,col(CO[s.k]),2);g.restore()}
 function numbers(p){
   for(const k of KS){const s=S[k],q=p[k];$('v'+k).textContent=mText('v',q);$('t'+k).textContent=q&&s.O.more.includes('thr')?mText('thr',q)+'%':'–';$('r'+k).textContent=mText('rpm',q);$('g'+k).textContent=q&&isFinite(q.gear)?q.gear+'速':'–';$('e'+k).textContent=ready(s)?Math.max(0,lt(s)).toFixed(1):'–'}
   const l=live(),e=$('gap');let d=null,t='';
-  if(both(l)&&p.A&&p.B){const h=orig>=0&&cs[orig]?cs[orig]:null,a=h?h.a:0,m=clamp(Math.min(p.A.m,p.B.m),a,seg()&&end!=='go'?seg().b:base.len);d=(atM(S.B,m)-atM(S.B,a))-(atM(S.A,m)-atM(S.A,a));t=(!h?'同じ場所での差':orig===open?'区間の頭からの差':cs[orig].memo?'メモの手前からの差':(orig+1)+'コーナーの頭からの差')+(Math.abs(d)<.005?'':'（Bが'+(d>0?'遅い':'速い')+'）')}
+  if(both(l)&&p.A&&p.B){const h=orig>=0&&cs[orig]?cs[orig]:null,a=h?h.a:0,m=clamp(Math.min(p.A.m,p.B.m),a,seg()&&end!=='go'?seg().b:base.len);d=(atM(S.B,m)-atM(S.B,a))-(atM(S.A,m)-atM(S.A,a));t=(!h?'同じ場所での差':orig===open?'区間の頭からの差':cs[orig].memo?'メモの手前からの差':cs[orig].sec?'S'+cs[orig].sec+'の頭からの差':(orig+1)+'コーナーの頭からの差')+(Math.abs(d)<.005?'':'（Bが'+(d>0?'遅い':'速い')+'）')}
   else{const [a,b]=KS.map(k=>lap(S[k]));if(a&&b&&a.T&&b.T){d=b.T-a.T;t='ラップタイムの差'}}
   e.textContent=d==null?'–':Math.abs(d)<.005?'0.00秒':sg(d,2)+'秒';e.className=d==null||Math.abs(d)<.005?'':d>0?'bad':'good';$('gapT').textContent=t}
 function frame(){
   const l=live();
   if(running){for(const s of l)if(!s.done&&s.P.state===1&&lt(s)>=t1(s)){s.P.cmd('pauseVideo');s.done=true}if(l.length&&l.every(s=>s.done)){running=false;if(end==='loop')again=performance.now()+600}
     // 続けるとき：ログのある車がすべて次のコーナーに入ったら、見る区間も移す
-    if(end==='go'&&open>=0&&(open<nC-1||seg().memo)){const o=l.filter(s=>s.O);if(o.length&&o.every(s=>lt(s)>=atM(s,cs[open].b))){const e=seg().b;open=seg().memo?cs.findIndex((c,i)=>i<nC&&e>=c.a&&(e<c.b||i===nC-1)):open+1;segs();drawn=''}}}
+    if(end==='go'&&open>=0&&(open<nC-1||seg().memo||seg().sec&&cs[open+1])){const o=l.filter(s=>s.O);if(o.length&&o.every(s=>lt(s)>=atM(s,cs[open].b))){const e=seg().b;open=seg().memo?cs.findIndex((c,i)=>i<nC&&e>=c.a&&(e<c.b||i===nC-1)):open+1;segs();drawn=''}}}
   if(again&&performance.now()>=again){toHead();start()}
   const on=!!again||l.some(s=>s.P.state===1),t=on?'同時停止':'同時再生';if($('play').textContent!==t)$('play').textContent=t;
   const key=[open,mt,follow,...KS.map(k=>ready(S[k])?S[k].n+'/'+lt(S[k]).toFixed(3):'')].join();
