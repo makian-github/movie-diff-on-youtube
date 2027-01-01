@@ -549,7 +549,7 @@ def Dualは周を選ぶだけで2本がそろう(e):
 
 @test
 def Dualはコーナーの終わりで止まり差が合う(e):
-    g = dual(e); t = g.locator('#segs button').all_inner_texts(); assert t[0].startswith('1周') and [int(x[0]) for x in t[1:]] == list(range(1, len(t))), ('コーナーの番号順', t); lap_to(g, 'A', 4); lap_to(g, 'B', 3); b = g.locator('#segs button').nth(1); d = b.locator('b').inner_text(); b.click(); g.wait_for_timeout(700); x = vget(g)
+    g = dual(e); t = g.locator('#segs button:not(.addM)').all_inner_texts(); assert t[0].startswith('1周') and [int(x[0]) for x in t[1:]] == list(range(1, len(t))), ('コーナーの番号順', t); lap_to(g, 'A', 4); lap_to(g, 'B', 3); b = g.locator('#segs button').nth(1); d = b.locator('b').inner_text(); b.click(); g.wait_for_timeout(700); x = vget(g)
     eq(g.inner_text('#gap'), '0.00秒'); g.select_option('#rate', '2'); g.click('#play'); until(g, "document.querySelector('#play').textContent==='同時停止'"); until(g, "document.querySelector('#play').textContent==='同時再生'", '終わりで止まる', 20000); g.wait_for_timeout(400)
     y = vget(g); s = float(d.replace('−', '-')); assert abs((y[1] - x[1]) - (y[0] - x[0]) - s) < .15, (x, y, s); assert abs(float(g.inner_text('#gap').replace('−', '-').replace('秒', '')) - s) < .04, g.inner_text('#gap')
 
@@ -573,6 +573,38 @@ def LogPlayerでコーナーへ移って繰り返す(e):
     for _ in range(60): g.wait_for_timeout(150); L.append(v())
     assert any(L[i] < L[i - 1] - 1 for i in range(1, 60)) and max(L) - min(L) < 25, L
     g.reload(); g.wait_for_timeout(700); assert g.is_checked('#loop'), '選んだほうを覚えている'
+
+
+MEMO = lambda g, t: (g.click('.addM'), g.fill('#memoD input', t), g.click('#memoD button.pri'), g.wait_for_timeout(250))
+
+
+@test
+def 場所にメモを付けて別の周や別の走行で飛べる(e):
+    g = log_player(e); g.click('#done'); g.wait_for_timeout(300); now = lambda: float(g.input_value('#seek')); q = [sum(TRUE['old'][:i]) for i in range(7)]; to = lambda t: (g.evaluate("t=>{const s=document.querySelector('#seek');s.value=t;s.dispatchEvent(new Event('input'))}", t), g.wait_for_timeout(150)); M = g.locator('#cnr button', has_text='✎')
+    to(q[2] + 21); t0 = now() - q[2]; g.click('.addM'); assert '3周目' in g.inner_text('#memoD') or '2周目' in g.inner_text('#memoD'); g.click('#memoD button.pri'); assert '入れてください' in g.inner_text('#memoD'), '空のままでは保存しない'; g.fill('#memoD input', 'ここで踏みすぎて外へ流れた気がする'); g.click('#memoD button.pri'); g.wait_for_timeout(250)
+    eq(g.locator('#memoD').count(), 0); eq(M.count(), 1); eq(M.inner_text(), '✎ ここで踏みすぎて外へ流れた…'); m = g.evaluate("memoAll()[0]"); assert m['lap'] and m['run'] and len(m['c']) == 2 and m['h'] is not None and 'vid' not in m
+    # 別の周へ：その地点の手前へ飛び、印が付く
+    g.locator('#laps button').nth(4).click(); g.wait_for_timeout(150); M.click(); g.wait_for_timeout(150); assert q[4] < now() < q[5] and abs(now() - q[4] - (t0 - 4)) < 2.5, (now() - q[4], t0); eq(M.get_attribute('aria-pressed'), 'true')
+    g.click('.addM'); g.click('#memoD >> text=その場面へ'); g.wait_for_timeout(200); assert q[2] - 1 < now() < q[3], '書いた周へ戻る'
+    # 別の走行でも出る。離れたコースでは出ない
+    g.click('.tools [data-open]'); g.set_input_files('#fLog', F('new.bon4')); g.wait_for_timeout(900); g.click('#done'); eq(M.count(), 1); g.evaluate("()=>{const m=memoAll()[0];memoPut({...m,id:'far',c:[m.c[0]+.1,m.c[1]]});memoPut({...m,id:'back',h:m.h+Math.PI})}"); g.reload(); g.wait_for_timeout(700); eq(M.count(), 1, '遠い所と、逆向きに走る所のメモは出さない'); g.evaluate("memoDel('far');memoDel('back')")
+    # Dual Player：区間として選べ、差も出る。「続ける」で抜けたらコーナーへ移る
+    d = dual(e); MEMO(d, '縁石に乗りすぎ'); S = d.locator('#segs button', has_text='✎'); eq(S.count(), 1); S.click(); d.wait_for_timeout(400); eq(S.get_attribute('aria-pressed'), 'true'); assert re.search(r'[+−]?\d\.\d\d', S.inner_text())
+    d.select_option('#rate', '2'); d.click('[data-e=go]'); d.click('#play'); until(d, "!/✎/.test(document.querySelector('#segs [aria-pressed=true]').textContent)", 'コーナーへ移る', 20000); assert 'メモの手前からの差' in d.inner_text('#gapT')
+    # 直す・消す
+    d.click('.addM'); d.click('#memoD >> text=直す'); d.fill('#memoD input', '縁石'); d.click('#memoD button.pri'); d.wait_for_timeout(250); assert '縁石' in S.inner_text() and '乗り' not in S.inner_text(); d.click('.addM'); d.click('#memoD >> text=消す'); eq(S.count(), 1); d.click('#memoD >> text=もう一度押すと消す'); d.wait_for_timeout(200); eq(S.count(), 0); eq(d.evaluate('memoAll()'), [])
+
+
+@test
+def 動画だけのメモは時刻で残り同期すると場所になる(e):
+    g = e.page('log.html'); g.click('#vph button'); g.fill('#url', 'https://youtu.be/abcdefghijk?t=100'); g.click('#done'); g.wait_for_timeout(900); v = lambda: g.frame_locator('#vid iframe').locator('#o').evaluate('()=>{tick();return t}'); [g.click('[data-s="5"]') for _ in range(6)]; g.wait_for_timeout(600)
+    MEMO(g, 'ふらついた'); m = g.evaluate('memoAll()[0]'); eq(m['vid'], 'abcdefghijk'); assert abs(m['t'] - 130) < 1 and 'c' not in m, m; b = g.locator('#cnr button', has_text='✎'); [g.click('[data-s="-5"]') for _ in range(6)]; g.wait_for_timeout(600); b.click(); g.wait_for_timeout(500); assert abs(v() - m['t'] + 2) < 1, v()
+    g.click('.tools [data-open]'); g.set_input_files('#fCrs', ALL); g.set_input_files('#fLog', F('old.bon4')); g.wait_for_timeout(900); g.click('#done'); [g.click('[data-s="-5"]') for _ in range(5)]; g.click('[data-s="-1"]'); g.click('[data-s="-1"]'); g.click('[data-s="-1"]'); g.wait_for_timeout(600); g.click('#syncGo'); g.wait_for_timeout(500)
+    m = g.evaluate('memoAll()[0]'); assert len(m['c']) == 2 and m['lap'] == 1, m; eq(b.count(), 1); b.click(); g.wait_for_timeout(500); assert 120 < v() < 132, v()
+    # 書き出して、別の端末へ
+    g.goto(e.url + 'garage.html'); g.wait_for_timeout(800); g.click('#exp'); g.wait_for_selector('#outF', state='visible')
+    with g.expect_download() as d: g.click('#outF')
+    f = D / 'memo.garage'; d.value.save_as(f); h = garage(e, n=0); h.set_input_files('#fAny', str(f)); until(h, "document.querySelectorAll('.run').length>0", ms=20000); h.wait_for_timeout(400); eq(h.evaluate('memoAll()'), [m])
 
 
 @test

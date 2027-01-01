@@ -125,7 +125,7 @@ async function garageExport(step){
   const nums=x=>Array.isArray(x)&&x.length>8&&x.every(v=>typeof v==='number')?{$n:bin(new Float64Array(x).buffer)}:Array.isArray(x)?x.map(nums):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,nums(v)])):x;
   const L=await garage.list(),runs=[],ids=[];for(const m of L){const r=await garage.get(m.id);if(!r)continue;runs.push({name:r.name,car:m.car||'',drv:m.drv||'',vid:m.vid,vlog:m.vlog,set:m.set,wx:m.wx,cut:m.cut,carAt:m.carAt||0,b:r.b?bin(r.b):null,rc:r.rc?{name:r.rc.name,d:nums(r.rc.d)}:null});ids.push(m.id);if(step)step(runs.length,L.length)}
   const ls={};try{for(const k of Object.keys(localStorage))if(keepKey(k))ls[k]=localStorage.getItem(k)}catch(e){}
-  const head=new TextEncoder().encode(JSON.stringify({v:1,at:Date.now(),runs,courses:courses.list.map(({kind,name,data})=>({kind,name,data})),corners:LS.get('corners'),names:garageNames(),goals:goalAll(),ls}));
+  const head=new TextEncoder().encode(JSON.stringify({v:1,at:Date.now(),runs,courses:courses.list.map(({kind,name,data})=>({kind,name,data})),corners:LS.get('corners'),names:garageNames(),goals:goalAll(),memos:memoAll(),ls}));
   let f=new Blob([MAGIC,new Uint32Array([head.length]),head,...parts]);
   if('CompressionStream'in window)f=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
   const w=new Date(),p=n=>String(n).padStart(2,'0');return {file:new File([f],'LogGarage_'+w.getFullYear()+p(w.getMonth()+1)+p(w.getDate())+'.garage',{type:'application/octet-stream'}),ids}}
@@ -155,6 +155,9 @@ async function garageImport({h,run},step){
   // 目標：コースと車ごとに、後から直したほうを残す
   if(Array.isArray(h.goals)){const L=goalAll(),pos=p=>Array.isArray(p)&&p.length===2&&p.every(x=>typeof x==='number'&&isFinite(x));for(const g of h.goals){if(!g||![g.la,g.lo,g.len].every(isFinite)||!Array.isArray(g.items))continue;const k=L.findIndex(x=>x.car===str(g.car,40)&&sameCourse(x,g));if(k>=0&&num(L[k].ed)>=num(g.ed))continue;if(k>=0)L.splice(k,1);
       L.push({la:+g.la,lo:+g.lo,len:+g.len,car:str(g.car,40),ed:num(g.ed),items:g.items.filter(q=>q&&['low','at','brk','on'].includes(q.k)&&pos(q.c)&&pos(q.p)).slice(0,GOAL_MAX).map(q=>({id:str(q.id,20),n:str(q.n,60),k:q.k,v:num(q.v),u:num(q.u),d:num(q.d),w:str(q.w,40),c:q.c,p:q.p,abs:num(q.abs)}))})}LS.set('goals',JSON.stringify(L))}
+  // メモ：後から直したほうを残す
+  if(Array.isArray(h.memos)){const H=memoAll();for(const m of h.memos){if(!m||typeof m.id!=='string'||typeof m.n!=='string'||!(pt(m.c)||isVid(m.vid)))continue;const o=H.find(x=>x.id===m.id);if(o&&num(o.ed)>=num(m.ed))continue;
+    memoPut({id:str(m.id,20),n:str(m.n,MEMO_LEN),ed:num(m.ed),abs:num(m.abs),run:str(m.run,40),lap:num(m.lap),...(pt(m.c)?{c:[+m.c[0],+m.c[1]],h:typeof m.h==='number'?m.h:null}:{}),...(isVid(m.vid)?{vid:m.vid,t:num(m.t)}:{})})}}
   let i=0;for(const r of h.runs){let s='bad';try{s=await garage.keep(run(r),true,{car:str(r.car,40),drv:str(r.drv,40),...(r.vid===''||isVid(r.vid)?{vid:r.vid,vlog:isVid(r.vlog)||r.vlog==='-'?r.vlog:''}:{}),...(r.set&&typeof r.set==='object'?{set:Object.fromEntries(['pf','pr','df','dr'].map(k=>[k,str(r.set[k],20)]))}:{}),...(r.wx&&typeof r.wx.t==='number'?{wx:{t:r.wx.t,c:num(r.wx.c)}}:{}),cut:(Array.isArray(r.cut)?r.cut:[]).filter(k=>typeof k==='string'&&/^[\w.]{1,40}$/.test(k)),carAt:num(r.carAt)})}catch(e){}if(s===null)throw NOT_SAVED;n[s]++;if(step)step(++i,h.runs.length);await new Promise(q=>setTimeout(q))}
   const used=new Set((await garage.list()).map(m=>garage.video(m)));n.vid=added.filter(id=>!used.has(id)).length; // 走行に付いている動画は、走行として数える
   return n}

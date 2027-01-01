@@ -50,7 +50,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 .scroll button{flex:none;min-height:40px;padding:3px 9px;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
 .scroll button small{display:block;font-size:12px;color:var(--mute)}
 .scroll button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.scroll button.on small{color:var(--on)}
-#cnr{align-items:center}#cnr span{flex:none;font-size:13px;color:var(--mute);margin-right:2px}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+#cnr{align-items:center}#cnr .addM{flex:none;order:-1;position:sticky;left:0;z-index:1;background:var(--card);border-style:dashed}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
 .sync{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
 .sync p,dialog p{margin:0}
@@ -96,7 +96,7 @@ main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minm
 @container(min-width:231px) and (max-width:520px){#gm{width:140px;height:140px}.spd{font-size:56px}}
 @container(min-width:341px) and (max-width:520px){.gauges{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px}.picks{order:-1}}
 @container(max-width:340px){.picks{grid-column:1/-1}}
-@container(max-width:230px){.seek{gap:6px 4px}#play{padding:6px;min-width:76px;flex:none}#loopL{gap:4px;font-size:14px}.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
+@container(max-width:230px){#cnr .addM{padding:6px 10px}#cnr .addM span{display:none}#cnr .mm{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seek{gap:6px 4px}#play{padding:6px;min-width:76px;flex:none}#loopL{gap:4px;font-size:14px}.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
 nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
 /* iOS 26以降のホーム画面アプリは、画面上端の内容にぼかしをかける。
    上端に固定の不透明な帯（幅90%以上・高さ11px以上）があるとかからないため、帯を置いて内容をその下から始める */
@@ -182,6 +182,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 <script src="courses.js"></script>
 <script src="garage.js"></script>
 <script src="corners.js"></script>
+<script src="memos.js"></script>
 <script>
 {
 const msg=m=>{$('msg').textContent=m};
@@ -237,12 +238,26 @@ function seekLog(s){if(!L)return;T=clamp(s,0,L.t.at(-1));if(synced())P.seek(T+of
 // CN：コーナー、lp・lpN：最後に選んだ（またはいま走っている）コーナーと周。-1はなし、lpAt：最後に頭へ戻した時刻、cnS：印を付けたコーナー
 let CN=[],lp=-1,lpN=1,lpAt=0,cnS=null,loop=LS.get('logLoop')==='1';
 const lpR=()=>{const q=L.laps[lpN-1],c=CN[lp],t=m=>q.s+pick(q.p,'m',m).t;return [Math.max(q.s+.01,t(c.a)-1),Math.min(q.e-.02,t(c.b)+.5)]};
-const drawCn=()=>{$('cnr').hidden=$('loopL').hidden=!L||!CN.length||!!P&&(!synced()||redo);cnS=null;drawn=''};
+const drawCn=()=>{const no=!L||!CN.length||!!P&&(!synced()||redo);$('loopL').hidden=no;$('cnr').hidden=no&&!(P&&!L);if(!no)lift();if(L||P)cnBtns();cnS=null;drawn=''};
+// コーナーのあとに、メモの地点を並べる。ログのない動画では、メモの時刻を並べる
+const vMemos=()=>memoAll().filter(m=>!m.c&&m.vid===vidId).sort((a,b)=>a.t-b.t);let cnK='';
+function cnBtns(){
+  const M=L?null:vMemos(),k=JSON.stringify(L?[L.key,CN.map((_,i)=>spotLabel(L,CN,i))]:[vidId,M]);if(k===cnK)return;cnK=k;const add=el('button','＋','addM');add.append(el('span','メモ'));add.setAttribute('aria-label','メモを付ける');add.onclick=e=>{e.stopPropagation();openMemo()};
+  $('cnr').replaceChildren(...(L?CN.map((c,i)=>{const b=el('button',spotLabel(L,CN,i),c.memo?'mm':'');b.dataset.c=i;return b}):M.map(m=>{const b=el('button',memoShort(m),'mm');b.append(el('small',fmt(m.t)));b.dataset.t=m.t;return b})),add)}
+const spots=()=>{const c=corners(L);CN=[...c,...memoPts(L)]};
+// ログを付ける前に動画の時刻で書いたメモは、同期したら、コース上の場所に直す
+function lift(){if(!P||!synced())return;let hit=false;for(const m of vMemos()){const T=m.t-offset,q=lapAt(T);if(!q)continue;memoPut({...m,...placeAt(T),ed:Date.now()});hit=true}if(hit){lp=-1;spots()}}
+const placeAt=T=>{const p=L.at(T),q=lapAt(T);return {...memoPlace(L,p.x,p.y,L.at(T-.3),L.at(T+.3)),run:L.key,lap:q?q.n:0,abs:raw.log.abs+T}};
+function openMemo(){
+  if(P)P.cmd('pauseVideo');run=false;const done=()=>{if(L){lp=-1;spots()}drawCn()};
+  if(!L){const t=P.now(),dur=videos.get(vidId);memoBox({where:'動画の '+fmt(t)+'。ログと同期すると、コース上の場所として使えるようになります。',make:()=>({vid:vidId,t:Math.round(t*100)/100,abs:dur&&dur.date?new Date(dur.date+'T00:00').getTime()/1000:0}),list:vMemos().map(m=>({m,t:'動画の '+fmt(m.t)})),go:m=>P.seek(Math.max(0,m.t-2)),done});return}
+  const q=lapAt(T),near=m=>{const i=CN.findIndex(c=>!c.memo&&m>=c.a&&m<=c.b);return i<0?'':cornerLabel(L,CN,i)+'の区間'},where=q?q.n+'周目・'+near(pick(q.p,'t',T-q.s).m):'周の外';
+  memoBox({where:'今の場所（'+where+'）に付けます。',make:()=>placeAt(T),list:CN.filter(c=>c.memo).map(c=>({m:c.memo,t:near(c.m)})),run:L.key,done,go:m=>{const i=CN.findIndex(c=>c.memo&&c.memo.id===m.id);if(i>=0&&L.laps[m.lap-1])toCn(i,m.lap)}})}
 // いま走っているコーナーを選んだことにする。選んだコーナーの前後の余白にいる間は変えない
 function cnHere(){const q=lapAt(T);if(lp>=0){const [a,b]=lpR();if(T>=a-.05&&T<=b+.05)return}
   lp=q?CN.findIndex(c=>{const m=pick(q.p,'t',T-q.s).m;return m>=c.a&&m<=c.b}):-1;if(q)lpN=q.n}
 function toCn(i,n){lp=i;lpN=n;drawn='';lpAt=performance.now();seekLog(lpR()[0]);if(loop){if(P)P.cmd('playVideo');else run=true}}
-$('cnr').onclick=e=>{const b=e.target.closest('button');if(b)toCn(+b.dataset.c,(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
+$('cnr').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!=null){P.seek(Math.max(0,b.dataset.t-2));return}if(b&&b.dataset.c!=null)toCn(+b.dataset.c,(lapAt(T)||L.laps[T<L.laps[0].s?0:L.laps.length-1]).n)};
 $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('logLoop',loop?'1':'0');drawn='';if(L)cnHere()};
 // いまのコーナーのボタンに印を付ける
 function onCn(){if(lp===cnS)return;cnS=lp;$('cnr').querySelectorAll('button').forEach((b,i)=>{const on=i===lp;b.setAttribute('aria-pressed',on);if(on){const s=$('cnr');s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
@@ -287,6 +302,7 @@ function drawMap(now,lap,gh,gp){
   g.lineJoin='round';L.edges.forEach(p=>path(p,C.mute,1.2,p.length>20));path(L.cl,C.ink,3);
   if(gh)path(gh.p,C.b,1.5);if(lap)path(lap.p,C.acc,1.5);else{g.globalAlpha=.4;path(L.best.p,C.mute,1.5);g.globalAlpha=1}
   const dot=(p,c,r)=>{g.beginPath();g.arc(X(p.x,p.y),Y(p.x,p.y),r,0,7);g.fillStyle=c;g.fill();g.strokeStyle=C.card;g.lineWidth=2;g.stroke()};
+  for(const c of CN)if(c.memo){const p=L.ref[clamp(Math.round(c.m),0,L.ref.length-1)];memoMark(g,X(...p),Y(...p),6,C.ink,C.card)}
   if(gp)dot(gp,C.b,6);dot(now,C.acc,8)}
 const TRAIL=2.5; // Gの軌跡を残す秒数
 function drawG(p,now){const q=canvas2d($('gm'));if(!q)return;const {g,w,h}=q,R=Math.min(w,h)/2-2,m=1.5,big=w>=110;
@@ -307,6 +323,7 @@ function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M
   if(loop&&lp>=0){g.globalAlpha=.12;g.fillStyle=C.ink;g.fillRect(X(CN[lp].a),4,X(CN[lp].b)-X(CN[lp].a),h-b-4);g.globalAlpha=1}
   gridY(g,l,w-6,Y,0,M==='rpm'?mx/1.6:mx,mm.st,C.line,C.mute);
   g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',X(m),h-3);
+  for(const c of CN)if(c.memo)memoMark(g,X(c.m),h-b,4.5,C.ink,C.card);
   const at=a=>[X(a.m),Y(a[M]/mm.k)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}
   if(M==='rpm'){if(gh)gearBand(g,gearRuns(gh.p),X,0,L.len,2,C.b);if(lap)gearBand(g,gearRuns(lap.p),X,0,L.len,gh?18:2,C.acc)}}
 {let q=null;const c=$('chart'),go=e=>{if(!q)return;const r=c.getBoundingClientRect();seekLog(q.s+Math.min(q.T-.01,pick(q.p,'m',clamp((e.clientX-r.left-30)/(r.width-36),0,1)*L.len).t));cnHere()};
@@ -344,7 +361,7 @@ const empty=()=>({rec:null,log:null,logName:'',saved:true});let raw=empty(),crs=
 function rebuild(){
   lp=-1;CN=[];if(!raw.log){L=crs=null;ui();return}
   const f=need&&!ownPick&&need.f.log.h===raw.log.key?need.f:{};
-  crs=courses.resolve(raw.log,{pth:f.pth&&f.pth.h,cln:f.cln&&f.cln.h});L=build(raw.log,crs.crs);CN=corners(L);$('cnr').replaceChildren(el('span','コーナー'),...CN.map((c,i)=>{const b=el('button',cornerLabel(L,CN,i));b.dataset.c=i;return b}));const R=ranks(L.laps.map(q=>q.T));shown=null;drawn='';run=false;ghostN=L.best.n;
+  crs=courses.resolve(raw.log,{pth:f.pth&&f.pth.h,cln:f.cln&&f.cln.h});L=build(raw.log,crs.crs);spots();cnK='';const R=ranks(L.laps.map(q=>q.T));shown=null;drawn='';run=false;ghostN=L.best.n;
   $('laps').replaceChildren(...L.laps.map(q=>{const b=el('button',q.n+'周',q===L.best?'fast':'');b.dataset.i=q.n;b.append(el('small',q.T.toFixed(2)));return b}));
   $('syncLap').replaceChildren(...L.laps.map(q=>new Option(q.n+'周目の開始',q.n)));
   $('ghost').replaceChildren(new Option('なし',0),...L.laps.map((q,i)=>new Option(q.n+'周 '+q.T.toFixed(2)+(R[i]?' '+R[i]:''),q.n)));$('ghost').value=ghostN;
