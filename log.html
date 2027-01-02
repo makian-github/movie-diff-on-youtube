@@ -172,7 +172,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <section><h3>① YouTubeの動画</h3><input type="text" id="url" placeholder="YouTubeのURLか、共有リンクを貼り付け" autocomplete="off" aria-label="YouTubeのURL"></section>
   <section><h3>② 走行ログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）</h3><input type="file" id="fLog" multiple aria-label="走行ログ"><select id="sLog" aria-label="保存済みの走行から選ぶ" style="width:100%;margin-top:8px" hidden></select><p class="small" id="nLog"></p><p class="small">パソコンで吸い出した .bnx4 は、中の走行を1本選べます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
   <div class="ask" id="askLog" role="alert" hidden></div></section>
-  <section><h3>③ コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p>
+  <section><h3>③ コース図・計測線・セクター情報（.pth .cln .sci、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図・計測線・セクター情報"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p>
   <p class="small">なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
   <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
   <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。「ログを消す」で消えるのは走行ログだけで、コース図と計測線は残ります。</p>

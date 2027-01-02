@@ -153,6 +153,15 @@ def cln(x=0.0, half=9.0, la0=LA0, lo0=LO0):
     return ('1\n' + '\n'.join(f'{v:.7f}' for v in p) + '\n').encode()
 
 
+def sci(at, la0=LA0, lo0=LO0):
+    """セクターの線。at：1周の中の割合"""
+    out = ''
+    for f in at:
+        i = round(len(SHORT) * f); (ax, ay), (bx, by) = SHORT[i - 2], SHORT[i + 2]; h = math.hypot(bx - ax, by - ay); u, v = -(by - ay) / h * 9, (bx - ax) / h * 9; x, y = SHORT[i]
+        out += ','.join(f'{q:.7f}' for q in (*to_geo(x - u, y - v, la0, lo0), *to_geo(x + u, y + v, la0, lo0))) + ',1\n'
+    return out.encode()
+
+
 def write(d):
     """d に一式を書き出し、正しいラップタイムを返す"""
     far = dict(la0=-20.0, lo0=-120.0)
@@ -163,6 +172,6 @@ def write(d):
     rcz, csv = racechrono(new); rcz2, _ = racechrono(old); rcz20, _ = racechrono(new, hz=20)
     for name, b in {'gps20.rcz': rcz20, 'new.rcz': rcz, 'new.csv': csv, 'pc.bnx4': bnx4([old, new]), 'old.rcz': rcz2, 'old.bon4': old, 'new.bon4': new, 'long.bon4': long, 'away.bon4': away,
                     'short.pth': pth(SHORT), 'long.pth': pth(LONG), 'away.pth': pth(SHORT, **far),
-                    'line.cln': cln(), 'away.cln': cln(**far), 'sector.sci': b'1.0,2.0\n3.0,4.0\n', 'short.txt': pth(SHORT)}.items():
+                    'line.cln': cln(), 'away.cln': cln(**far), 'bad.sci': b'1.0,2.0\n3.0,4.0\n', 'sector.sci': sci([.3, .7]), 'far.sci': sci([.5], **far), 'short.txt': pth(SHORT)}.items():
         (d / name).write_bytes(b)
     return {'old': t_old, 'new': t_new, 'long': t_long, 'away': t_away}

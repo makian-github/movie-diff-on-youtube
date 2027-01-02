@@ -3,6 +3,7 @@
 // 端末内の 'memos' に入れる：{id, n:書いたこと, ed:直した時刻, abs:走った時刻, run:ログの番号, lap:周, own:書いたログだけで使うか,
 //   c:[経度,緯度], h:進む向き（rad。止まっていたら null）  … ログがあるとき。コース上の場所として、どの周・どの走行でも使う
 //   vid, t                                                … ログのない動画。その動画の時刻
+//   ln:[[経度,緯度],[経度,緯度]]                          … デジスパイスのセクター情報（.sci）の線。c は線の真ん中。コースと交わる所を区切りにする
 //   k:'sec'                                               … メモではなく、自分用セクターの区切り（マーカー）。n は空でもよい}
 const MEMO_LEN=60;
 const memoAll=()=>{try{const a=JSON.parse(LS.get('memos')||'[]');return Array.isArray(a)?a.filter(m=>m&&typeof m.n==='string'&&(Array.isArray(m.c)||m.vid)):[]}catch(e){return []}};
@@ -17,14 +18,21 @@ const memoMine=(m,l)=>{if(m.run===l.key)return true;const t=m.abs-l.abs,n=l.t.le
 // 動画の時刻で書いたメモを、同期したログの場所に直す。off：動画の時刻 − ログの時刻。直したら true
 function memoLift(vid,off,o,log){let hit=false;for(const m of memoAll()){if(m.c||m.vid!==vid)continue;const a=memoAt(o,log,m.t-off);if(!a.lap)continue;memoPut({...m,...a,ed:Date.now()});hit=true}return hit}
 // その場所の、計測線からの距離。このコースになければ -1
-function memoM(o,memo){const R=o.ref,n=R.length,x=(memo.c[0]-o.lo0)*o.kx,y=(memo.c[1]-o.la0)*o.ky;let b=-1,d=30; // コースから30m以上離れていれば、別のコースのもの
+function memoM(o,memo){if(memo.ln)return lineM(o,memo.ln);const R=o.ref,n=R.length,x=(memo.c[0]-o.lo0)*o.kx,y=(memo.c[1]-o.la0)*o.ky;let b=-1,d=30; // コースから30m以上離れていれば、別のコースのもの
   for(let i=0;i<n;i++){const e=Math.hypot(R[i][0]-x,R[i][1]-y);if(e>=d)continue;
     if(memo.h!=null){const p=R[Math.max(0,i-5)],q=R[Math.min(n-1,i+5)],a=Math.atan2(q[1]-p[1],q[0]-p[0])-memo.h;if(Math.cos(a)<0)continue} // 折り返して隣を走る所と間違えない
     d=e;b=i}
   return b}
+// 線がコースと交わる所の、計測線からの距離。何か所もあれば、線の真ん中に一番近い所。交わらなければ -1
+function lineM(o,ln){const R=o.ref,[A,B]=ln.map(p=>[(p[0]-o.lo0)*o.kx,(p[1]-o.la0)*o.ky]),ex=B[0]-A[0],ey=B[1]-A[1],l=ex*ex+ey*ey;if(!l)return -1;const e=3/Math.sqrt(l);let b=-1,d=1e9,a=null; // 線の端は、3mまで外れてもよい
+  for(let i=0;i<R.length;i++){const x=R[i][0]-A[0],y=R[i][1]-A[1],s=y*ex-x*ey,t=(x*ex+y*ey)/l;if(a!=null&&(a<0)!==(s<0)&&t>=-e&&t<=1+e&&Math.abs(t-.5)<d){d=Math.abs(t-.5);b=i}a=s}return b}
+// セクター情報の線をマーカーにする。番号は線の位置で決めるので、同じファイルをもう一度入れても増えない。保存できなければ false
+const sciAdd=L=>L.map(ln=>memoPut({id:'s'+hash(ln.flat().map(v=>v.toFixed(6)).join()).slice(0,16),n:'',ed:Date.now(),abs:0,run:'',lap:0,own:false,k:'sec',c:[0,1].map(i=>(ln[0][i]+ln[1][i])/2),h:null,ln})).every(Boolean);
 // ===== 自分用セクター：計測線とマーカーで、1周を区切る =====
 const SEC_GAP=10; // 計測線や、ほかのマーカーとの一番短い間隔（m）
-const secPts=o=>memoAll().filter(m=>m.k==='sec'&&m.c).map(memo=>({m:memoM(o,memo),memo})).filter(p=>p.m>=SEC_GAP&&p.m<=o.len-SEC_GAP).sort((a,b)=>a.m-b.m);
+const secAll=o=>memoAll().filter(m=>m.k==='sec'&&m.c).map(memo=>({m:memoM(o,memo),memo})).filter(p=>p.m>=SEC_GAP&&p.m<=o.len-SEC_GAP).sort((a,b)=>a.m-b.m);
+// 自分で付けたマーカーのすぐ近くに、セクター情報の線があれば、自分で付けたほうを使う
+const secPts=o=>{const P=secAll(o);return P.filter((p,i)=>!p.memo.ln||!P.some((q,j)=>j!==i&&Math.abs(q.m-p.m)<SEC_GAP&&(!q.memo.ln||j<i)))};
 // コーナーと同じ形の区間。マーカーがなければ空
 function secOf(o){const P=secPts(o);if(!P.length)return [];const E=[0,...P.map(p=>p.m),o.len];return E.slice(1).map((b,i)=>({a:E[i],b,m:(E[i]+b)/2,s:E[i],e:b,dip:false,sec:i+1,n:i?P[i-1].memo.n:''}))}
 const secTime=(q,c)=>pick(q.p,'m',c.b).t-pick(q.p,'m',c.a).t;
@@ -43,7 +51,7 @@ function secLine(g,x,y0,y1,c,ink){if(!c.a)return;g.save();g.strokeStyle=g.fillSt
 function secTable(H,R){const w=el('div'),t=el('table'),cell=(k,v,i)=>{const c=el(k);c.append(v);c.style.cssText='padding:6px '+(i?'0 6px 10px':'0')+';text-align:'+(i?'right;white-space:nowrap;':'left;overflow-wrap:anywhere;min-width:2.5em;')+(k==='th'?'font-weight:400;font-size:13px;color:var(--mute)':'border-top:1px solid var(--line)');return c},row=(k,r)=>{const e=el('tr');e.append(...r.map((v,i)=>cell(k,v,i)));return e};
   w.style.overflowX='auto';t.style.cssText='width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:16px';t.append(row('th',H),...R.map(r=>row('td',r)));w.append(t);return w}
 // このコースにあるもの全部。書く画面の一覧に使う
-const memoList=(o,logs,near)=>[...memoPts(o,logs),...secPts(o)].sort((a,b)=>a.m-b.m).map(c=>({m:c.memo,t:near(c.m)}));
+const memoList=(o,logs,near)=>[...memoPts(o,logs),...secAll(o)].sort((a,b)=>a.m-b.m).map(c=>({m:c.memo,t:near(c.m)}));
 // このコースにあるメモを、コーナーと同じ形の区間にする。範囲は、ベストの周で3秒前から3秒後まで。logs：いま見ているログ（「このログだけ」のメモを出すか決める）
 function memoPts(o,logs){
   const B=o.best.p,L=[];
@@ -71,8 +79,8 @@ function memoBox(s){
   const mode=m=>{ed=m;kind=m&&m.k||'';own.checked=m?!!m.own:LS.get('memoOwn')==='1';i.hidden=ok.hidden=!m&&!made;look();i.value=m?m.n:'';w.textContent=m?(m.n?'「'+m.n+'」':'マーカー')+'を直す':s.where;ok.textContent=m?'直す':'保存'};
   const draw=()=>{const A=memoAll();s.list=s.list.filter(q=>A.some(a=>a.id===q.m.id)).map(q=>({...q,m:A.find(a=>a.id===q.m.id)}));
     L.replaceChildren(...s.list.map(({m,t})=>{const d=css(el('div'),'border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px'),b=css(el('div'),'display:flex;flex-wrap:wrap;gap:6px'),ch=el('button','直す'),rm=el('button','消す');
-      const sec=m.k==='sec',at=sec&&s.o?memoM(s.o,m):0;d.append(css(el('b',sec?'┃ '+(m.n||'マーカー'):m.n),'overflow-wrap:anywhere;font-weight:600'),el('span',(sec?[t,at>=0?'計測線から'+at+'m':'']:[t,day(m),m.lap?m.lap+'周目で書いた':'',m.own?'このログだけ':'']).filter(Boolean).join('・'),'small'));
-      if(sec&&s.o)for(const k of [-5,-1,1,5]){const q=el('button',(k<0?'−':'＋')+Math.abs(k)+'m');q.onclick=()=>{const R=s.o.ref,z=clamp(memoM(s.o,m)+k,SEC_GAP,R.length-1-SEC_GAP),f=j=>({x:R[z+j][0],y:R[z+j][1]});if(secPts(s.o).some(p=>p.memo.id!==m.id&&Math.abs(p.m-z)<SEC_GAP))return;memoPut({...m,...memoPlace(s.o,...R[z],f(-5),f(5)),ed:Date.now()});draw();s.done()};b.append(q)}
+      const sec=m.k==='sec',at=sec&&s.o?memoM(s.o,m):0;d.append(css(el('b',sec?'┃ '+(m.n||'マーカー'):m.n),'overflow-wrap:anywhere;font-weight:600'),el('span',(sec?[t,at>=0?'計測線から'+at+'m':'',m.ln?'デジスパイスのセクター情報':'']:[t,day(m),m.lap?m.lap+'周目で書いた':'',m.own?'このログだけ':'']).filter(Boolean).join('・'),'small'));
+      if(sec&&s.o)for(const k of [-5,-1,1,5]){const q=el('button',(k<0?'−':'＋')+Math.abs(k)+'m');q.onclick=()=>{const R=s.o.ref,z=clamp(memoM(s.o,m)+k,SEC_GAP,R.length-1-SEC_GAP),f=j=>({x:R[z+j][0],y:R[z+j][1]});if(secPts(s.o).some(p=>p.memo.id!==m.id&&Math.abs(p.m-z)<SEC_GAP))return;memoPut({...m,ln:undefined,...memoPlace(s.o,...R[z],f(-5),f(5)),ed:Date.now()});draw();s.done()};b.append(q)}
       if(!sec&&s.can&&s.can(m)){const go=el('button','その場面へ');go.onclick=()=>{g.close();s.go(m)};b.append(go)}
       ch.onclick=()=>{mode(m);i.focus()};rm.onclick=()=>{if(!rm.dataset.arm){rm.dataset.arm=1;rm.textContent='もう一度押すと消す';return}memoDel(m.id);if(ed&&ed.id===m.id)mode(null);draw();s.done()};b.append(ch,rm);d.append(b);return d}))};
   ok.onclick=()=>{const n=i.value.trim(),sec=kind==='sec';if(!n&&!sec){e.textContent='メモを入れてください。';i.focus();return}

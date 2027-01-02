@@ -247,7 +247,7 @@ $('fAny').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!
     if(crs.length&&!await courses.add(crs))throw NOT_SAVED;
     recs.sort((a,b)=>!a.b-!b.b);let i=0;for(const r of recs){say('読み込んでいます… '+(++i)+' / '+recs.length);await new Promise(q=>setTimeout(q));let s='bad';try{s=await garage.keep(r)}catch(x){}if(s===null)throw NOT_SAVED;n[s]++}
     await garage.refresh();
-    say([n.new+n.vid?(n.new+n.vid)+'本を追加しました。':'',n.more?n.more+'本に、足りなかったデータを足しました。':'',n.same?n.same+'本はすでに入っています。':'',n.bad?n.bad+'本は読み取れませんでした。':'',crs.length?'コース図と計測線を'+crs.length+'件入れました。':'',...no].filter(Boolean).join(' ')||'追加するものはありませんでした。',no.length||n.bad)}
+    say([n.new+n.vid?(n.new+n.vid)+'本を追加しました。':'',n.more?n.more+'本に、足りなかったデータを足しました。':'',n.same?n.same+'本はすでに入っています。':'',n.bad?n.bad+'本は読み取れませんでした。':'',crs.length?'コース図・計測線・セクター情報を'+crs.length+'件入れました。':'',...no].filter(Boolean).join(' ')||'追加するものはありませんでした。',no.length||n.bad)}
   catch(x){say(typeof x==='string'?x:'読み込めませんでした。',true)}draw().then(names);wxFill().then(h=>{if(h)draw()}).catch(()=>{})};
 
 // ===== 書き出す =====

@@ -115,7 +115,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <p class="small" style="margin-bottom:14px">.bon4、.bnx4（パソコンで吸い出したもの。走行を1本選べます）、RaceChronoの .rcz / .csv を選びます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
   <section><h3>今日のログ</h3><p class="st" id="sNow"></p><input type="file" id="fNow" multiple aria-label="今日のログ"><select id="gNow" aria-label="今日に、保存済みの走行を使う" hidden></select><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
   <section><h3>過去のログ</h3><p class="st" id="sPast"></p><input type="file" id="fPast" multiple aria-label="過去のログ"><select id="gPast" aria-label="過去に、保存済みの走行を使う" hidden></select></section>
-  <section><h3>コース図と計測線（.pth と .cln、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図と計測線"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
+  <section><h3>コース図・計測線・セクター情報（.pth .cln .sci、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図・計測線・セクター情報"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
   <p class="small">ファイルはこの端末に保存され、どこにも送信されません。天気を調べるために、コースのおよその位置と日付だけを Open-Meteo.com に送ります。</p>
   <p class="small" id="offMsg" hidden></p>
   <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">Log Player</a><button class="pri" id="done">閉じる</button></div>

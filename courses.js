@@ -28,7 +28,8 @@ const courses={
     if(await this.add(['pth','cln'].filter(k=>c[k]).map(k=>({kind:k,name:c[k+'Name']||old.find(n=>extOf(n)===k)||KIND[k].n+'.'+k,data:c[k]}))))dbSet('crs',null)},
   has(id){return this.list.some(c=>c.id===id)},
   async save(change){const l=await dbGet('lib');if(Array.isArray(l))this.list=[...l,...this.list.filter(c=>!l.some(q=>q.id===c.id))];this.list=change(this.list);return await dbSet('lib',this.list)!==false},
-  add(items){const at=Date.now(),n=new Map(items.map((c,i)=>{const id=courseId(c.data);return [id,{id,kind:c.kind,name:c.name,data:c.data,at:at+i}]}));return this.save(l=>[...l.filter(c=>!n.has(c.id)),...n.values()])},
+  // セクター情報は、マーカーとして memos.js に入れる
+  add(items){const S=items.filter(c=>c.kind==='sci');if(S.length){const ok=S.map(c=>sciAdd(c.data)).every(Boolean);items=items.filter(c=>c.kind!=='sci');if(!ok||!items.length)return Promise.resolve(ok)}const at=Date.now(),n=new Map(items.map((c,i)=>{const id=courseId(c.data);return [id,{id,kind:c.kind,name:c.name,data:c.data,at:at+i}]}));return this.save(l=>[...l.filter(c=>!n.has(c.id)),...n.values()])},
   remove(id){return this.save(l=>l.filter(c=>c.id!==id))},
   // ログに合うものを選ぶ。want：{pth,cln} の番号で指定があれば、それを優先する
   resolve(log,want={}){
@@ -47,8 +48,8 @@ const courses={
     const ok=[],notes=[];
     for(const f of files){const r=await inspect(f,null).catch(()=>({x:extOf(f.name)})),q='「'+f.name+'」';
       if(r.kind==='log'||r.kind==='rc')notes.push(q+'は走行ログです。走行ログの欄で選んでください。');
-      else if(!r.kind)notes.push(q+(['pth','cln'].includes(r.x)?'は .'+r.x+' ですが、中身を'+KIND[r.x].n+'として読み取れません。壊れているか、別の形式かもしれません。':'は'+extTxt(r.x)+'です。'+(r.x==='sci'?'セクタデータのようです。':'')+'ここで選ぶのは、コース図の .pth と計測線の .cln です。'));
-      else{ok.push({kind:r.kind,name:f.name,data:r.data});if(r.x!==KIND[r.kind].x)notes.push(q+'は'+extTxt(r.x)+'ですが、中身から'+KIND[r.kind].n+'として保存しました。')}}
+      else if(!r.kind)notes.push(q+(['pth','cln','sci'].includes(r.x)?'は .'+r.x+' ですが、中身を'+KIND[r.x].n+'として読み取れません。壊れているか、別の形式かもしれません。':'は'+extTxt(r.x)+'です。'+'ここで選ぶのは、コース図の .pth と計測線の .cln、セクター情報の .sci です。'));
+      else{ok.push({kind:r.kind,name:f.name,data:r.data});if(r.kind==='sci')notes.push(q+'の区切り'+r.data.length+'本を、マーカーとして入れました。そのコースのログを開くと、セクタータイムが出ます。');if(r.x!==KIND[r.kind].x)notes.push(q+'は'+extTxt(r.x)+'ですが、中身から'+KIND[r.kind].n+'として保存しました。')}}
     if(ok.length&&!await this.add(ok))notes.push('コース図を'+NOT_SAVED);
     return {ok,notes}},
   // 読み込み画面の中の表示。r：resolve の結果（ログがなければ null）、line：仮の計測線を使っているか、change：選び直したとき

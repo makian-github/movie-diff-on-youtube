@@ -100,7 +100,9 @@ function build(log,crs,base){
 function pick(p,key,val){let a=0,b=p.length-1;while(a<b){const m=(a+b)>>1;p[m][key]<val?a=m+1:b=m}const j=Math.max(1,a),i=j-1,f=clamp((val-p[i][key])/((p[j][key]-p[i][key])||1),0,1),r={};for(const k of ['t','x','y','v','m'])r[k]=p[i][k]+(p[j][k]-p[i][k])*f;for(const k of ['thr','rpm'])if(k in p[i])r[k]=p[i][k]+(p[j][k]-p[i][k])*f;if('gear'in p[i])r.gear=p[f<.5?i:j].gear;return r}
 
 // ===== 選んだファイルの確認 =====
-const KIND={log:{n:'走行ログ',x:'bon4'},pth:{n:'コース図',x:'pth'},cln:{n:'計測線',x:'cln'},rc:{n:'RaceChronoのデータ',x:'rcz'}};
+// デジスパイスのセクター情報（.sci）。1行に1本で「緯度,経度,緯度,経度,1」。結果は線の一覧 [[[経度,緯度],[経度,緯度]], …]
+const parseSci=s=>{const L=s.trim().split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(',').map(Number));if(!L.length||L.length>50||!L.every(a=>(a.length===4||a.length===5)&&a.every(isFinite)&&[0,2].every(i=>Math.abs(a[i])<=90&&Math.abs(a[i+1])<=180)&&Math.hypot(a[0]-a[2],a[1]-a[3])<.005))return null;return L.map(a=>[[a[1],a[0]],[a[3],a[2]]])};
+const KIND={sci:{n:'セクター情報',x:'sci'},log:{n:'走行ログ',x:'bon4'},pth:{n:'コース図',x:'pth'},cln:{n:'計測線',x:'cln'},rc:{n:'RaceChronoのデータ',x:'rcz'}};
 const extOf=n=>{const m=n.match(/\.([^.]+)$/);return m?m[1].toLowerCase():''};
 const extTxt=x=>x?'拡張子が .'+x:'拡張子がないファイル';
 // 中身から種類を見分ける。mates：一緒に選んだファイル。.bnx4 で走行を選ばずにやめたら kind は 'none'
@@ -114,7 +116,7 @@ async function inspect(f,mates=[]){
   if(rcz||new TextDecoder().decode(u).includes('RaceChrono')){r.data=await(rcz?parseRcz(b):parseRcCsv(new TextDecoder().decode(b)));r.kind='rc';return r}
   if(b.byteLength<5e6){const t=new TextDecoder().decode(b);
     if(t.includes('<path>')){const d=parsePth(t);if(d.length){r.kind='pth';r.data=d;return r}}
-    const l=parseCln(t);if(l){r.kind='cln';r.data=l}}
+    const l=parseCln(t),q=l?null:parseSci(t);if(l){r.kind='cln';r.data=l}else if(q){r.kind='sci';r.data=q}}
   return r}
 // ログの走行ラインから、いちばん近い点までの距離（m）
 function awayFrom(log,pts){let m=1e12;const k=Math.cos(log.la[0]*Math.PI/180),st=Math.max(1,Math.floor(log.la.length/3000)),sp=Math.max(1,Math.floor(pts.length/300));

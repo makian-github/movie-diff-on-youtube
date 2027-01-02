@@ -130,8 +130,8 @@ def コース図は重複せず個別に消せる(e):
 
 @test
 def 違うファイルを知らせる(e):
-    g = log_player(e, log=None, files=[]); g.set_input_files('#fCrs', F('short.pth', 'sector.sci', 'old.bon4', 'short.txt')); g.wait_for_timeout(500)
-    n = g.inner_text('#crsNote'); assert 'セクタデータ' in n and '走行ログです' in n and '.txtですが' in n, n
+    g = log_player(e, log=None, files=[]); g.set_input_files('#fCrs', F('short.pth', 'bad.sci', 'old.bon4', 'short.txt')); g.wait_for_timeout(500)
+    n = g.inner_text('#crsNote'); assert 'セクター情報として読み取れません' in n and '走行ログです' in n and '.txtですが' in n, n
     g.set_input_files('#fLog', F('line.cln')); g.wait_for_timeout(300); assert '計測線のようです' in g.inner_text('#askLog')
 
 
@@ -712,6 +712,20 @@ def LogPlayerの操作は縦画面でコース図の下に収まる(e):
     g.click('#play'); g.wait_for_timeout(500); g.set_viewport_size({'width': 1080, 'height': 760}); g.wait_for_timeout(400); assert not g.is_visible('#ops'); eq(g.inner_text('#play'), '一時停止', '向きを変えても止まらない')
     eq(g.evaluate("['play','loopL','laps','bst','cnr','secR'].every(i=>document.querySelector('.panel').contains(document.getElementById(i)))&&document.querySelectorAll('.tools [data-s]').length"), 4); eq(g.locator('#laps button.on').count(), 1)
     g.click('#play'); g.set_viewport_size({'width': 810, 'height': 1030}); g.wait_for_timeout(300); below(1030); g.locator('#laps button').nth(2).click(); g.wait_for_timeout(150); eq(g.inner_text('#laps button.on').split('周')[0], '3')
+
+
+@test
+def デジスパイスのセクター情報を読み込める(e):
+    g = log_player(e); g.set_input_files('#fCrs', F('sector.sci', 'far.sci')); g.wait_for_timeout(500); n = g.inner_text('#crsNote'); assert '2本を、マーカー' in n and '1本を、マーカー' in n, n
+    M = lambda: g.evaluate("LS.get('memos')&&memoAll().filter(m=>m.k==='sec').length"); g.click('#done'); g.wait_for_timeout(300); S = g.locator('#secR button'); eq([x.split('\n')[0] for x in S.all_inner_texts()], ['S1', 'S2', 'S3'], '別のコースの分は出ない'); eq(M(), 3)
+    at = lambda: g.evaluate("async()=>{const r=openRec(await dbGet('log')),o=build(r.log,courses.resolve(r.log).crs);return [o.len,...secPts(o).map(p=>p.m)]}"); L, a, b = at(); assert abs((b - a) / L - .4) < .01, (L, a, b); assert g.evaluate("async()=>{const r=openRec(await dbGet('log')),o=build(r.log,courses.resolve(r.log).crs);return secPts(o).every(p=>Math.hypot(o.ref[p.m][0]-(p.memo.c[0]-o.lo0)*o.kx,o.ref[p.m][1]-(p.memo.c[1]-o.la0)*o.ky)<4)}"), '線のある所で区切る'
+    # もう一度入れても増えない。動かすと、ふつうのマーカーになる
+    g.click('.tools [data-open]'); g.set_input_files('#fCrs', F('sector.sci')); g.wait_for_timeout(400); g.click('#done'); eq(M(), 3); g.click('.addM'); assert 'デジスパイス' in g.inner_text('#memoD'); g.locator('#memoD button', has_text='＋5m').first.click(); g.click('#memoD >> text=閉じる'); assert abs(at()[1] - a - 5) <= 2, (at(), a); eq(g.evaluate("memoAll().filter(m=>m.ln).length"), 2)
+    # 書き出して、別の端末に足す
+    b64 = g.evaluate("async()=>{const b=new Uint8Array(await new Blob([JSON.stringify(memoAll())]).arrayBuffer());return new TextDecoder().decode(b)}"); assert b64.count('"ln"') == 2
+    # Log Garage からも入る
+    k = garage(e, 'old.bon4', n=1); k.set_input_files('#fAny', F('sector.sci')); k.wait_for_timeout(600); assert 'セクター情報を1件' in k.inner_text('#msg'); eq(k.evaluate("memoAll().length"), 2)
+    eq(k.evaluate("async()=>{const a=JSON.stringify(memoAll()),f=(await garageExport(()=>{})).file,b=await f.arrayBuffer();LS.set('memos','[]');const z=await garageRead(b);await garageImport(z);return JSON.stringify(memoAll().map(m=>m.ln))===JSON.stringify(JSON.parse(a).map(m=>m.ln))}"), True, '書き出しに線も入る')
 
 
 @test
