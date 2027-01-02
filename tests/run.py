@@ -201,7 +201,7 @@ def コーナーの差の合計がタイム差になる(e):
     total = s('#sum')[0]; assert abs(total - (min(TRUE['new']) - min(TRUE['old']))) < .03, total
     d = s('.hd .d'); assert len(d) >= 4 and abs(sum(d) - total) < .04, d
     for i in range(len(d)):  # コーナーの端までなぞると、一覧と同じ差になる
-        h = g.locator('.hd').nth(i); h.click(); g.wait_for_timeout(500); c = g.locator('.more canvas'); q = c.bounding_box()
+        h = g.locator('.hd').nth(i); h.click(); g.wait_for_timeout(500); c = g.locator('.more > canvas'); q = c.bounding_box()
         g.mouse.move(q['x'] + 60, q['y'] + 50); g.mouse.down(); g.mouse.move(q['x'] + q['width'], q['y'] + 50, steps=4); g.mouse.up(); g.wait_for_timeout(100)
         x = g.inner_text('.more .cur').replace('−', '-').replace('\n', ' '); assert f'差 {d[i]:+.2f}秒' in x or abs(d[i]) < .005, (x, d[i]); h.click()
     eq(g.evaluate('document.documentElement.scrollWidth-innerWidth'), 0, '横はみ出し')
@@ -253,7 +253,7 @@ def アクセルと回転数を比べる(e):
     assert '＋ new.rcz' in g.inner_text('#sNow') and '＋ old.rcz' in g.inner_text('#sPast'); g.click('#done')
     g.locator('.hd').first.click(); g.wait_for_timeout(500); a = lambda k: g.get_attribute(f'.more [data-a={k}]', 'aria-pressed')
     eq((a('m'), a('t')), ('false', 'true')); g.click('.more [data-mt=rpm]'); g.wait_for_timeout(200); eq((a('m'), a('t')), ('false', 'true'), '値を切り替えても、そろえ方は変わらない')
-    q = g.locator('.more canvas').bounding_box(); g.mouse.move(q['x'] + 90, q['y'] + 50); g.mouse.down(); g.mouse.move(q['x'] + 160, q['y'] + 50); g.mouse.up(); g.wait_for_timeout(200)
+    q = g.locator('.more > canvas').bounding_box(); g.mouse.move(q['x'] + 90, q['y'] + 50); g.mouse.down(); g.mouse.move(q['x'] + 160, q['y'] + 50); g.mouse.up(); g.wait_for_timeout(200)
     assert re.search(r'\d,\d{3}\s+\d,\d{3}', g.inner_text('.more .cur')), g.inner_text('.more .cur'); assert '回転数' in g.inner_text('.more .small')
     g.reload(); g.wait_for_timeout(800); eq(g.get_attribute('#spd [data-mt=rpm]', 'aria-pressed'), 'true')
 
@@ -523,7 +523,7 @@ def 記録が残った状態でも開ける(e):
     g = log_player(e); g.fill('#url', 'https://youtu.be/abcdefghijk'); g.click('#done'); g.wait_for_timeout(700); g.click('#syncGo'); g.select_option('#view', 'follow'); g.click('#zIn')
     g.reload(); g.wait_for_timeout(900); eq(g.locator('iframe').count(), 1); assert not g.is_visible('#sync'); g.click('#laps button[data-i="2"]'); g.wait_for_timeout(500); assert '2周目' in g.inner_text('#lapL')
     g = log_diff(e); g.click('#done'); g.click('#views [data-v=follow]'); g.click('#zIn'); g.click('#tv'); g.click('#al [data-a=t]'); g.locator('.hd').first.click(); g.click('.more .al [data-a=m]')
-    g.reload(); g.wait_for_timeout(900); eq(g.get_attribute('#tv', 'aria-pressed'), 'false'); g.locator('.hd').first.click(); g.wait_for_timeout(300); assert g.is_visible('.more canvas')
+    g.reload(); g.wait_for_timeout(900); eq(g.get_attribute('#tv', 'aria-pressed'), 'false'); g.locator('.hd').first.click(); g.wait_for_timeout(300); assert g.is_visible('.more > canvas')
 
 
 @test
@@ -629,7 +629,7 @@ def メモはログを限れてコーナーの間に並ぶ(e):
 def LogDiffとDiffPlayerでもメモを使える(e):
     g = dual(e); MEMO(g, 'ここ'); g.evaluate("videos.keep('abcdefghijk')"); g.goto(e.url + 'day.html'); g.wait_for_timeout(300); g.evaluate("localStorage.setItem('digestAuto','0')"); g.click('#empty button'); g.set_input_files('#fPast', F('old.bon4')); g.wait_for_timeout(900); g.set_input_files('#fNow', F('new.bon4')); g.wait_for_timeout(900); g.click('#done')
     L = lambda: [t.split('\n')[0] for t in g.locator('.hd b').all_inner_texts()]; n = len(L()); i = L().index('✎ ここ'); near = L()[i - 1]; assert i > 0 and near.endswith('コーナー')
-    h = g.locator('.hd', has_text='✎ ここ'); assert re.search(r'[+−]\d\.\d\d', h.inner_text()); h.click(); g.wait_for_timeout(300); assert g.is_visible('.more canvas') and g.locator('.more', has_text='名前を付ける').count() == 0; g.click('text=メモを直す・消す'); g.fill('#memoD input[type=text]', 'あそこ'); g.uncheck('#memoD label >> nth=1 >> input'); g.click('#memoD button.pri'); g.wait_for_timeout(300); eq(L()[-1], '✎ あそこ', '設定を切ると一番下'); assert g.is_visible('.more canvas'), '開いたまま'
+    h = g.locator('.hd', has_text='✎ ここ'); assert re.search(r'[+−]\d\.\d\d', h.inner_text()); h.click(); g.wait_for_timeout(300); assert g.is_visible('.more > canvas') and g.locator('.more', has_text='名前を付ける').count() == 0; g.click('text=メモを直す・消す'); g.fill('#memoD input[type=text]', 'あそこ'); g.uncheck('#memoD label >> nth=1 >> input'); g.click('#memoD button.pri'); g.wait_for_timeout(300); eq(L()[-1], '✎ あそこ', '設定を切ると一番下'); assert g.is_visible('.more > canvas'), '開いたまま'
     g.click('text=動画で見る'); g.wait_for_url('**/dual.html'); g.wait_for_timeout(1200); assert 'あそこ' in g.inner_text('#segs [aria-pressed=true]')
     # グラフで選んだ場所に付ける。選ぶ前は付けられない
     g.goto(e.url + 'day.html'); g.wait_for_timeout(700); g.click('#memoB'); assert not g.is_visible('#memoD input[type=text]') and 'なぞって' in g.inner_text('#memoD'); g.click('#memoD >> text=閉じる'); b = g.locator('#sp').bounding_box(); g.mouse.click(b['x'] + b['width'] * .6, b['y'] + 30); g.wait_for_timeout(200); g.click('#memoB'); assert '今日の' in g.inner_text('#memoD'); g.fill('#memoD input[type=text]', '二つ目'); g.click('#memoD button.pri'); g.wait_for_timeout(200); eq(len(L()), n + 1)
@@ -745,7 +745,7 @@ def コースごとのタイムの推移が出る(e):
 @test
 def コーナーの摩擦円が出る(e):
     g = log_diff(e); g.click('#done'); g.wait_for_timeout(400); g.locator('.hd').first.click(); g.wait_for_timeout(600); eq(g.locator('.fc').count(), 1); px = lambda: g.evaluate("document.querySelector('.fc canvas').toDataURL()"); a = px(); assert g.evaluate("(()=>{const c=document.querySelector('.fc canvas');return new Set(c.getContext('2d').getImageData(0,0,c.width,c.height).data).size})()") > 20, '描いてある'
-    b = g.locator('.more canvas').first.bounding_box(); g.mouse.move(b['x'] + 60, b['y'] + 50); g.mouse.down(); g.mouse.move(b['x'] + b['width'] * .5, b['y'] + 50, steps=4); g.mouse.up(); g.wait_for_timeout(200); assert px() != a, 'なぞった位置が点で出る'
+    b = g.locator('.more > canvas').first.bounding_box(); g.mouse.move(b['x'] + 60, b['y'] + 50); g.mouse.down(); g.mouse.move(b['x'] + b['width'] * .5, b['y'] + 50, steps=4); g.mouse.up(); g.wait_for_timeout(200); assert px() != a, 'なぞった位置が点で出る'
     w = g.locator('.fc').bounding_box(); assert w['x'] >= 0 and w['x'] + w['width'] <= 393
     # 計算：Gは v²/r と合う。数字は、2つのログの周がほとんど重ならないときだけ
     R = g.evaluate("""async()=>{const r=openRec(await dbGet('dayPast')),o=build(r.log,courses.resolve(r.log).crs),c=corners(o)[0],P=fcPts(o,o.best,c),q=pick(o.best.p,'m',P[20][2]),x=o.at(o.best.s+q.t);
