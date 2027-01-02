@@ -1,0 +1,41 @@
+/* 全ページ共通の見た目。決まりは DESIGN.md。ページごとの <style> は、このあとに読み込む。
+   余白・角丸・文字サイズは、ここの目盛りだけを使う（tests/run.py の「見た目の数字は…」が確かめる）。 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--fill:light-dark(#ececea,#2e2e30);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983);--sel:light-dark(#e6ecf8,#2b3447);
+/* 余白 */--s2:2px;--s4:4px;--s8:8px;--s12:12px;--s16:16px;--s24:24px;--s32:32px;
+/* 角丸：中の小物・部品・面 */--r8:8px;--r12:12px;--r16:16px;
+/* 文字：注記・補助・本文・見出し・大きな数字・ページ名。t44 と t56 は車速だけ */--t12:12px;--t14:14px;--t16:16px;--t20:20px;--t28:28px;--t34:34px;--t44:44px;--t56:56px;
+/* 押す所の高さと、ページの左右の余白 */--tap:44px;--pg:16px}
+@media(min-width:600px){:root{--pg:24px}}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--t16)/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+p{margin:0}a{color:var(--b)}h1,h2,h3{margin:0;font-size:var(--t16)}h2{font-size:var(--t20)}
+.small{font-size:var(--t14);color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s8);align-items:center}
+/* ボタンと入力欄：枠線は使わず、面の明るさで見分ける。目立たせるもの（.pri）は、1画面に1つ */
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--fill);border:0;border-radius:var(--r12);padding:var(--s8) var(--s12);min-height:var(--tap)}
+input[type=range],input[type=checkbox]{background:transparent;padding:0;min-height:0}input[type=checkbox]{accent-color:var(--acc)}input[type=date]{-webkit-appearance:none;appearance:none}
+button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);font-weight:700}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+:is(button,select,input,textarea,a,summary):focus-visible{outline:3px solid var(--b);outline-offset:1px}
+summary{cursor:pointer;padding:var(--s8) 0}
+/* 切り替え：溝の中で、選んだ側を浮かせる */
+.al{display:flex;background:var(--fill);border-radius:var(--r12);padding:var(--s2)}
+.al button{flex:1;min-height:40px;padding:0 var(--s12);border-radius:var(--r12);background:transparent;font-size:var(--t14);white-space:nowrap}
+.al button[aria-pressed=true]{background:var(--ink)}
+/* 面 */
+.box{background:var(--card);border-radius:var(--r16);position:relative;overflow:hidden}
+/* ほかのページへ */
+nav.pages{display:flex;flex-wrap:wrap;gap:var(--s8);margin-top:var(--s24)}nav.pages a{display:flex;align-items:center;min-height:var(--tap);padding:0 var(--s12);border-radius:var(--r12);background:var(--fill);color:var(--ink);text-decoration:none;font-size:var(--t14)}
+/* 重ねて開く画面 */
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:var(--r16);padding:var(--s16);width:min(560px,94vw)}dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{margin:0 0 var(--s12)}dialog section{display:grid;gap:var(--s8);margin-bottom:var(--s16)}
+/* 周の一覧（押して選ぶ） */
+.cars{display:flex;flex-wrap:wrap;gap:var(--s8)}
+.crsPick{display:grid;gap:var(--s2);font-size:var(--t14);color:var(--mute)}.crsPick select{width:100%;font-size:var(--t16)}
+.crsList{list-style:none;margin:var(--s8) 0 0;padding:0;display:grid;gap:var(--s8)}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:var(--s8);overflow-wrap:anywhere}.crsList button{flex:none}
+/* 目標と、空気圧などのメモ */
+.goalC,.goalC0,.lifeC{display:grid;gap:var(--s4);width:100%;text-align:left;padding:var(--s12)}.goalC>span,.lifeC>span{overflow-wrap:anywhere}.goalC0{background:transparent;color:var(--b);padding:var(--s8) 0}.lifeC{background:var(--card);border-radius:var(--r16);padding:var(--s16)}
+.goalI{border-top:1px solid var(--line);padding:var(--s12) 0}.goalT{display:grid;gap:var(--s2);margin-bottom:var(--s8)}.goalT b{font-size:var(--t28);line-height:1.25}
+.setG{display:grid;grid-template-columns:1fr 1fr;gap:var(--s8)}.setG label{display:grid!important;gap:var(--s2)!important;font-size:var(--t14)!important;color:var(--mute)}.setG input,.setG select{max-width:none!important;width:100%!important;height:auto!important;min-height:var(--tap)!important;font-size:var(--t16);color:var(--ink);background:var(--fill);border:0;border-radius:var(--r12);padding:var(--s8) var(--s12)}.setB{display:grid;gap:var(--s8)}.setB .row{flex-wrap:nowrap}

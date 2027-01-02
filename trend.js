@@ -40,7 +40,7 @@ function trendOpen(t,name,car,fail){
     press('#trD [data-by]','by',by);const p=L[sel],e=p.e,q=L[sel-1],m=e.m,df=q?e.best-q.e.best:0,B=Math.min(...L.map(p=>p.e.best)),tm=el('div','','trR');
     tm.append(el('b',trDay(e.abs)+(p.n?'（'+p.n+'本目）':'')),el('b',(e.best===B?'★ ':'')+trTm(e.best),'t'));
     bx.replaceChildren(tm,...[[q?'前より '+(df<0?'−':'+')+Math.abs(df).toFixed(2)+'秒':'',m&&m.avg?'平均 '+trTm(m.avg):'',by==='days'&&p.c>1?p.c+'本のうち一番速い走行':''],[m?wxText(m.wx):'動画だけの走行',m?setText(m.set):'']].map(a=>a.filter(Boolean).join('・')).filter(Boolean).map(s=>el('p',s,'small')));
-    const wet=L.some(p=>trWet(p.e.m&&p.e.m.wx)),slow=L.some(p=>p.e.best>B*1.1);lg.replaceChildren(...[['','','上ほど速い'],['●','var(--good)','自己ベスト更新'],['┄','var(--b)','平均'],wet&&['○','var(--ink)','雨・雪'],slow&&['▽','var(--ink)','大きく遅い走行']].filter(Boolean).map(([m,k,n])=>{const s=el('span');s.style.cssText='display:inline-block;margin-right:12px';if(m)s.append(css2(m,k),' ');s.append(n);return s}));
+    const wet=L.some(p=>trWet(p.e.m&&p.e.m.wx)),slow=L.some(p=>p.e.best>B*1.1);lg.replaceChildren(...[['','','上ほど速い'],['●','var(--good)','自己ベスト更新'],['┄','var(--b)','平均'],wet&&['○','var(--ink)','雨・雪'],slow&&['▽','var(--ink)','大きく遅い走行']].filter(Boolean).map(([m,k,n])=>{const s=el('span');s.style.cssText='display:inline-block;margin-right:var(--s12)';if(m)s.append(css2(m,k),' ');s.append(n);return s}));
     pv.disabled=!sel;nx.disabled=sel===L.length-1;go.hidden=!(m&&q&&q.e.m);c.setAttribute('aria-label','ベストの推移。'+L.map(p=>trDay(p.e.abs)+' '+trTm(p.e.best)).join('、'));graph()};
   const css2=(t,k)=>{const s=el('span',t);s.style.cssText='color:'+k+';font-weight:700';return s};
   pv.onclick=()=>{if(sel)sel--;show()};nx.onclick=()=>{if(sel<L.length-1)sel++;show()};

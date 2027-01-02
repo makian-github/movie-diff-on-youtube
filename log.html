@@ -9,117 +9,109 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
+<link rel="stylesheet" href="design.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
+button{white-space:nowrap}
 /* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
-html,body,main,.box,.sync,.row,.scroll,dialog,button,select,label,canvas{touch-action:manipulation}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px}
-button{cursor:pointer;white-space:nowrap}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:1px}
-button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
-main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(300px,1fr);grid-template-areas:"v v" "s s" "m p"}
+main{min-height:100dvh;display:grid;gap:var(--s8);padding:var(--s8);grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(300px,1fr);grid-template-areas:"v v" "s s" "m p"}
 #vid{grid-area:v}#map{grid-area:m}#ops{display:none}#sync{grid-area:s}.panel{grid-area:p}
-.box{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
 #vid{aspect-ratio:16/9;background:#000}
 #vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;color:#ccc}
+.ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:var(--s12);padding:var(--s16);text-align:center;color:#ccc}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
-#vwR{display:flex;gap:6px;align-items:stretch}#brkB{font-size:14px;padding:4px 10px;flex:none;white-space:nowrap}#brkB[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-#mapctl{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:6px}
-#zoom{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px}#zoom button{border:0;background:transparent;width:40px;min-height:38px;padding:0;font-size:20px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.1em;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
-#map select{min-height:36px;padding:3px 8px;font-size:16px}
+#vwR{display:flex;gap:var(--s8);align-items:stretch}#brkB{font-size:var(--t14);padding:var(--s4) var(--s12);flex:none;white-space:nowrap}#brkB[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#mapctl{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:var(--s8)}
+#zoom{display:flex;align-items:center;background:var(--card);border-radius:var(--r12)}#zoom button{border:0;background:transparent;width:40px;min-height:44px;padding:0;font-size:var(--t20);line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.1em;text-align:center;font-size:var(--t14);font-variant-numeric:tabular-nums}
+#map select{min-height:36px;padding:var(--s4) var(--s8);font-size:var(--t16)}
 #map .ph{color:var(--mute)}
-.panel{container-type:inline-size;padding:8px;display:grid;gap:8px;grid-auto-rows:max-content}
-.gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px 16px;align-items:center}
-.picks{order:1;display:grid;gap:6px}.picks label{display:grid;font-size:12px;color:var(--mute)}.picks select{width:100%;padding:4px 6px}
-.spd{font-size:44px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.9ch;text-align:right}
+.panel{container-type:inline-size;padding:var(--s8);display:grid;gap:var(--s8);grid-auto-rows:max-content}
+.gauges{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:var(--s8) var(--s16);align-items:center}
+.picks{order:1;display:grid;gap:var(--s8)}.picks label{display:grid;font-size:var(--t12);color:var(--mute)}.picks select{width:100%;padding:var(--s4) var(--s8)}
+.spd{font-size:var(--t44);line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.9ch;text-align:right}
 .spd+small{display:block;text-align:right;color:var(--mute)}
 #gm{width:112px;height:112px;display:block}
-.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px 12px;font-variant-numeric:tabular-nums}
-.nums div{font-size:17px;font-weight:600;white-space:nowrap}.nums small{display:block;color:var(--mute);font-size:12px;font-weight:400}
-.al{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.al button{flex:1;border:0;border-radius:0;min-height:36px;padding:2px 0;font-size:13px}.al [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:var(--s4) var(--s12);font-variant-numeric:tabular-nums}
+.nums div{font-size:var(--t16);font-weight:600;white-space:nowrap}.nums small{display:block;color:var(--mute);font-size:var(--t12);font-weight:400}
 #chart{width:100%;height:110px;display:block;touch-action:pan-y;cursor:pointer}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.seek{display:flex;gap:8px;align-items:center}#loopL{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;white-space:nowrap}#loop{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s8);align-items:center}
+.seek{display:flex;gap:var(--s8);align-items:center}#loopL{flex:none;display:flex;align-items:center;gap:var(--s8);min-height:40px;white-space:nowrap}#loop{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--acc)}
 #seek{flex:1;width:100%;padding:0;border:0;background:transparent;accent-color:var(--acc)}
 #play{min-width:76px}
-#now{font-variant-numeric:tabular-nums;font-size:14px;min-width:6.2ch;text-align:right}
-.scroll{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}
-.scroll button{flex:none;min-height:40px;padding:3px 9px;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
-.scroll button small{display:block;font-size:12px;color:var(--mute)}
-.scroll button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.scroll button.on small{color:var(--on)}
-#cnr{align-items:center}#secR [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}#secR [aria-pressed=true] small,#cnr [aria-pressed=true] small{color:inherit}#cnr .addM{flex:none;order:-1;position:sticky;left:0;z-index:1;background:var(--card);border-style:dashed}#cnr [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+#now{font-variant-numeric:tabular-nums;font-size:var(--t14);min-width:6.2ch;text-align:right}
+.scroll{display:flex;gap:var(--s4);overflow-x:auto;padding-bottom:var(--s2)}
+.scroll button{flex:none;min-height:40px;padding:var(--s4) var(--s8);font-size:var(--t14);line-height:1.15;font-variant-numeric:tabular-nums}
+.scroll button small{display:block;font-size:var(--t12);color:var(--mute)}
+.scroll button.on{background:var(--acc);color:var(--on)}.scroll button.on small{color:var(--on)}
+#cnr{align-items:center}#secR [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}#secR [aria-pressed=true] small,#cnr [aria-pressed=true] small{color:inherit}#cnr .addM{flex:none;order:-1;position:sticky;left:0;z-index:1;background:var(--card);border-style:dashed}#cnr [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 .scroll button.fast:not(.on) small{color:var(--acc);font-weight:700}
-.sync{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:8px;display:grid;gap:8px}
+.sync{background:var(--card);border:2px solid var(--acc);border-radius:var(--r12);padding:var(--s8);display:grid;gap:var(--s8)}
 .sync p,dialog p{margin:0}
-.small{font-size:13px;color:var(--mute)}
 #msg:empty{display:none}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(560px,94vw)}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-dialog h2{font-size:18px;margin:0 0 12px}dialog h3{font-size:15px;margin:0 0 4px}
-dialog section{margin-bottom:18px;display:grid;gap:6px}
+dialog h2{font-size:var(--t20);margin:0 0 var(--s12)}dialog h3{font-size:var(--t16);margin:0 0 var(--s4)}
 dialog input[type=text],dialog input[type=file]{width:100%}
-a{color:var(--b)}
-.ask{border:2px solid var(--acc);border-radius:10px;padding:10px;display:grid;gap:8px;overflow-wrap:anywhere}
+.ask{border:2px solid var(--acc);border-radius:var(--r12);padding:var(--s12);display:grid;gap:var(--s8);overflow-wrap:anywhere}
 .ask p{margin:0}
-.need{list-style:none;margin:0;padding:0;display:grid;gap:6px}.need li{display:grid;grid-template-columns:1.6em minmax(0,1fr);overflow-wrap:anywhere}.need small{display:block;color:var(--mute);font-size:13px}.need .ok{color:var(--good)}.need .ng{color:var(--acc)}
-dialog textarea{width:100%;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
-.crsPick{display:grid;gap:2px;font-size:14px;color:var(--mute)}.crsPick select{width:100%;font-size:16px}
-.crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
+.need{list-style:none;margin:0;padding:0;display:grid;gap:var(--s8)}.need li{display:grid;grid-template-columns:1.6em minmax(0,1fr);overflow-wrap:anywhere}.need small{display:block;color:var(--mute);font-size:var(--t14)}.need .ok{color:var(--good)}.need .ng{color:var(--acc)}
+dialog textarea{width:100%;font-family:ui-monospace,monospace;resize:vertical}
 @media(orientation:landscape) and (min-width:600px){
 main{height:100dvh;min-height:0;grid-template-rows:minmax(120px,1fr) auto auto;grid-template-areas:"v m" "s s" "p p"}
 #vid{aspect-ratio:auto}
 .panel{max-height:62dvh;overflow-y:auto}
 }
 @media(orientation:landscape) and (max-height:520px){
-#chart,.ms{display:none}.picks{grid-auto-flow:column}.spd{font-size:32px}#gm{width:58px;height:58px}.panel{gap:4px;padding:5px}
-.scroll button small{display:inline;margin-left:4px}.scroll button,button{min-height:34px}
+#chart,.ms{display:none}.picks{grid-auto-flow:column}.spd{font-size:var(--t34)}#gm{width:58px;height:58px}.panel{gap:var(--s4);padding:var(--s4)}
+.scroll button small{display:inline;margin-left:var(--s4)}.scroll button,button{min-height:34px}
 }
 /* 縦画面：動画を全幅、下を左右に分けて1画面に収める */
 @media(orientation:portrait),(max-width:599px){
-main{height:100dvh;padding:0 6px 6px;grid-template-rows:56.25vw max-content minmax(150px,1fr) auto;grid-template-areas:"v v" "s s" "m p" "c p"}
+main{height:100dvh;padding:0 var(--s8) var(--s8);grid-template-rows:56.25vw max-content minmax(150px,1fr) auto;grid-template-areas:"v v" "s s" "m p" "c p"}
 /* 再生の操作は、スクロールしなくても届くよう、コース図の下に置く（中身は placeOps が移す） */
-#ops{grid-area:c;display:grid;gap:8px;padding:8px;container-type:inline-size;align-content:start;grid-auto-rows:max-content;overflow-y:auto}#ops .row{flex-wrap:nowrap}#ops .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#ops .steps button{padding:4px 2px;font-size:14px}
+#ops{grid-area:c;display:grid;gap:var(--s8);padding:var(--s8);container-type:inline-size;align-content:start;grid-auto-rows:max-content;overflow-y:auto}#ops .row{flex-wrap:nowrap}#ops .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s8)}#ops .steps button{padding:var(--s4) var(--s2);font-size:var(--t14)}
 #mapctl{top:6px;bottom:auto;flex-direction:column}
-#vid{margin:0 -6px;border:0;border-radius:0;aspect-ratio:auto}
+#vid{margin:0 calc(-1*var(--s8));border:0;border-radius:0;aspect-ratio:auto}
 .panel{overflow-y:auto;align-content:start}
 }
 @container(max-width:520px){
-.gauges{grid-template-columns:1fr auto;gap:8px}
+.gauges{grid-template-columns:1fr auto;gap:var(--s8)}
 .nums{grid-column:1/-1;grid-template-columns:1fr 1fr}
-.nums div{font-size:16px}
+.nums div{font-size:var(--t16)}
 .seek{flex-wrap:wrap}#seek{order:-2;flex:1 1 calc(100% - 7.5ch - 8px)}#now{order:-1}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.tools>*{padding:4px 2px;font-size:14px;width:100%}.tools [data-open],.tools #resync,.tools #share,.tools #tbl{grid-column:span 4}
+.tools>*{padding:var(--s4) var(--s2);font-size:var(--t14);width:100%}.tools [data-open],.tools #resync,.tools #share,.tools #tbl{grid-column:span 4}
 }
 @container(min-width:300px) and (max-width:520px){.tools [data-open],.tools #resync{grid-column:span 2}}
-@container(min-width:231px) and (max-width:520px){#gm{width:140px;height:140px}.spd{font-size:56px}}
-@container(min-width:341px) and (max-width:520px){.gauges{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px}.picks{order:-1}}
+@container(min-width:231px) and (max-width:520px){#gm{width:140px;height:140px}.spd{font-size:var(--t56)}}
+@container(min-width:341px) and (max-width:520px){.gauges{grid-template-columns:minmax(0,1fr) auto auto;gap:var(--s8) var(--s12)}.picks{order:-1}}
 @container(max-width:340px){.picks{grid-column:1/-1}}
-@container(max-width:230px){#ltB{padding:3px 8px}#ltB span{display:none}#ops .row{gap:4px}#cnr .addM{padding:6px 10px}#cnr .addM span{display:none}#cnr .mm{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seek{gap:6px 4px}#play{padding:6px;min-width:76px;flex:none}#loopL{gap:4px;font-size:14px}.spd{font-size:38px}#gm{width:88px;height:88px}.nums div{font-size:14px}}
-#lapR{display:flex;gap:4px;align-items:start}#laps{flex:1}#ltB{flex:none;font-size:14px;padding:3px 10px}
+@container(max-width:230px){#ltB{padding:var(--s4) var(--s8)}#ltB span{display:none}#ops .row{gap:var(--s4)}#cnr .addM{padding:var(--s8) var(--s12)}#cnr .addM span{display:none}#cnr .mm{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seek{gap:var(--s8) var(--s4)}#play{padding:var(--s8);min-width:76px;flex:none}#loopL{gap:var(--s4);font-size:var(--t14)}.spd{font-size:var(--t34)}#gm{width:88px;height:88px}.nums div{font-size:var(--t14)}}
+#lapR{display:flex;gap:var(--s4);align-items:start}#laps{flex:1}#ltB{flex:none;font-size:var(--t14);padding:var(--s4) var(--s12)}
 /* タイム表のポップアップ：見出しとグラフは動かさず、表だけをスクロールする */
 #lt{padding:0;width:min(960px,96vw);max-height:92dvh;overflow:hidden}#lt[open]{display:flex;flex-direction:column}
-#ltH{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}#ltH h2{margin:0;font-size:17px}#ltH .al{flex:1;max-width:260px;min-width:150px;margin-left:auto}#ltN{margin:0;padding:8px 12px 0}#ltN:empty{display:none}
+#ltH{display:flex;flex-wrap:wrap;gap:var(--s8);align-items:center;padding:var(--s12) var(--s12);border-bottom:1px solid var(--line)}#ltH h2{margin:0;font-size:var(--t16)}#ltH .al{flex:1;max-width:260px;min-width:150px;margin-left:auto}#ltN{margin:0;padding:var(--s8) var(--s12) 0}#ltN:empty{display:none}
 #ltT{overflow:auto;overscroll-behavior:contain;flex:0 1 auto;min-height:120px}#ltT table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
-#ltT th,#ltT td{padding:0;border-bottom:1px solid var(--line);background:var(--card)}#ltT button{width:100%;min-height:36px;border:0;border-radius:0;background:transparent;padding:2px 8px;font-size:15px;text-align:right}#ltT thead button{font-size:13px;line-height:1.2;color:var(--mute);min-height:42px}#ltT thead small{display:block;max-width:7.5em;margin-left:auto;overflow:hidden;text-overflow:ellipsis;font-size:11px}
-#ltT thead th{position:sticky;top:0;z-index:2}#ltT tfoot td,#ltT tfoot th{position:sticky;bottom:0;z-index:2;border-top:1px solid var(--line);padding:8px;text-align:right;font-weight:700}#ltT tr>:first-child{position:sticky;left:0;z-index:1;border-right:1px solid var(--line)}#ltT thead tr>:first-child,#ltT tfoot tr>:first-child{z-index:3}
+#ltT th,#ltT td{padding:0;border-bottom:1px solid var(--line);background:var(--card)}#ltT button{width:100%;min-height:36px;border:0;border-radius:0;background:transparent;padding:var(--s2) var(--s8);font-size:var(--t14);text-align:right}#ltT thead button{font-size:var(--t14);line-height:1.2;color:var(--mute);min-height:44px}#ltT thead small{display:block;max-width:7.5em;margin-left:auto;overflow:hidden;text-overflow:ellipsis;font-size:var(--t12)}
+#ltT thead th{position:sticky;top:0;z-index:2}#ltT tfoot td,#ltT tfoot th{position:sticky;bottom:0;z-index:2;border-top:1px solid var(--line);padding:var(--s8);text-align:right;font-weight:700}#ltT tr>:first-child{position:sticky;left:0;z-index:1;border-right:1px solid var(--line)}#ltT thead tr>:first-child,#ltT tfoot tr>:first-child{z-index:3}
 /* タイム（f1）と差（f2）も固定。狭い画面では周の右、広い画面では右端。位置は pin が測る */
-#ltT .f1,#ltT .f2{position:sticky;z-index:1}#ltT thead .f1,#ltT thead .f2,#ltT tfoot .f1,#ltT tfoot .f2{z-index:3}#ltT .L .f1{left:var(--f1)}#ltT .L .f2{left:var(--f2);border-right:1px solid var(--line)}#ltT .R .f1{right:var(--f1);border-left:1px solid var(--line)}#ltT .R .f2{right:0}#ltT .L button{padding:2px 6px}
-#ltT thead [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}#ltT .top button{background:var(--good);color:light-dark(#fff,#06210f);font-weight:700}#ltT .now>*{background:light-dark(#e6ecf8,#2b3447)}#ltT .slow button{color:var(--mute)}#ltT .d button{color:var(--acc)}#ltT tfoot th{white-space:nowrap;font-size:13px}
-#ltG{border-top:1px solid var(--line);padding:8px 12px 10px}#ltG p{margin:0 0 4px}#ltC{display:block;width:100%;height:150px}
-@media(max-height:520px){#ltC{height:84px}#ltH{padding:5px 10px}#ltT{min-height:70px}}
-nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+#ltT .f1,#ltT .f2{position:sticky;z-index:1}#ltT thead .f1,#ltT thead .f2,#ltT tfoot .f1,#ltT tfoot .f2{z-index:3}#ltT .L .f1{left:var(--f1)}#ltT .L .f2{left:var(--f2);border-right:1px solid var(--line)}#ltT .R .f1{right:var(--f1);border-left:1px solid var(--line)}#ltT .R .f2{right:0}#ltT .L button{padding:var(--s2) var(--s8)}
+#ltT thead [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}#ltT .top button{background:var(--good);color:light-dark(#fff,#06210f);font-weight:700}#ltT .now>*{background:var(--sel)}#ltT .slow button{color:var(--mute)}#ltT .d button{color:var(--acc)}#ltT tfoot th{white-space:nowrap;font-size:var(--t14)}
+#ltG{border-top:1px solid var(--line);padding:var(--s8) var(--s12) var(--s12)}#ltG p{margin:0 0 var(--s4)}#ltC{display:block;width:100%;height:150px}
+@media(max-height:520px){#ltC{height:84px}#ltH{padding:var(--s4) var(--s12)}#ltT{min-height:70px}}
 /* iOS 26以降のホーム画面アプリは、画面上端の内容にぼかしをかける。
    上端に固定の不透明な帯（幅90%以上・高さ11px以上）があるとかからないため、帯を置いて内容をその下から始める */
 #edge{display:none}
 @media(orientation:portrait),(min-height:521px){
 .app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
-.app main{padding-top:12px}
+.app main{padding-top:var(--s12)}
 }
+/* ===== 配置（DESIGN.md） ===== */
+main{gap:var(--s8);padding:0 var(--s8) var(--s8)}#vid{margin:0 calc(-1*var(--s8));border-radius:0;background:#000}.panel{padding:var(--s12);gap:var(--s12)}#ops{padding:var(--s8);gap:var(--s8)}
+.scroll{padding:0}.scroll button{min-height:var(--tap);padding:0 var(--s12)}.steps{gap:var(--s4)!important}#ops .steps button,#ltB{min-height:var(--tap);padding:0 var(--s4)}#ltB{padding:0 var(--s12)}#bst button{padding:0 var(--s4)}
+.picks{gap:var(--s8)}.picks label{gap:var(--s4)}.picks select{padding:var(--s8);font-size:var(--t16)}#cnr .addM{background:var(--fill)}.nums{gap:var(--s8)}#mapctl{top:8px;right:8px}#map select{min-height:var(--tap);padding:var(--s8)}#brkB{padding:var(--s8) var(--s12)}#zoom{background:var(--fill)}nav.pages{margin:0}
+@container(max-width:230px){.nums{grid-template-columns:1fr 1fr;gap:var(--s8) var(--s4)}#bst button{padding:0;letter-spacing:-.04em}}
+@container(min-width:231px) and (max-width:520px){#gm{width:112px;height:112px}.gauges{grid-template-columns:minmax(128px,1fr) auto auto}}
+@media(min-width:600px){main{gap:var(--s12);padding:0 var(--s12) var(--s12)}#vid{margin:0 calc(-1*var(--s12))}#ops,.panel{padding:var(--s16)}}
+@media(min-width:600px) and (orientation:landscape){#vid{margin:0;border-radius:var(--r16)}main{padding-top:var(--s12)}#mapctl{top:auto}}
+@media(orientation:landscape) and (max-height:520px){.panel{padding:var(--s8);gap:var(--s4)}.scroll button,button,select{min-height:34px}.al button{min-height:30px}}
 </style>
 </head>
 <body>
@@ -171,14 +163,14 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
   <h2>動画とログの読み込み</h2>
   <section id="needBox" hidden><h3>共有された動画を見るのに必要なファイル</h3><ul class="need" id="needList"></ul><p class="small" id="needMsg"></p></section>
   <section><h3>① YouTubeの動画</h3><input type="text" id="url" placeholder="YouTubeのURLか、共有リンクを貼り付け" autocomplete="off" aria-label="YouTubeのURL"></section>
-  <section><h3>② 走行ログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）</h3><input type="file" id="fLog" multiple aria-label="走行ログ"><select id="sLog" aria-label="保存済みの走行から選ぶ" style="width:100%;margin-top:8px" hidden></select><p class="small" id="nLog"></p><p class="small">パソコンで吸い出した .bnx4 は、中の走行を1本選べます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
+  <section><h3>② 走行ログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）</h3><input type="file" id="fLog" multiple aria-label="走行ログ"><select id="sLog" aria-label="保存済みの走行から選ぶ" style="width:100%;margin-top:var(--s8)" hidden></select><p class="small" id="nLog"></p><p class="small">パソコンで吸い出した .bnx4 は、中の走行を1本選べます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
   <div class="ask" id="askLog" role="alert" hidden></div></section>
-  <section><h3>③ コース図・計測線・セクター情報（.pth .cln .sci、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図・計測線・セクター情報"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p>
+  <section><h3>③ コース図・計測線・セクター情報（.pth .cln .sci、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図・計測線・セクター情報"><div id="crsBox" style="display:grid;gap:var(--s8)"></div><p class="small" id="crsNote" role="status"></p>
   <p class="small">なくても使えますが、計測線はストレート上の仮の位置になります。</p></section>
   <p class="small" id="err" role="alert" style="color:var(--acc)"></p>
   <p class="small">ログとコース図はこの端末のブラウザに保存され、どこにも送信されません。「ログを消す」で消えるのは走行ログだけで、コース図と計測線は残ります。</p>
   <p class="small" id="offMsg" hidden></p>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><span></span><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
+  <div class="row" style="justify-content:space-between;margin-top:var(--s16)"><span></span><span class="row"><button id="wipe">ログを消す</button><button class="pri" id="done">閉じる</button></span></div>
 </dialog>
 <dialog id="lt" aria-labelledby="ltTl">
   <div id="ltH"><h2 id="ltTl">タイム表</h2><div class="al" role="group" aria-label="分け方"><button data-lt="c">コーナー</button><button data-lt="s">セクター</button></div><button id="ltX">閉じる</button></div>
@@ -198,7 +190,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 <dialog id="rcDlg">
   <h2>共有された動画を開きますか？</h2>
   <p id="rcText"></p>
-  <div class="row" style="justify-content:flex-end;margin-top:14px"><button id="rcNo">やめる</button><button class="pri" id="rcYes">開く</button></div>
+  <div class="row" style="justify-content:flex-end;margin-top:var(--s16)"><button id="rcNo">やめる</button><button class="pri" id="rcYes">開く</button></div>
 </dialog>
 <script src="common.js"></script>
 <script src="runlog.js"></script>
@@ -301,8 +293,8 @@ $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('lo
     // 幅の狭い画面では、タイムを先に置く
     const ord=(a,m,z)=>{z.forEach((c,i)=>c.classList.add('f'+(i+1)));return wide.matches?[a,...m,...z]:[a,...z,...m]},hd=(i,tx)=>{const h=cell('th',tx,()=>{li=i;draw()});h.scope='col';h.firstChild.setAttribute('aria-pressed',li===i);return h},
       name=(c,i)=>{const s=c.sec?'S'+c.sec:String(i+1),n=c.sec?c.n:(cornerLabel(L,CN,i).match(/（(.*)）$/)||[])[1],e=el('span',s);if(n)e.append(el('small',n));return e};
-    const t=el('table'),th=el('thead'),tb=el('tbody'),tf=el('tfoot'),r0=el('tr'),rz=el('tr'),c0=el('th');c0.append(el('span','周','small'));c0.style.padding='0 8px';
-    r0.append(...ord(c0,S.map((c,i)=>hd(i,name(c,i))),[hd(-1,'タイム'),(()=>{const h=el('th');h.append(el('span','差','small'));h.style.cssText='text-align:right;padding:0 8px';return h})()]));th.append(r0);
+    const t=el('table'),th=el('thead'),tb=el('tbody'),tf=el('tfoot'),r0=el('tr'),rz=el('tr'),c0=el('th');c0.append(el('span','周','small'));c0.style.padding='0 var(--s8)';
+    r0.append(...ord(c0,S.map((c,i)=>hd(i,name(c,i))),[hd(-1,'タイム'),(()=>{const h=el('th');h.append(el('span','差','small'));h.style.cssText='text-align:right;padding:0 var(--s8)';return h})()]));th.append(r0);
     for(const q of L.laps){const r=el('tr','',(ok.includes(q)?'':'slow')+(cur===q?' now':'')),top=(d,b)=>{if(b)d.className='top';return d},lp=go(()=>seekLog(q.s));
       const D=cell('td',q===L.best?'Best':'+'+(q.T-L.best.T).toFixed(2),lp);D.className=q===L.best?'top':'d';
       r.append(...ord(cell('th',String(q.n),lp,q.n+'周目へ'),S.map((c,i)=>top(cell('td',secTime(q,c).toFixed(2),go(()=>toCn(CN.indexOf(c),q.n))),B[i].n===q.n)),[top(cell('td',lapTm(q.T),lp),q===L.best),D]));tb.append(r)}
@@ -396,7 +388,7 @@ const drawMs=()=>{document.querySelector('.ms').hidden=!L||!L.more.length;press(
 function drawChart(lap,gh,cur){const q=canvas2d($('chart'));if(!q)return;const M=mk(),mm=METRIC[M],top=o=>o?o.p.reduce((a,p)=>p[M]>a?p[M]:a,0):0;const {g,w,h}=q,l=30,b=16,mx=M==='v'?Math.ceil(top(L.best)/20)*20+10:M==='thr'?104:(Math.max(top(L.best),top(lap),top(gh))/1000+.3)*1.6,X=m=>l+m/L.len*(w-l-6),Y=v=>h-b-v/mx*(h-b-6);
   if(loop&&lp>=0){g.globalAlpha=.12;g.fillStyle=C.ink;g.fillRect(X(CN[lp].a),4,X(CN[lp].b)-X(CN[lp].a),h-b-4);g.globalAlpha=1}
   gridY(g,l,w-6,Y,0,M==='rpm'?mx/1.6:mx,mm.st,C.line,C.mute);
-  g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',X(m),h-3);
+  g.textAlign='center';const st=[200,400,500,1000,2000].find(a=>X(a)-X(0)>=48)||5000;for(let m=st;m<L.len-40;m+=st)g.fillText(m+'m',Math.min(X(m),w-g.measureText(m+'m').width/2),h-3);
   for(const c of CN)if(c.sec)secLine(g,X(c.a),4,h-b,c,C.mute);
   for(const c of CN)if(c.memo)memoMark(g,X(c.m),h-b,4.5,C.ink,C.card);
   const at=a=>[X(a.m),Y(a[M]/mm.k)];if(gh)poly(g,gh.p,at,C.b,1.8);if(lap){poly(g,lap.p,at,C.acc,1.8);poly(g,[[X(cur.m),4],[X(cur.m),h-b]],p=>p,C.ink,1)}

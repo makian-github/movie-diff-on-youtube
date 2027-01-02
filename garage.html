@@ -9,49 +9,44 @@
 <meta name="apple-mobile-web-app-title" content="Log Garage">
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
+<link rel="stylesheet" href="design.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
-*{box-sizing:border-box;min-width:0;touch-action:manipulation}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-main{max-width:1080px;margin:0 auto;padding:0 10px 32px}
-button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
-button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--b);outline-offset:1px}
-p{margin:0}.small{font-size:14px;color:var(--mute)}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0}h1{font-size:20px;margin:0}.row{display:flex;flex-wrap:wrap;gap:8px}
-#msg{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px;overflow-wrap:anywhere}#msg.bad{border-color:var(--acc)}
-#need,#noCar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px;font-size:15px}#need button,#noCar button{flex:none}
-#empty,.none{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 16px;display:grid;gap:14px;justify-items:start}
-#list{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
-.crs{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.crs>header{padding:12px 12px 0 14px;align-items:flex-start}.crs h2{font-size:18px;margin:0;overflow-wrap:anywhere}.crs>header button{min-height:38px;padding:4px 10px;font-size:14px;flex:none}
-.pb{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;padding:0 14px 8px}.pb b{font-size:32px;font-variant-numeric:tabular-nums}
-#F{display:grid;gap:10px}#F>div{display:grid;gap:4px}#F label{font-size:14px;color:var(--mute)}#F input[type=date]{-webkit-appearance:none;appearance:none}
-.goR{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.goR:last-child{border-bottom:1px solid var(--line)}.goR>div{display:flex;gap:8px}.goR button{flex:1;padding:6px 4px;font-size:15px}
+main{max-width:1080px;margin:0 auto;padding:0 var(--s12) var(--s32)}
+header{display:flex;justify-content:space-between;align-items:center;gap:var(--s8);padding:var(--s12) 0}h1{font-size:var(--t20);margin:0}.row{display:flex;flex-wrap:wrap;gap:var(--s8)}
+#msg{padding:var(--s12) var(--s12);border-radius:var(--r16);background:var(--card);margin-bottom:var(--s12);overflow-wrap:anywhere}#msg.bad{box-shadow:inset 0 0 0 2px var(--acc)}
+#need,#noCar{display:flex;justify-content:space-between;align-items:center;gap:var(--s12);padding:var(--s8) var(--s8) var(--s8) var(--s12);border-radius:var(--r16);background:var(--card);margin-bottom:var(--s12);font-size:var(--t16)}#need button,#noCar button{flex:none}
+#empty,.none{background:var(--card);border-radius:var(--r16);padding:var(--s24) var(--s16);display:grid;gap:var(--s16);justify-items:start}
+#list{display:grid;gap:var(--s12);grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.crs{background:var(--card);border-radius:var(--r16);overflow:hidden}
+.crs>header{padding:var(--s12) var(--s12) 0 var(--s16);align-items:flex-start}.crs h2{font-size:var(--t20);margin:0;overflow-wrap:anywhere}.crs>header button{min-height:44px;padding:var(--s4) var(--s12);font-size:var(--t14);flex:none}
+.pb{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--s12);padding:0 var(--s16) var(--s8)}.pb b{font-size:var(--t34);font-variant-numeric:tabular-nums}
+#F{display:grid;gap:var(--s12)}#F>div{display:grid;gap:var(--s4)}#F label{font-size:var(--t14);color:var(--mute)}#F input[type=date]{-webkit-appearance:none;appearance:none}
+.goR{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:var(--s12);align-items:center;padding:var(--s8) 0;border-top:1px solid var(--line)}.goR:last-child{border-bottom:1px solid var(--line)}.goR>div{display:flex;gap:var(--s8)}.goR button{flex:1;padding:var(--s8) var(--s4);font-size:var(--t14)}
 /* 車の切り替え */
-.cars{display:flex;flex-wrap:wrap;gap:6px;padding:4px 14px 8px}.cars button{min-height:38px;padding:4px 12px;font-size:15px}.cars button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-.car{display:grid;gap:6px}#carL{display:grid;gap:14px;margin-top:12px;max-height:56vh;overflow:auto;padding:4px}#carL label{display:grid;gap:4px}
+.car{display:grid;gap:var(--s8)}#carL{display:grid;gap:var(--s16);margin-top:var(--s12);max-height:56vh;overflow:auto;padding:var(--s4)}#carL label{display:grid;gap:var(--s4)}
 .crs canvas{display:block;width:100%;height:120px}
-.run{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:10px 14px;align-items:center}
-.run.v{grid-template-columns:80px minmax(0,1fr) auto}.run img,.run i{display:block;width:80px;height:45px;object-fit:cover;border-radius:6px;background:var(--line);grid-row:1/4;align-self:start;margin-top:3px}
-.run b{font-size:20px;font-variant-numeric:tabular-nums;text-align:right}.run .small{grid-column:1/-1}.run.v .small{grid-column:2/-1}.run.top b{color:var(--good)}
-.ttl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:15px}
-.all{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:15px}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(480px,94vw)}dialog::backdrop{background:rgba(0,0,0,.55)}
-dialog h2{font-size:19px;margin:0 0 4px}dialog h3{font-size:15px;margin:16px 0 6px}dialog input,dialog select{width:100%;font-size:16px}
-.end{display:flex;justify-content:space-between;gap:8px;margin-top:18px}
-#runD .end{position:sticky;bottom:-16px;margin:12px -16px -16px;padding:10px 16px 14px;background:var(--card);border-top:1px solid var(--line)}
-.crs>header:has(+.run){padding-bottom:12px}
-nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
+.run{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--s12);width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:var(--s12) var(--s16);align-items:center}
+.run.v{grid-template-columns:80px minmax(0,1fr) auto}.run img,.run i{display:block;width:80px;height:45px;object-fit:cover;border-radius:var(--r8);background:var(--line);grid-row:1/4;align-self:start;margin-top:var(--s4)}
+.run b{font-size:var(--t20);font-variant-numeric:tabular-nums;text-align:right}.run .small{grid-column:1/-1}.run.v .small{grid-column:2/-1}.run.top b{color:var(--good)}
+.ttl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:var(--t16)}
+.all{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:var(--t16)}
+dialog h2{font-size:var(--t20);margin:0 0 var(--s4)}dialog h3{font-size:var(--t16);margin:var(--s16) 0 var(--s8)}dialog input,dialog select{width:100%;font-size:var(--t16)}
+.end{display:flex;justify-content:space-between;gap:var(--s8);margin-top:var(--s16)}
+#runD .end{position:sticky;bottom:-16px;margin:var(--s12) calc(-1*var(--s16)) calc(-1*var(--s16));padding:var(--s12) var(--s16) var(--s16);background:var(--card);border-top:1px solid var(--line)}
+.crs>header:has(+.run){padding-bottom:var(--s12)}
 /* ホーム画面から開くと、iOSが画面の上端をぼかす。上端に色の付いた帯を固定して防ぐ */
-.goalC{display:grid;gap:3px;width:100%;text-align:left;font-size:16px;padding:10px 14px}.goalI{border-top:1px solid var(--line);padding:12px 0}.goalT{display:grid;gap:2px;margin-bottom:8px}.goalT b{font-size:26px;line-height:1.25}
-.setG{display:grid;grid-template-columns:1fr 1fr;gap:8px}.setG label{display:grid!important;gap:2px!important;font-size:14px!important;color:var(--mute)}.setG input,.setG select{max-width:none!important;width:100%!important;height:auto!important;min-height:44px!important;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.setB{display:grid;gap:8px}.setB .row{display:flex;gap:8px;align-items:center}
 /* 周で分ける */
-#cutD{width:min(640px,96vw);padding:0;max-height:92dvh}#cutD[open]{display:flex;flex-direction:column}#cutD>*{padding:0 16px}#cutD h2{padding-top:16px}#cutL{overflow-y:auto;display:grid;gap:14px;padding:14px 16px!important}#cutD .end{margin:0;padding:10px 16px 14px;border-top:1px solid var(--line)}
-.sg{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:10px 12px;display:grid;gap:8px}.sg>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.lp{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
-.lp button{min-height:44px;padding:3px 2px;font-size:15px;line-height:1.2;font-variant-numeric:tabular-nums}.lp small{display:block;font-size:12px;color:var(--mute)}.lp .st{border:2px dashed var(--acc)}.lp .st small{color:var(--acc)}.lp .cut{background:var(--ink);color:var(--bg);border-color:var(--ink)}.lp .cut small{color:inherit}
-#edge{display:none}.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}.app main{padding-top:12px}
+#cutD{width:min(640px,96vw);padding:0;max-height:92dvh}#cutD[open]{display:flex;flex-direction:column}#cutD>*{padding:0 var(--s16)}#cutD h2{padding-top:var(--s16)}#cutL{overflow-y:auto;display:grid;gap:var(--s16);padding:var(--s16) var(--s16)!important}#cutD .end{margin:0;padding:var(--s12) var(--s16) var(--s16);border-top:1px solid var(--line)}
+.sg{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:var(--r12);padding:var(--s12) var(--s12);display:grid;gap:var(--s8)}.sg>div:first-child{display:flex;justify-content:space-between;gap:var(--s8);align-items:baseline}.lp{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:var(--s8)}
+.lp button{min-height:44px;padding:var(--s4) var(--s2);font-size:var(--t14);line-height:1.2;font-variant-numeric:tabular-nums}.lp small{display:block;font-size:var(--t12);color:var(--mute)}.lp .st{border:2px dashed var(--acc)}.lp .st small{color:var(--acc)}.lp .cut{background:var(--ink);color:var(--bg);border-color:var(--ink)}.lp .cut small{color:inherit}
+#edge{display:none}.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}.app main{padding-top:var(--s12)}
+/* ===== 配置（DESIGN.md） ===== */
+h1{font-size:var(--t34);line-height:1.2;padding:var(--s16) 0 var(--s12);letter-spacing:-.01em}main{max-width:1080px;padding:0 var(--pg) var(--s32)}
+#need{padding:var(--s8) var(--s16);margin:0 0 var(--s16);font-size:var(--t14);color:var(--mute);min-height:var(--tap)}#list{gap:var(--s16)}
+main>header{padding:0}.crs>header{padding:var(--s16) var(--s16) 0;align-items:center}.crs>header button{font-size:var(--t14)}.cars{padding:var(--s8) var(--s16)}.pb{padding:0 var(--s16) var(--s8)}
+.run{border:0;padding:var(--s12) var(--s16);box-shadow:inset 0 1px var(--line)}.crs>header:has(+.run){padding-bottom:var(--s16)}
+@media(max-width:599px){main>.row button{flex:1 1 100%}}
+@media(min-width:600px){#list{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}}
 </style>
 </head>
 <body>
@@ -63,25 +58,25 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;b
 <div id="noCar" hidden><span id="noCarT"></span><button id="noCarB">車を入れる</button></div>
 <div id="empty" hidden><p>走行をためておく場所です。1つの走行に、ログと動画のどちらか、または両方を付けられます。</p><p class="small">ほかのページで読み込んだログと、基準点を付けた動画は、自動でここに入ります。「追加」からまとめて入れることもできます。</p></div>
 <div id="list"></div>
-<div class="row" style="margin-top:16px"><button id="exp">全部を書き出す</button><button id="imp">書き出したファイルを読み込む</button></div>
-<p class="small" style="margin-top:8px">書き出したファイルを別の端末で読み込むと、今あるデータに足されます。走行の位置とコース図が入るので、人に見える場所には置かないでください。</p>
-<p class="small" style="margin-top:8px">天気を調べるために、コースのおよその位置と日付だけを <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--b)">Open-Meteo.com</a> に送ります。</p>
+<div class="row" style="margin-top:var(--s16)"><button id="exp">全部を書き出す</button><button id="imp">書き出したファイルを読み込む</button></div>
+<p class="small" style="margin-top:var(--s8)">書き出したファイルを別の端末で読み込むと、今あるデータに足されます。走行の位置とコース図が入るので、人に見える場所には置かないでください。</p>
+<p class="small" style="margin-top:var(--s8)">天気を調べるために、コースのおよその位置と日付だけを <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--b)">Open-Meteo.com</a> に送ります。</p>
 <p class="small" id="offMsg" hidden></p>
 <nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="diff.html">Diff Player</a><a href="log.html">Log Player</a><a href="day.html">Log Diff</a><a href="dual.html">Dual Player</a></nav>
 <input type="file" id="fAny" multiple hidden aria-label="ログを入れる">
 </main>
-<dialog id="addD" aria-labelledby="addH"><h2 id="addH">走行を追加</h2><div style="display:grid;gap:8px;margin-top:12px"><button class="pri" id="addF">ログのファイルを選ぶ</button><button id="addU">動画のURLだけで入れる</button></div><p class="small" style="margin-top:10px">ログは何本でもまとめて選べます。.bnx4 は中の走行が全部入ります。動画やログは、あとからでも付けられます。</p><div class="end"><span></span><button id="addX">やめる</button></div></dialog>
+<dialog id="addD" aria-labelledby="addH"><h2 id="addH">走行を追加</h2><div style="display:grid;gap:var(--s8);margin-top:var(--s12)"><button class="pri" id="addF">ログのファイルを選ぶ</button><button id="addU">動画のURLだけで入れる</button></div><p class="small" style="margin-top:var(--s12)">ログは何本でもまとめて選べます。.bnx4 は中の走行が全部入ります。動画やログは、あとからでも付けられます。</p><div class="end"><span></span><button id="addX">やめる</button></div></dialog>
 <dialog id="runD" aria-labelledby="runT">
   <h2 id="runT"></h2><p class="small" id="runS" style="overflow-wrap:anywhere"></p>
   <div id="runO"><h3>開く</h3><div class="go" id="runB"></div><h3>この走行の情報</h3></div>
   <div id="F"></div>
-  <p id="runE" role="alert" style="color:var(--acc);margin-top:8px" hidden></p>
+  <p id="runE" role="alert" style="color:var(--acc);margin-top:var(--s8)" hidden></p>
   <div class="end"><button id="runDel">消す</button><button id="runX">やめる</button><button class="pri" id="runOk">保存</button></div>
 </dialog>
 <dialog id="carD" aria-labelledby="carH"><h2 id="carH">車を入れる</h2><p class="small">日とコースごとにまとめて入れます。1本だけ違うときは、あとで一覧からその走行を押すと直せます。</p><div id="carL"></div><div class="end"><button id="carX">やめる</button><button class="pri" id="carOk">保存</button></div></dialog>
 <dialog id="cutD" aria-labelledby="cutH"><h2 id="cutH">周で分ける</h2><p class="small" id="cutT"></p><div id="cutL"></div><p id="cutE" role="alert" style="color:var(--acc)" hidden></p><div class="end"><button id="cutX">やめる</button><button class="pri" id="cutOk"></button></div></dialog>
-<dialog id="nmD" aria-labelledby="nmT"><h2 id="nmT">コースの名前</h2><input type="text" id="nmI" maxlength="40" aria-label="コースの名前"><p class="small" style="margin-top:6px">空にすると、コース図のファイル名に戻ります。</p><div class="end"><button id="nmX">やめる</button><button class="pri" id="nmOk">保存</button></div></dialog>
-<dialog id="outD" aria-labelledby="outH"><h2 id="outH">書き出し</h2><p id="outT" role="status"></p><div class="row" style="margin-top:14px"><button class="pri" id="outS" hidden>共有…</button><button id="outF" hidden>この端末に保存</button></div><div class="end"><span></span><button id="outX">閉じる</button></div></dialog>
+<dialog id="nmD" aria-labelledby="nmT"><h2 id="nmT">コースの名前</h2><input type="text" id="nmI" maxlength="40" aria-label="コースの名前"><p class="small" style="margin-top:var(--s8)">空にすると、コース図のファイル名に戻ります。</p><div class="end"><button id="nmX">やめる</button><button class="pri" id="nmOk">保存</button></div></dialog>
+<dialog id="outD" aria-labelledby="outH"><h2 id="outH">書き出し</h2><p id="outT" role="status"></p><div class="row" style="margin-top:var(--s16)"><button class="pri" id="outS" hidden>共有…</button><button id="outF" hidden>この端末に保存</button></div><div class="end"><span></span><button id="outX">閉じる</button></div></dialog>
 <script src="common.js"></script>
 <script src="runlog.js"></script>
 <script src="racechrono.js"></script>
@@ -116,7 +111,7 @@ function card(g){
   if(cs.length>1||cs[0]){const w=el('div','','cars');for(const c of cs){const q=el('button',(c||'車が未設定')+'（'+g.E.filter(e=>e.car===c).length+'本）');q.setAttribute('aria-pressed',c===now);q.onclick=()=>{view[k]=c;draw()};w.append(q)}s.append(w)}
   if(!g.none){const p=el('div','','pb');if(g.best)p.append(el('b',tm(g.best.best)),el('span','自己ベスト'+(g.best.abs==null?'':'　'+dy(g.best.abs)),'small'));else p.append(el('span',R.some(e=>e.best)?'ドライバーを「自分」にした走行が、自己ベストに入ります':'周回が見つかった走行はありません','small'));s.append(p);
     if(g.R.length>1){const c=el('canvas');c.setAttribute('role','img');c.setAttribute('aria-label','走行ごとのベストタイムの推移。自己ベストは '+tm(g.best.best)+'秒');g.c=c;s.append(c)}}
-  const gc=g.runs&&goalCard({la:g.la,lo:g.lo,len:g.len},now,goalRec(g,now)||goalRec(g,''),draw);if(gc){const w=el('div');w.style.padding='0 14px 12px';w.append(gc);s.append(w)}
+  const gc=g.runs&&goalCard({la:g.la,lo:g.lo,len:g.len},now,goalRec(g,now)||goalRec(g,''),draw);if(gc){const w=el('div');w.style.padding='0 var(--s16) var(--s12)';w.append(gc);s.append(w)}
   const all=open.has(k)||R.length<=SHOW+1;for(const e of all?R:R.slice(0,SHOW))s.append(row(e,!g.none&&e===g.best));
   if(!all){const a=el('button','すべて表示（'+R.length+'本）','all');a.onclick=()=>{open.add(k);draw()};s.append(a)}
   return s}
@@ -222,7 +217,7 @@ async function openCut(e){
   $('cutOk').onclick=async()=>{if(S.length<2)return;$('cutOk').disabled=true;let u=null;try{u=await garage.split(e.m.id,S.map(({from,box},i)=>({from,drv:box.value()||(i+1)+'人目'})))}catch(x){}$('cutOk').disabled=false;
     if(!u){$('cutE').textContent='分けられませんでした。1人分が短すぎるか、端末の空き容量が足りません。';$('cutE').hidden=false;return}
     $('cutD').close();await draw();say(S.length+'本に分けました。自己ベストに入るのは、ドライバーが「自分」の走行だけです。');
-    const b=el('button','元に戻す');b.style.marginLeft='8px';b.onclick=async()=>{b.disabled=true;const ok=await garage.unsplit(u);await draw();say(ok?'元の1本に戻しました。':'元に戻せませんでした。',!ok)};$('msg').append(b);$('msg').scrollIntoView({block:'nearest'})};
+    const b=el('button','元に戻す');b.style.marginLeft='var(--s8)';b.onclick=async()=>{b.disabled=true;const ok=await garage.unsplit(u);await draw();say(ok?'元の1本に戻しました。':'元に戻せませんでした。',!ok)};$('msg').append(b);$('msg').scrollIntoView({block:'nearest'})};
   $('runD').close();$('cutD').showModal();$('cutL').scrollTop=0}
 $('cutX').onclick=()=>$('cutD').close();
 $('runX').onclick=()=>$('runD').close();$('runD').onclose=()=>garage.busy.then(draw);

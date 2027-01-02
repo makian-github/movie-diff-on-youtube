@@ -10,26 +10,19 @@
 <meta name="apple-mobile-web-app-title" content="Diff Player">
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
+<link rel="stylesheet" href="design.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
-*{box-sizing:border-box;min-width:0}
 /* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
-html,body,header,main,.pane,.sync,.row,.marks,.pick,dialog,button,select,label{touch-action:manipulation}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-h1{font-size:18px;margin:0 auto 0 0}
-button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
-button{cursor:pointer}button:active{transform:translateY(1px)}
-button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
-main{max-width:1900px;margin:0 auto;padding:12px}
-.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+header{padding:var(--s12) var(--s16);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:var(--s8);align-items:center}
+h1{font-size:var(--t20);margin:0 auto 0 0}
+main{max-width:1900px;margin:0 auto;padding:var(--s12)}
+.grid{display:grid;gap:var(--s12);grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .grid.v{grid-template-columns:minmax(0,1fr);max-width:1100px;margin:0 auto}
 @media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
-.pane{container-type:inline-size;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;border-top:4px solid var(--acc)}
-.pane.b{border-top-color:var(--b)}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.pane{container-type:inline-size;background:var(--card);border-radius:var(--r16);padding:var(--s12)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s8);align-items:center;margin:var(--s8) 0}
 .row input[type=text]{flex:1 1 200px}
-.body{display:grid;gap:8px;grid-template-columns:170px minmax(0,1fr);align-items:start}
+.body{display:grid;gap:var(--s8);grid-template-columns:170px minmax(0,1fr);align-items:start}
 .b .body{grid-template-columns:minmax(0,1fr) 170px}
 .b .marks{order:2}
 @container (max-width:680px){
@@ -39,73 +32,71 @@ main{max-width:1900px;margin:0 auto;padding:12px}
 .marks ol{flex-direction:row;flex-wrap:wrap;max-height:30vh}
 .marks li{flex:0 1 auto}
 .marks .go{flex:none}
-.pane button,.pane input{padding:6px 9px}
+.pane button,.pane input{padding:var(--s8) var(--s8)}
 }
-.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r8);overflow:hidden}
 .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.marks{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:6px;max-height:60vh}
-.marks .add{width:100%;font-weight:700;border-color:var(--acc);color:var(--acc)}
-.b .marks .add{border-color:var(--b);color:var(--b)}
-.marks ol{list-style:none;margin:0;padding:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
-.marks li{display:flex;align-items:center;gap:4px;border-radius:6px;padding:2px}
-.marks li.on{background:color-mix(in srgb,var(--acc) 22%,transparent)}
-.b .marks li.on{background:color-mix(in srgb,var(--b) 22%,transparent)}
-.marks .go{flex:1;text-align:left;padding:4px 6px;min-height:36px;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.25}
-.marks .go small{display:block;color:var(--mute);font-size:12px}
-.marks .del{min-height:36px;padding:4px 8px;font-size:14px;color:var(--mute)}
-.marks .tbl{font-size:14px;min-height:36px;padding:4px 8px}
-.marks .clr{font-size:13px;min-height:32px;padding:4px 8px;color:var(--mute)}
-.empty{font-size:12px;color:var(--mute);margin:0}
+.marks{border-radius:var(--r16);padding:var(--s8);display:flex;flex-direction:column;gap:var(--s8);max-height:60vh}
+.marks .add{width:100%;font-weight:700;color:var(--b)}
+.b .marks .add{color:var(--acc)}
+.marks ol{list-style:none;margin:0;padding:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s4)}
+.marks li{display:flex;align-items:center;gap:var(--s4);border-radius:var(--r8);padding:var(--s2)}
+.marks li.on{background:color-mix(in srgb,var(--b) 22%,transparent)}
+.b .marks li.on{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+.marks .go{flex:1;text-align:left;padding:var(--s4) var(--s8);min-height:36px;font-size:var(--t14);font-variant-numeric:tabular-nums;line-height:1.25}
+.marks .go small{display:block;color:var(--mute);font-size:var(--t12)}
+.marks .del{min-height:36px;padding:var(--s4) var(--s8);font-size:var(--t14);color:var(--mute)}
+.marks .tbl{font-size:var(--t14);min-height:36px;padding:var(--s4) var(--s8)}
+.marks .clr{font-size:var(--t14);min-height:32px;padding:var(--s4) var(--s8);color:var(--mute)}
+.empty{font-size:var(--t12);color:var(--mute);margin:0}
 .t{font-variant-numeric:tabular-nums;font-weight:700}
-.small{font-size:13px;color:var(--mute)}
-.sync{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px}
-.sync h2{font-size:15px;margin:0 0 4px}
+.sync{background:var(--card);border-radius:var(--r16);padding:var(--s12);margin-top:var(--s12)}
+.sync h2{font-size:var(--t16);margin:0 0 var(--s4)}
 .lbl{font-weight:700;width:1.4em;text-align:center}
-.tog{font-size:14px;min-height:36px;padding:4px 10px;color:var(--mute)}
+.tog{font-size:var(--t14);min-height:36px;padding:var(--s4) var(--s12);color:var(--mute)}
 .closed .ctl{display:none}
-.mm{flex-wrap:nowrap!important;overflow-x:auto}.mm button{flex:none;font-size:15px}.mm small{display:block;font-size:12px;color:var(--mute)}.mm .addM{border-style:dashed}.compact .mm.none{display:none}.compact .mm button{min-height:34px;padding:3px 8px;font-size:14px}
+.mm{flex-wrap:nowrap!important;overflow-x:auto}.mm button{flex:none;font-size:var(--t14)}.mm small{display:block;font-size:var(--t12);color:var(--mute)}.compact .mm.none{display:none}.compact .mm button{min-height:34px;padding:var(--s4) var(--s8);font-size:var(--t14)}
 /* A・Bの基準点を選ぶ欄と、頭出し */
-.pick{display:flex;gap:4px;align-items:center;flex:1 1 260px;max-width:420px}.pick b{color:var(--acc);width:1.1em;text-align:center}.pick.b b{color:var(--b)}.pick select{flex:1;width:0;font-variant-numeric:tabular-nums}.pick button{flex:none}
-button:disabled,select:disabled{opacity:.45;cursor:default}
+.pick{display:flex;gap:var(--s4);align-items:center;flex:1 1 260px;max-width:420px}.pick b{color:var(--b);width:1.1em;text-align:center}.pick.b b{color:var(--acc)}.pick select{flex:1;width:0;font-variant-numeric:tabular-nums}.pick button{flex:none}
 .only-c{display:none}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(560px,94vw)}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-dialog h3{font-size:16px;margin:0 0 6px}
-dialog h3+p{margin:0 0 6px}
-dialog textarea{width:100%;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
-dialog section{margin-bottom:14px}
-.banner{display:none;background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:10px;margin-bottom:10px}
+dialog h3{font-size:var(--t16);margin:0 0 var(--s8)}
+dialog h3+p{margin:0 0 var(--s8)}
+dialog textarea{width:100%;font-family:ui-monospace,monospace;resize:vertical}
+.banner{display:none;background:var(--card);border:2px solid var(--acc);border-radius:var(--r12);padding:var(--s12);margin-bottom:var(--s12)}
 .banner.show{display:block}
 /* コンパクト表示（スマホ向け：動画2本＋操作パネルを1画面に） */
 body.compact header,.compact .pane>.row:first-child,.compact .marks,.compact .ctl,.compact .tog,.compact .sync h2,.compact #info{display:none}
-body.compact .only-c{display:inline-flex}
-body.compact main{height:100dvh;display:flex;flex-direction:column;padding:4px;gap:4px}
-.compact .grid,.compact .grid.v{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:4px;max-width:none;margin:0;width:100%}
+body.compact .only-c{display:inline-flex;align-items:center}
+body.compact main{height:100dvh;display:flex;flex-direction:column;padding:var(--s4);gap:var(--s4)}
+.compact .grid,.compact .grid.v{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:var(--s4);max-width:none;margin:0;width:100%}
 @media(orientation:landscape){.compact .grid,.compact .grid.v{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.compact .pane{display:flex;flex-direction:column;min-height:0;padding:3px;border-top-width:3px;border-radius:8px}
+.compact .pane{display:flex;flex-direction:column;min-height:0;padding:var(--s4);border-radius:var(--r8)}
 .compact .body{flex:1;min-height:0;display:flex;align-items:stretch}
-.compact .vid{flex:1;aspect-ratio:auto;min-height:0;border-radius:6px}
-.compact .pane>.row{margin:2px 0 0;min-height:0}
-.compact .t{font-size:13px}
+.compact .vid{flex:1;aspect-ratio:auto;min-height:0;border-radius:var(--r8)}
+.compact .pane>.row{margin:var(--s2) 0 0;min-height:0}
+.compact .t{font-size:var(--t14)}
 .compact .t::before{content:attr(data-l)}
-.compact .sync{margin:0;padding:6px;border-radius:8px}
-.compact .sync .row{margin:3px 0;gap:4px;flex-wrap:nowrap;overflow-x:auto}
-.compact .sync button,.compact .sync select{min-height:34px;padding:4px 7px;font-size:14px;flex:none}
-.compact .sync label{white-space:nowrap;display:flex;align-items:center;gap:4px;flex:none}
+.compact .sync{margin:0;padding:var(--s8);border-radius:var(--r8)}
+.compact .sync .row{margin:var(--s4) 0;gap:var(--s4);flex-wrap:nowrap;overflow-x:auto}
+.compact .sync button,.compact .sync select{min-height:34px;padding:var(--s4) var(--s8);font-size:var(--t14);flex:none}
+.compact .sync label{white-space:nowrap;display:flex;align-items:center;gap:var(--s4);flex:none}
 .compact .sync .row>span.small{display:none}
-.compact .sync .picks{flex-wrap:wrap}.compact .pick{flex:1 1 150px}.compact .pick{gap:3px}.compact .pick b{width:.9em}.compact .sync .pick select{flex:1;width:0;padding:4px 0 4px 3px;font-size:13px}.compact .sync .pick button{padding:4px 5px;font-size:13px}.compact .sync .chk{font-size:13px}
+.compact .sync .picks{flex-wrap:wrap}.compact .pick{flex:1 1 150px}.compact .pick{gap:var(--s4)}.compact .pick b{width:.9em}.compact .sync .pick select{flex:1;width:0;padding:var(--s4) 0 var(--s4) var(--s4);font-size:var(--t14)}.compact .sync .pick button{padding:var(--s4) var(--s4);font-size:var(--t14)}.compact .sync .chk{font-size:var(--t14)}
 @media(orientation:landscape){.compact .sync .picks{flex-wrap:nowrap}}
-label.chk{display:flex;align-items:center;gap:6px;font-size:14px}
+label.chk{display:flex;align-items:center;gap:var(--s8);font-size:var(--t14)}
 label.chk input{min-height:auto;width:18px;height:18px}
-nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
-.pages{margin:4px 12px 16px}body.compact .pages{margin:4px 4px 12px}
+.pages{margin:var(--s4) var(--s12) var(--s16)}body.compact .pages{margin:var(--s4) var(--s4) var(--s12)}
 /* iOS 26以降のホーム画面アプリで、画面上端がぼやけるのを防ぐ帯（log.html と同じ） */
 #edge{display:none}
 @media(orientation:portrait),(min-height:521px){
 .app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
-.app body:not(.compact){padding-top:12px}
-.app body.compact main{padding-top:12px}
+.app body:not(.compact){padding-top:var(--s12)}
+.app body.compact main{padding-top:var(--s12)}
 }
+/* ===== 配置（DESIGN.md） ===== */
+/* AとBの色は、Dual Player と同じ（A＝青、B＝赤） */
+body>header{flex-wrap:nowrap;overflow-x:auto;border:0;padding:var(--s12) var(--pg)}header h1{font-size:var(--t20);flex:none;white-space:nowrap}header button{flex:none;font-size:var(--t14)}main{padding:0 var(--pg) var(--s16)}.grid{gap:var(--s16)}
+.pane{padding:var(--s12);border:0;box-shadow:inset 0 0 0 2px var(--b)}.pane.b{box-shadow:inset 0 0 0 2px var(--acc)}.marks{padding:0}.sync{padding:var(--s16);margin-top:var(--s16)}.sync h2{font-size:var(--t20)}.row button{font-size:var(--t14)}.pages{margin:0;padding:0 var(--pg) var(--s24)}
 </style>
 </head>
 <body>
@@ -120,7 +111,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 </header>
 <main>
 <div class="banner" id="impBanner">
-  <p style="margin:0 0 8px" id="impText"></p>
+  <p style="margin:0 0 var(--s8)" id="impText"></p>
   <div class="row"><button class="pri" id="impYes">読み込む</button><button id="impNo">やめる</button></div>
 </div>
 <div class="grid" id="grid">

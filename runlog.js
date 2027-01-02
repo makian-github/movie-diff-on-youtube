@@ -48,10 +48,10 @@ const hm=t=>{const w=new Date(t*1000);return w.getHours()+':'+String(w.getMinute
 // どの走行を使うかを選ぶ画面。やめたら null
 const askRun=(name,runs)=>new Promise(done=>{
   const mk=(t,x,css)=>{const e=document.createElement(t);if(x)e.textContent=x;if(css)e.style.cssText=css;return e},g=mk('dialog');g.id='runDlg';g.setAttribute('aria-labelledby','runH');
-  const h=mk('h2','どの走行を使いますか？');h.id='runH';const ls=mk('div','','display:grid;gap:8px;max-height:60vh;overflow:auto;margin:12px 0');let last='',out=null;
-  for(const r of [...runs].reverse()){const w=new Date(r.when*1000),dt=w.getFullYear()+'年'+md(r.when);if(dt!==last)ls.append(mk('h3',dt,'margin:6px 0 0'));last=dt;
-    const b=mk('button','','display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;flex:none');b.append(mk('b',hm(r.when)+'〜'+hm(r.end)),mk('span',Math.max(1,Math.round((r.end-r.when)/60))+'分　最高'+Math.round(r.top)+'km/h','font-size:14px;font-weight:400'));b.onclick=()=>{out=r;g.close()};ls.append(b)}
-  const no=mk('button','やめる');no.onclick=()=>g.close();g.append(h,mk('p','「'+name+'」には'+runs.length+'本の走行が入っています。','margin:0;font-size:14px'),ls,no);
+  const h=mk('h2','どの走行を使いますか？');h.id='runH';const ls=mk('div','','display:grid;gap:var(--s8);max-height:60vh;overflow:auto;margin:var(--s12) 0');let last='',out=null;
+  for(const r of [...runs].reverse()){const w=new Date(r.when*1000),dt=w.getFullYear()+'年'+md(r.when);if(dt!==last)ls.append(mk('h3',dt,'margin:var(--s8) 0 0'));last=dt;
+    const b=mk('button','','display:flex;justify-content:space-between;align-items:center;gap:var(--s12);width:100%;min-height:48px;text-align:left;flex:none');b.append(mk('b',hm(r.when)+'〜'+hm(r.end)),mk('span',Math.max(1,Math.round((r.end-r.when)/60))+'分　最高'+Math.round(r.top)+'km/h','font-size:var(--t14);font-weight:400'));b.onclick=()=>{out=r;g.close()};ls.append(b)}
+  const no=mk('button','やめる');no.onclick=()=>g.close();g.append(h,mk('p','「'+name+'」には'+runs.length+'本の走行が入っています。','margin:0;font-size:var(--t14)'),ls,no);
   g.onclose=()=>{g.remove();done(out)};document.body.append(g);g.showModal()});
 // 一緒に選んだ RaceChrono と時間帯が重なる走行が1つだけなら、聞かずにそれを使う
 async function chooseRun(name,runs,mates){

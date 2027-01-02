@@ -9,118 +9,105 @@
 <meta name="apple-mobile-web-app-title" content="Log Diff">
 <meta name="theme-color" content="#141414">
 <script>if(navigator.standalone===true||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('app')</script>
+<link rel="stylesheet" href="design.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#595959,#b0b0b0);--line:light-dark(#d5d5d5,#3a3a3a);--acc:light-dark(#d5341c,#f0583f);--on:light-dark(#fff,#1a0a07);--b:light-dark(#1f5fd0,#6b9cff);--good:light-dark(#1b7a38,#55c983)}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-/* ダブルタップでの拡大だけを止める（2本指での拡大とスクロールは残す） */
-*{touch-action:manipulation}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-main{max-width:640px;margin:0 auto;padding:0 10px 32px}
-button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
-button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:1px}
-.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:grid;gap:8px}
-.pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pk>div{display:grid;gap:2px}.pk span.lb{font-size:13px;color:var(--mute)}
-.pk button{width:100%;padding:6px 8px;border-width:2px;text-align:left;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
-#pkA{border-color:var(--b)}#pkB{border-color:var(--acc)}
+main{max-width:640px;margin:0 auto;padding:0 var(--s12) var(--s32)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:var(--s8) 0;display:grid;gap:var(--s8)}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:var(--s8)}
+.pk>div{display:grid;gap:var(--s2)}.pk span.lb{font-size:var(--t14);color:var(--mute)}
+.pk button{width:100%;padding:var(--s8) var(--s8);text-align:left;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
 #pl{padding:0;max-height:80dvh;overflow:hidden;width:min(400px,92vw)}#pl[open]{display:flex;flex-direction:column}
-#plH{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line);font-weight:700}
-#plL{overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
-#plL h3{font-size:14px;color:var(--mute);padding:12px 16px 4px}
-#plL button{display:grid;grid-template-columns:1.4em 4em 5.6em 1fr;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 16px;font-size:18px;font-variant-numeric:tabular-nums;align-items:center}
-#plL button span:nth-child(2),#plL button span:nth-child(3){text-align:right}#plL button span:nth-child(4){padding-left:16px;color:var(--mute);font-size:16px}
-#plL button[aria-pressed=true]{background:light-dark(#e6ecf8,#2b3447);font-weight:700}
-nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}nav.pages a{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);text-decoration:none;font-size:15px}
-#map{position:relative;height:clamp(190px,31dvh,320px);background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#plH{display:flex;justify-content:space-between;align-items:center;padding:var(--s12) var(--s12) var(--s12) var(--s16);border-bottom:1px solid var(--line);font-weight:700}
+#plL{overflow-y:auto;overscroll-behavior:contain;padding-bottom:var(--s8)}
+#plL h3{font-size:var(--t14);color:var(--mute);padding:var(--s12) var(--s16) var(--s4)}
+#plL button{display:grid;grid-template-columns:1.4em 4em 5.6em 1fr;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:var(--s8) var(--s16);font-size:var(--t20);font-variant-numeric:tabular-nums;align-items:center}
+#plL button span:nth-child(2),#plL button span:nth-child(3){text-align:right}#plL button span:nth-child(4){padding-left:var(--s16);color:var(--mute);font-size:var(--t16)}
+#plL button[aria-pressed=true]{background:var(--sel);color:var(--ink);font-weight:700}
+#map{position:relative;height:clamp(190px,31dvh,320px);background:var(--card);border-radius:var(--r16);overflow:hidden}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
-#sum{position:absolute;left:10px;top:4px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
-#mt{position:absolute;right:8px;top:8px;display:flex;gap:6px}#tv{min-height:42px;padding:4px 10px;font-size:15px}
-#views{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}#views button{border:0;border-radius:0;min-height:40px;padding:4px 11px;font-size:15px}
-/* 切り替えボタンの、押してある側 */
-:is(#tv,#mode button,#views button,.al button)[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-#spd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 6px 2px}#spd canvas{width:100%;height:92px;display:block;touch-action:pan-y;cursor:ew-resize}
+#sum{position:absolute;left:10px;top:4px;font-size:var(--t28);font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+#mt{position:absolute;right:8px;top:8px;display:flex;gap:var(--s8)}#tv{min-height:44px;padding:var(--s4) var(--s12);font-size:var(--t16)}
+#spd{background:var(--card);border-radius:var(--r16);padding:var(--s4) var(--s8) var(--s2)}#spd canvas{width:100%;height:92px;display:block;touch-action:pan-y;cursor:ew-resize}
 #spd.rpm:not(.off) canvas{height:124px}
 #spd.off canvas{opacity:.55;cursor:default;height:64px}#spd.off .spH,#spd.off .ms{display:none}
-.ms{margin:2px 0 4px}.ms button{flex:1;padding:2px 4px}
+.ms{margin:var(--s2) 0 var(--s4)}.ms button{flex:1;padding:var(--s2) var(--s4)}
 .more canvas{touch-action:pan-y;cursor:ew-resize}
-.spH{display:flex;justify-content:space-between;align-items:center;gap:8px}.al{display:flex;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden}.al button{border:0;border-radius:0;min-height:36px;padding:2px 12px;font-size:14px}
-.cur{font-size:14px;display:flex;gap:9px;padding:0 4px;min-height:21px;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}.cur b{font-weight:700}
+.spH{display:flex;justify-content:space-between;align-items:center;gap:var(--s8)}
+.cur{font-size:var(--t14);display:flex;gap:var(--s8);padding:0 var(--s4);min-height:21px;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}.cur b{font-weight:700}
 @media(max-height:560px){.top{position:static}#map{height:240px}}
-#mode{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding-top:8px}#mode button{padding:6px 4px;font-size:15px}
-#zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px}#zoom button{border:0;background:transparent;width:46px;padding:0;font-size:22px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.2em;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
-h1{font-size:17px;margin:0}.lhR{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 6px}.lhR button{min-height:38px;padding:4px 12px;font-size:15px;flex:none}
-textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;resize:vertical}#tellT{font:12px/1.45 ui-monospace,monospace}
-.item{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
-.item.on{border:2px solid var(--ink)}
-.hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:12px;align-items:baseline}
-.hd b{font-size:18px;overflow-wrap:anywhere}.hd .d{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
-.item.memo{border-style:dashed}.item.memo .hd b{font-size:16px}.item.memo .hd .d{font-size:20px}
-.bar{grid-column:1/-1;height:7px;border-radius:4px;background:var(--line)}.bar i{display:block;height:7px;border-radius:4px}
-.why{grid-column:1/-1;font-size:16px;color:var(--ink)}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;background:var(--card);border-radius:var(--r12)}#zoom button{border:0;background:transparent;width:46px;padding:0;font-size:var(--t20);line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.2em;text-align:center;font-size:var(--t16);font-variant-numeric:tabular-nums}
+h1{font-size:var(--t16);margin:0}.lhR{display:flex;justify-content:space-between;align-items:center;gap:var(--s8);margin:var(--s8) 0 var(--s8)}.lhR button{min-height:44px;padding:var(--s4) var(--s12);font-size:var(--t14);flex:none}
+#tellT{font:var(--t12)/1.45 ui-monospace,monospace}
+.item{background:var(--card);border-radius:var(--r16);margin-bottom:var(--s8);overflow:hidden}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4) var(--s12);width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:var(--s12);align-items:baseline}
+.hd b{font-size:var(--t20);overflow-wrap:anywhere}.hd .d{font-size:var(--t20);font-weight:700;font-variant-numeric:tabular-nums}
+.item.memo .hd b{font-size:var(--t16)}.item.memo .hd .d{font-size:var(--t20)}
+.bar{grid-column:1/-1;height:7px;border-radius:var(--r8);background:var(--line)}.bar i{display:block;height:7px;border-radius:var(--r8)}
+.why{grid-column:1/-1;font-size:var(--t16);color:var(--ink)}
 .bad{color:var(--acc)}.good{color:var(--good)}
-.more{padding:0 12px 12px;display:grid;gap:8px}.more canvas{width:100%;height:130px;display:block}
+.more{padding:0 var(--s12) var(--s12);display:grid;gap:var(--s8)}.more canvas{width:100%;height:130px;display:block}
 /* 摩擦円 */
-.fc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:10px}.more .fc canvas{height:clamp(190px,22vw,250px);cursor:default;touch-action:auto}.fc>div,.fc>div>div{display:grid;gap:6px}.fc>div>div{gap:2px}.fcV{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
-.small{font-size:14px;color:var(--mute);margin:0}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.empty{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 16px;display:grid;gap:14px;justify-items:start;margin-top:12px}
+.fc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s12);align-items:center;border-top:1px solid var(--line);padding-top:var(--s12)}.more .fc canvas{height:clamp(190px,22vw,250px);cursor:default;touch-action:auto}.fc>div,.fc>div>div{display:grid;gap:var(--s8)}.fc>div>div{gap:var(--s2)}.fcV{font-size:var(--t20);font-weight:700;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:var(--s8);align-items:center}
+.empty{background:var(--card);border-radius:var(--r16);padding:var(--s24) var(--s16);display:grid;gap:var(--s16);justify-items:start;margin-top:var(--s12)}
 .empty p{margin:0}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(560px,94vw)}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-dialog h2{font-size:19px;margin:0 0 12px}dialog h3{font-size:16px;margin:0}
-dialog section{display:grid;gap:6px;margin-bottom:18px}
-dialog input{width:100%;font-size:16px}
-.st{font-size:15px;overflow-wrap:anywhere;margin:0}
-.crsPick{display:grid;gap:2px;font-size:14px;color:var(--mute)}.crsPick select{width:100%;font-size:16px}
-.crsList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.crsList li{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}.crsList button{flex:none}summary{cursor:pointer;padding:8px 0}
-#err{color:var(--acc);margin:0 0 10px;font-weight:600}#err:empty{display:none}
-a{color:var(--b)}
-.goalC{display:grid;gap:3px;width:100%;text-align:left;font-size:16px;padding:10px 14px}.goalI{border-top:1px solid var(--line);padding:12px 0}.goalT{display:grid;gap:2px;margin-bottom:8px}.goalT b{font-size:26px;line-height:1.25}
-.setG{display:grid;grid-template-columns:1fr 1fr;gap:8px}.setG label{display:grid!important;gap:2px!important;font-size:14px!important;color:var(--mute)}.setG input,.setG select{max-width:none!important;width:100%!important;height:auto!important;min-height:44px!important;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.setB{display:grid;gap:8px}.setB .row{display:flex;gap:8px;align-items:center}
+dialog h2{font-size:var(--t20);margin:0 0 var(--s12)}dialog h3{font-size:var(--t16);margin:0}
+dialog input{width:100%;font-size:var(--t16)}
+.st{font-size:var(--t16);overflow-wrap:anywhere;margin:0}
+#err{color:var(--acc);margin:0 0 var(--s12);font-weight:600}#err:empty{display:none}
 #edge{display:none}
 .app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}
-.app main{padding-top:12px}.app .top{top:12px}
+.app main{padding-top:var(--s12)}.app .top{top:12px}
 /* 横に持ったiPad：左にコース図とグラフ、右に差が大きい順の一覧。左側は固定し、右だけスクロールする */
 @media(orientation:landscape) and (min-width:900px){
-main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr) minmax(330px,5fr);grid-template-rows:auto auto 1fr;column-gap:12px;align-items:start}
+main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr) minmax(330px,5fr);grid-template-rows:auto auto 1fr;column-gap:var(--s12);align-items:start}
 #mode{grid-area:1/2}#body{grid-area:2/2}main>nav{grid-area:3/2}#empty{grid-column:1/-1}
 .top{grid-area:1/1/4/2;position:sticky;top:0;height:var(--h);display:flex;flex-direction:column}.top>*{flex:none}
 #map{flex:1 1 0;height:auto;min-height:180px}#spd canvas,#spd.off canvas{height:clamp(100px,19dvh,170px)}
-#mode{padding-top:8px}
+#mode{padding-top:var(--s8)}
 .app main{--h:calc(100dvh - 12px)}}
+/* ===== 配置（DESIGN.md） ===== */
+main{max-width:960px;padding:0 var(--pg) var(--s32)}#mode{display:flex;gap:0;margin:var(--s8) 0 0;padding:var(--s2)}#mode button{padding:0 var(--s12)}.top{gap:var(--s12)}
+.pk>div{gap:0;position:relative}.pk span.lb{position:absolute;left:12px;top:8px;line-height:1.2;font-size:var(--t12);z-index:1;pointer-events:none}.pk button{min-height:56px;padding:var(--s24) var(--s12) var(--s4);font-weight:600;background:var(--card)}#pkA{box-shadow:inset 0 0 0 2px var(--b)}#pkB{box-shadow:inset 0 0 0 2px var(--acc)}
+#sum{left:16px;top:8px}#mt{gap:var(--s4)}#tv{min-height:var(--tap);font-size:var(--t14);padding:0 var(--s8)}#views{flex:none}#views button{flex:none;padding:0 var(--s8);min-width:44px}
+#zoom{background:var(--fill)}#zoom button{width:44px}#spd{padding:var(--s8) var(--s8) var(--s4)}
+.lhR{margin:var(--s16) 0 var(--s12);flex-wrap:wrap}.lhR h1{font-size:var(--t20)}.lhR button{min-height:var(--tap);padding:var(--s8) var(--s12)}
+.item.on{border:0;box-shadow:inset 0 0 0 2px var(--ink)}.item.memo{background:transparent;border:1px dashed var(--line)}
+.hd{padding:var(--s16);gap:var(--s8) var(--s12)}.hd b{font-size:var(--t16)}.bar,.bar i{height:4px}.why{font-size:var(--t14);color:var(--mute)}.more{padding:0 var(--s16) var(--s16)}#note{margin-top:var(--s16)}
+/* iPad縦：幅を使い切り、一覧は2列。開いたコーナーは幅いっぱい */
+@media(min-width:600px) and (orientation:portrait){#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s8);align-items:start}.item{margin:0}.item.on{grid-column:1/-1}#map{height:380px}}
+@media(min-width:900px) and (orientation:landscape){main{max-width:none;column-gap:var(--s24)}}
 </style>
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
 <main>
-<div id="mode" role="group" aria-label="比べ方" hidden><button data-m="x">Best</button><button data-m="now">Today</button></div>
+<div id="mode" class="al" role="group" aria-label="比べ方" hidden><button data-m="x">Best</button><button data-m="now">Today</button></div>
 <div class="top" id="top" hidden>
   <div class="pk"><div><span class="lb" id="lA">基準（青）</span><button id="pkA" aria-haspopup="dialog" aria-labelledby="lA pkA"></button></div><div><span class="lb" id="lB">比べる周（赤）</span><button id="pkB" aria-haspopup="dialog" aria-labelledby="lB pkB"></button></div></div>
-  <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="mt"><button id="tv">速度</button><div id="views" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
+  <div id="map"><canvas id="mc" role="img" aria-label="コース図と走行ライン"></canvas><div id="sum"></div><div id="mt"><button id="tv">速度</button><div id="views" class="al" role="group" aria-label="コース図の表示"><button data-v="all">全体</button><button data-v="follow">車を追う</button></div></div><div id="zoom" role="group" aria-label="表示倍率"><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div>
   <div id="spd"><div class="al ms" role="group" aria-label="グラフの値" hidden><button data-mt="v">車速</button><button data-mt="thr">アクセル</button><button data-mt="rpm">回転数</button></div><div class="spH"><div id="cur" class="cur"></div><div id="al" class="al" role="group" aria-label="2周のそろえ方"><button data-a="m">位置</button><button data-a="t">時間</button></div></div><canvas id="sp" role="img" aria-label="1周の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く"></canvas></div>
 </div>
-<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button><div id="goal0" style="width:100%;display:grid;gap:8px"></div></div>
+<div class="empty" id="empty" hidden><p>過去のログと今日のログ（.bon4、.bnx4、RaceChronoの .rcz / .csv）を読み込むと、タイム差の大きいコーナーから順に並びます。片方だけでも使えます。</p><button class="pri" data-open>ログを読み込む</button><div id="goal0" style="width:100%;display:grid;gap:var(--s8)"></div></div>
 <div id="body" hidden>
-  <div class="lhR"><h1 id="lh">差が大きい順</h1><span style="display:flex;gap:6px;flex:none"><button id="memoB">✎メモ</button><button id="digB">まとめ</button><button id="tellB">相談</button></span></div>
+  <div class="lhR"><h1 id="lh">差が大きい順</h1><span style="display:flex;gap:var(--s8);flex:none"><button id="memoB">✎メモ</button><button id="digB">まとめ</button><button id="tellB">相談</button></span></div>
   <div id="goal1"></div>
   <div id="list"></div>
   <p class="small" id="note"></p>
-  <div class="row" style="margin-top:14px"><button data-open>ログを読み込む</button></div>
+  <div class="row" style="margin-top:var(--s16)"><button data-open>ログを読み込む</button></div>
 </div>
 <nav class="pages" aria-label="ほかのページ"><a href="./">Home</a><a href="diff.html">Diff Player</a><a href="log.html">Log Player</a><a href="dual.html">Dual Player</a><a href="garage.html">Log Garage</a></nav>
 </main>
 <dialog id="dlg">
   <h2>ログの読み込み</h2>
   <p id="err" role="alert"></p>
-  <p class="small" style="margin-bottom:14px">.bon4、.bnx4（パソコンで吸い出したもの。走行を1本選べます）、RaceChronoの .rcz / .csv を選びます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
+  <p class="small" style="margin-bottom:var(--s16)">.bon4、.bnx4（パソコンで吸い出したもの。走行を1本選べます）、RaceChronoの .rcz / .csv を選びます。同じ走行のデジスパイスと RaceChrono を両方選ぶと、時刻を自動で合わせて、アクセル開度と回転数も出します。</p>
   <section><h3>今日のログ</h3><p class="st" id="sNow"></p><input type="file" id="fNow" multiple aria-label="今日のログ"><select id="gNow" aria-label="今日に、保存済みの走行を使う" hidden></select><button id="toPast" hidden>今日のログを「過去」に回す</button></section>
   <section><h3>過去のログ</h3><p class="st" id="sPast"></p><input type="file" id="fPast" multiple aria-label="過去のログ"><select id="gPast" aria-label="過去に、保存済みの走行を使う" hidden></select></section>
-  <section><h3>コース図・計測線・セクター情報（.pth .cln .sci、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図・計測線・セクター情報"><div id="crsBox" style="display:grid;gap:8px"></div><p class="small" id="crsNote" role="status"></p></section>
+  <section><h3>コース図・計測線・セクター情報（.pth .cln .sci、任意）</h3><input type="file" id="fCrs" multiple aria-label="コース図・計測線・セクター情報"><div id="crsBox" style="display:grid;gap:var(--s8)"></div><p class="small" id="crsNote" role="status"></p></section>
   <p class="small">ファイルはこの端末に保存され、どこにも送信されません。天気を調べるために、コースのおよその位置と日付だけを Open-Meteo.com に送ります。</p>
   <p class="small" id="offMsg" hidden></p>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><a href="log.html">Log Player</a><button class="pri" id="done">閉じる</button></div>
+  <div class="row" style="justify-content:space-between;margin-top:var(--s16)"><a href="log.html">Log Player</a><button class="pri" id="done">閉じる</button></div>
 </dialog>
 <dialog id="pl" aria-labelledby="plT"><div id="plH"><span id="plT"></span><button id="plX">閉じる</button></div><div id="plL"></div></dialog>
 <dialog id="tell" aria-labelledby="tellH">
@@ -128,12 +115,12 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
   <section><h3>聞きたいこと（任意）</h3><textarea id="tellQ" rows="2" maxlength="500" aria-label="聞きたいこと" placeholder="例：4コーナーの進入でどうすれば速度を落とさずに済む？"></textarea><p class="small">空のままなら、次の走行で試すことを効果の大きい順に聞きます。</p></section>
   <section><h3>送る内容</h3><textarea id="tellT" rows="8" readonly aria-label="送る内容"></textarea><p class="small">比べている2周の内容です。コピーして、Claudeのチャットに貼り付けてください。緯度・経度は入りません。</p></section>
   <div class="row"><button class="pri" id="tellC" autofocus>コピー</button><button id="tellS" hidden>共有…</button><button id="tellX" style="margin-left:auto">閉じる</button></div>
-  <p class="small" id="tellM" role="status" style="margin-top:8px"></p>
+  <p class="small" id="tellM" role="status" style="margin-top:var(--s8)"></p>
 </dialog>
 <dialog id="nm">
   <h2 id="nmT">コーナーの名前</h2>
   <input type="text" id="nmI" maxlength="20" autocomplete="off" aria-labelledby="nmT">
-  <p class="small" style="margin:8px 0 14px">この端末に保存され、同じコースなら次からも出ます。空にすると消えます。</p>
+  <p class="small" style="margin:var(--s8) 0 var(--s16)">この端末に保存され、同じコースなら次からも出ます。空にすると消えます。</p>
   <div class="row" style="justify-content:flex-end"><button id="nmNo">やめる</button><button class="pri" id="nmOk">保存</button></div>
 </dialog>
 <script src="common.js"></script>
@@ -161,7 +148,7 @@ const names=cornerNames,cPos=c=>cornerPos(base,c),near=(n,c)=>cornerNear(base,n,
 let SC=[];
 // 自分用セクターの表。★は、その走行の全部の周で一番速いセクター
 function secCard(){
-  if(!SC.length)return null;const d=el('section','','item'),h=el('h3','セクタータイム'),W=[A,B].filter(Boolean);d.style.padding='12px';h.style.cssText='font-size:16px;margin:0 0 4px';const R=SC.map(c=>{const t=W.map(w=>secTime(w.q,c)),r=[secLabel(c),...W.map((w,i)=>t[i].toFixed(2)+(secBest(O[w.k],c).n===w.q.n?' ★':''))];if(B){const x=t[1]-t[0];r.push(el('b',(x<0?'−':'+')+Math.abs(x).toFixed(2),Math.abs(x)<.005?'':x>0?'bad':'good'))}return r});
+  if(!SC.length)return null;const d=el('section','','item'),h=el('h3','セクタータイム'),W=[A,B].filter(Boolean);d.style.padding='var(--s12)';h.style.cssText='font-size:var(--t16);margin:0 0 var(--s4)';const R=SC.map(c=>{const t=W.map(w=>secTime(w.q,c)),r=[secLabel(c),...W.map((w,i)=>t[i].toFixed(2)+(secBest(O[w.k],c).n===w.q.n?' ★':''))];if(B){const x=t[1]-t[0];r.push(el('b',(x<0?'−':'+')+Math.abs(x).toFixed(2),Math.abs(x)<.005?'':x>0?'bad':'good'))}return r});
   d.append(h,secTable(['',...W.map(w=>JP[w.k]+' '+w.q.n+'周'),...(B?['差']:[])],R));return d}
 let ms=[];const spot=i=>i<cs.length?cs[i]:ms[i-cs.length];
 function spots(){SC=base?secOf(base):[];const id=open>=cs.length&&spot(open)?spot(open).memo.id:null;ms=base?memoPts(base,[A,B].filter(Boolean).map(w=>raw[w.k].log)):[];if(open>=cs.length){const k=ms.findIndex(c=>c.memo.id===id);open=k<0?-1:cs.length+k}}
@@ -256,8 +243,10 @@ function drawMap(){
   if(sel){const f=Math.max(sel.c.a,sel.a.low.m-60),t=Math.min(sel.c.b,sel.a.low.m+60);P=sel.a.r.filter(p=>p.m>=f&&p.m<=t).map(p=>R(p.x,p.y));
     for(const b of bk)if(b&&sel.a.low.m-b.m<150)P.push(...b.P.map(p=>R(p.x,p.y)))} // 減速の始まりも入る範囲にする
   const X0=Math.min(...P.map(p=>p[0])),X1=Math.max(...P.map(p=>p[0])),Y0=Math.min(...P.map(p=>p[1])),Y1=Math.max(...P.map(p=>p[1])),pad=sel?26:20;
-  const fol=!sel&&view==='follow'&&cur!=null,z=ZOOMS[md()][zi()]/100;let k=fol?Math.min(w,h)/90*z:Math.min((w-2*pad)/(X1-X0||1),(h-(sel?2*pad+48:66))/(Y1-Y0||1))*z;const oy=fol?0:sel?24:16; // 上のボタンの分だけ下げる
+  const fol=!sel&&view==='follow'&&cur!=null,z=ZOOMS[md()][zi()]/100;let k=fol?Math.min(w,h)/90*z:Math.min((w-2*pad)/(X1-X0||1),(h-(sel?2*pad+48:66))/(Y1-Y0||1))*z;let oy=fol?0:sel?24:16; // 上のボタンの分だけ下げる
   let cx=(X0+X1)/2,cy=(Y0+Y1)/2;
+  // 全体の図で、コーナーの番号が右下の倍率ボタンに隠れるときは、その上に収まる大きさにする
+  if(!sel&&!fol&&rows.some(r=>{const [a,b]=R(r.a.low.x,r.a.low.y);return w/2+(a-cx)*k/z>w-164&&h/2+oy+(b-cy)*k/z>h-66})){k=Math.min(k,(h-128)/(Y1-Y0||1)*z);oy=0}
   // 縮小では一番遅い所（2周の真ん中）の画面上の位置を保ち、拡大するほど真ん中に寄せる
   if(sel){const a=R(sel.a.low.x,sel.a.low.y),b=sel.b?R(sel.b.low.x,sel.b.low.y):a,px=(a[0]+b[0])/2,py=(a[1]+b[1])/2;f=z>1?clamp(2-z,0,1)/z:1/z;cx=px+(cx-px)*f;cy=py+(cy-py)*f}
   const cr=moved?cars():null,cA=cr&&cr.a,cB=cr&&cr.b;

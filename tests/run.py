@@ -1088,7 +1088,21 @@ def 広告と間違われる名前を使っていない(e):
 
 @test
 def 色が全ページでそろっている(e):
-    eq(len({re.search(r':root\{[^}]*\}', p.read_text())[0] for p in ROOT.glob('*.html')}), 1)
+    # 色は design.css の1か所だけで決め、全ページがそれを読む
+    for p in ROOT.glob('*.html'): t = p.read_text(); assert '<link rel="stylesheet" href="design.css">' in t and ':root' not in t, p.name
+    # A・B の色は、どのページでも A＝青、B＝赤
+    g = e.page('diff.html'); C = lambda q: g.eval_on_selector(q, 'e=>getComputedStyle(e).color'); blue, red = g.evaluate("['b','acc'].map(k=>{const i=document.createElement('i');i.style.color='var(--'+k+')';document.body.append(i);const c=getComputedStyle(i).color;i.remove();return c})"); eq([C('#addA'), C('#addB')], [blue, red])
+
+
+@test
+def 見た目の数字は決めた目盛りだけを使う(e):
+    bad = []
+    for p in [*ROOT.glob('*.html'), *ROOT.glob('*.js'), ROOT / 'design.css']:
+        for m in re.finditer(r"(?<![\w-])((?:padding|margin|gap|row-gap|column-gap|border-radius|font-size)(?:-(?:top|right|bottom|left))?):([^;{}'\"`]*\dpx)", p.read_text()): bad.append(f'{p.name} {m[1]}:{m[2]}')
+    eq(bad, [], 'DESIGN.md の目盛りを使う')
+    # 選ぶ欄と入力欄の文字が16px未満だと、iPhoneが押したときに画面を拡大する
+    for n in ('index', 'garage', 'day', 'log', 'dual', 'diff'):
+        g = e.page(n + '.html'); eq(g.evaluate("[...document.querySelectorAll('select,input:not([type=checkbox]):not([type=range])')].filter(x=>parseFloat(getComputedStyle(x).fontSize)<16&&!document.body.classList.contains('compact')).map(x=>x.id||x.outerHTML.slice(0,60))"), [], n)
 
 
 @test
