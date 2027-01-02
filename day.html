@@ -61,6 +61,8 @@ textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(
 .why{grid-column:1/-1;font-size:16px;color:var(--ink)}
 .bad{color:var(--acc)}.good{color:var(--good)}
 .more{padding:0 12px 12px;display:grid;gap:8px}.more canvas{width:100%;height:130px;display:block}
+/* 摩擦円 */
+.fc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:10px}.more .fc canvas{height:clamp(190px,22vw,250px);cursor:default;touch-action:auto}.fc>div,.fc>div>div{display:grid;gap:6px}.fc>div>div{gap:2px}.fcV{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 .small{font-size:14px;color:var(--mute);margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .empty{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 16px;display:grid;gap:14px;justify-items:start;margin-top:12px}
@@ -144,6 +146,7 @@ main{--h:100dvh;max-width:1500px;display:grid;grid-template-columns:minmax(0,8fr
 <script src="memos.js"></script>
 <script src="consult.js"></script>
 <script src="digest.js"></script>
+<script src="friction.js"></script>
 <script>
 {
 const raw={past:null,now:null}; // {name, log, saved:端末に保存できたか}
@@ -277,7 +280,10 @@ function drawMap(){
     g.font='700 18px system-ui,sans-serif';const q=me===cB?B.q:A.q,m=clamp(me.m,3,base.len-3),p0=pick(q.p,'m',m-3),p1=pick(q.p,'m',m+3),[ax,ay]=T(p0.x,p0.y),[bx,by]=T(p1.x,p1.y),L=Math.hypot(bx-ax,by-ay)||1,nx=-(by-ay)/L,ny=(bx-ax)/L;
     let sd=1;if(cB){const [ux,uy]=T(cA.x,cA.y),[vx,vy]=T(cB.x,cB.y);if((ux-vx)*nx+(uy-vy)*ny>4)sd=-1} // 青が右側にいるときは、数字も右に出す
     for(const [p,c,d] of [[cA,'b',-sd],[cB,'acc',sd]])if(p){const [x,y]=T(p.x,p.y),X=x+nx*d*(26+6*Math.abs(nx)),Y=y+ny*d*26;g.lineWidth=5;g.strokeStyle=card;g.strokeText(p.v.toFixed(0),X,Y);g.fillStyle=col(c);g.fillText(p.v.toFixed(0),X,Y)}}}
+// 摩擦円。なぞった位置を、点で出す
+function drawFc(){const cv=document.querySelector('.fc canvas'),r=row();if(!cv||!r)return;const c=moved?cars():null;fcDraw(cv,{o:O[A.k],q:A.q},B&&{o:O[B.k],q:B.q},r.c,c&&c.a?c.a.t:null,c&&c.b?c.b.t:null)}
 function drawCorner(){
+  drawFc();
   const cv=document.querySelector('.more canvas'),r=row();if(!cv||!r)return;const q=ctx(cv);if(!q)return;
   const {g,w,h}=q,T=alc==='t'&&!!r.b,b=18,M=mk(),mm=METRIC[M],all=[...r.a.r,...(r.b?r.b.r:[])].map(p=>p[M]/mm.k).filter(isFinite),mn=Math.min(...all),mx=Math.max(...all),lo=M==='thr'?-4:M==='rpm'?Math.floor(mn-.1):Math.floor((mn-4)/10)*10,hi=M==='thr'?104:M==='rpm'?Math.floor(mn-.1)+(Math.ceil(mx+.1)-Math.floor(mn-.1))*1.5:Math.ceil((mx+2)/10)*10,x0=T?0:r.c.a,x1=T?secT(r):r.c.b;
   const X=v=>CL+(v-x0)/(x1-x0)*(w-CL-PR),Y=v=>h-b-(v-lo)/(hi-lo)*(h-b-6),st=M==='thr'?50:M==='rpm'?(hi-lo>4?2:1):hi-lo>60?40:20;
@@ -315,7 +321,7 @@ function draw(){
     if(r.i===open){const m=el('div','','more'),H=el('div','','spH'),c=el('canvas'),b=el('button',mo?'メモを直す・消す':'コーナーに名前を付ける');H.append(el('div','','cur'));
       if(B){const z=el('div','','al');z.setAttribute('role','group');z.setAttribute('aria-label','2周のそろえ方');for(const [k,t] of [['m','位置'],['t','時間']]){const q=el('button',t);q.dataset.a=k;z.append(q)}H.append(z)}
       c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>mo?openMemo(mo):rename(r.i);
-      const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'));if([A,B].some(w=>w&&vidOf(w.k))){const v=el('button','動画で見る');v.onclick=()=>goVideo(r);m.append(v)}m.append(b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
+      const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'));if(!mo&&![A,B].some(w=>w&&raw[w.k].log.rough))m.append(fcBox({o:O[A.k],q:A.q},B&&{o:O[B.k],q:B.q},r.c,B&&A.k!==B.k));if([A,B].some(w=>w&&vidOf(w.k))){const v=el('button','動画で見る');v.onclick=()=>goVideo(r);m.append(v)}m.append(b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
     return it}));
   const cross=B&&A.k!==B.k;const hasP=w=>O[w.k].more.length>0;$('note').textContent=alone+(B&&hasP(A)!==hasP(B)?'アクセルと回転数のコメントは、両方の周にRaceChronoのデータがあるときに出ます。':'')+(cross?'別の日のログとの差には、気温や路面、タイヤの違いも含まれます。':'')+(base.auto?'計測線はストレート上の仮の位置です。':'')+([A,B].some(w=>w&&raw[w.k].log.rough)?'位置の記録が粗いログが入っているので、コーナーごとの差は目安です。':'')+'混雑で詰まった周でも差は出ます。';
   drawMs();drawMap();drawSpeed()}

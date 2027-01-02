@@ -743,6 +743,21 @@ def コースごとのタイムの推移が出る(e):
 
 
 @test
+def コーナーの摩擦円が出る(e):
+    g = log_diff(e); g.click('#done'); g.wait_for_timeout(400); g.locator('.hd').first.click(); g.wait_for_timeout(600); eq(g.locator('.fc').count(), 1); px = lambda: g.evaluate("document.querySelector('.fc canvas').toDataURL()"); a = px(); assert g.evaluate("(()=>{const c=document.querySelector('.fc canvas');return new Set(c.getContext('2d').getImageData(0,0,c.width,c.height).data).size})()") > 20, '描いてある'
+    b = g.locator('.more canvas').first.bounding_box(); g.mouse.move(b['x'] + 60, b['y'] + 50); g.mouse.down(); g.mouse.move(b['x'] + b['width'] * .5, b['y'] + 50, steps=4); g.mouse.up(); g.wait_for_timeout(200); assert px() != a, 'なぞった位置が点で出る'
+    w = g.locator('.fc').bounding_box(); assert w['x'] >= 0 and w['x'] + w['width'] <= 393
+    # 計算：Gは v²/r と合う。数字は、2つのログの周がほとんど重ならないときだけ
+    R = g.evaluate("""async()=>{const r=openRec(await dbGet('dayPast')),o=build(r.log,courses.resolve(r.log).crs),c=corners(o)[0],P=fcPts(o,o.best,c),q=pick(o.best.p,'m',P[20][2]),x=o.at(o.best.s+q.t);
+      const mk=V=>{const ps=V.map((v,i)=>({n:i+1,s:0,T:10+i*.01,v}));return {laps:ps,best:ps[0]}},was=fcLow;globalThis.T=(x,y)=>{const A=mk(x),B=mk(y),c={a:0,b:1,e:1};for(const o of [A,B])for(const l of o.laps)fcMemo.set(l,new Map([['0_1',l.v==null?[]:Array.from({length:12},(_,i)=>[i<10?l.v*.8:0,i<10?-l.v*.6:0,i/12])]]));const d=fcDiff(A,B,c);return d&&[+d.a.m.toFixed(3),+d.b.m.toFixed(3)]};
+      return {near:Math.abs(P[20][0]-x.ay)<.1&&Math.abs(P[20][1]-x.ax)<.1,gap:T([.8,.82,.84,.86,.9],[.6,.61,.62,.63,.64,.64,.65,.66,.67,.95]),mix:T([.7,.8,.9,1],[.6,.75,.85,.95]),few:T([.9,.9,.9],[.5,.5,.5,.5]),none:T([.9,.9,.9,.9],[.5,.5,.5,.5,null,null])}}""")
+    eq(R, {'near': True, 'gap': [.84, .64], 'mix': None, 'few': None, 'none': None})
+    # 片方だけのログでも出る。1秒ごとのGPSのログが入っているときは出さない
+    g = log_diff(e, now=None); g.click('#done'); g.wait_for_timeout(300); g.locator('.hd').first.click(); g.wait_for_timeout(500); eq(g.locator('.fc').count(), 1); eq(g.locator('.fcV').count(), 0)
+    g = log_diff(e, now='new.rcz'); g.click('#done'); g.wait_for_timeout(300); g.locator('.hd').first.click(); g.wait_for_timeout(500); eq(g.locator('.fc').count(), 0)
+
+
+@test
 def コーナーの最速の場面へ飛べる(e):
     g = log_player(e); g.click('#done'); g.wait_for_timeout(300); C = g.locator('#cnr button[data-c]'); cur = lambda: int(re.search(r'\d+', g.locator('#laps button.on').inner_text()).group()); eq(g.get_attribute('[data-bst="0"]', 'aria-pressed'), 'true')
     eq(C.nth(1).locator('small').count(), 0); g.click('[data-bst="1"]'); n = C.count(); W = [C.nth(i).locator('small').inner_text() for i in range(n)]; B = [int(w.split('周')[0]) for w in W]
