@@ -41,6 +41,9 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 .lifeC,.goalC0{display:grid;gap:3px;width:100%;text-align:left;font-size:16px;padding:10px 14px}.lifeC{border-radius:12px;margin-bottom:14px}.goalC0{color:var(--mute);border-style:dashed}.goalC>span,.lifeC>span{overflow-wrap:anywhere}
 .goalC{display:grid;gap:3px;width:100%;text-align:left;font-size:16px;padding:10px 14px}.goalI{border-top:1px solid var(--line);padding:12px 0}.goalT{display:grid;gap:2px;margin-bottom:8px}.goalT b{font-size:26px;line-height:1.25}
 .setG{display:grid;grid-template-columns:1fr 1fr;gap:8px}.setG label{display:grid!important;gap:2px!important;font-size:14px!important;color:var(--mute)}.setG input,.setG select{max-width:none!important;width:100%!important;height:auto!important;min-height:44px!important;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.setB{display:grid;gap:8px}.setB .row{display:flex;gap:8px;align-items:center}
+/* タイムの推移 */
+.trC{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:10px;align-items:center;width:100%;text-align:left;font-size:16px;padding:10px 14px}.trC>span{display:grid;gap:2px}.trC canvas{width:100%;height:44px}
+#trD{max-height:94dvh;overflow:auto;width:min(720px,96vw);padding:14px}#trD>*+*{margin-top:8px}.trH{display:flex;justify-content:space-between;align-items:center;gap:10px}.trH h2{margin:0!important}#trD .cars button{flex:1}#trD canvas{display:block;width:100%;height:clamp(200px,38dvh,320px);cursor:pointer}.trB{border-top:1px solid var(--line);padding-top:8px;min-height:84px}.trR{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.trR .t{font-size:24px;font-variant-numeric:tabular-nums}#trD .row button{flex:1}#trD button:disabled{color:var(--mute);opacity:.55;cursor:default}#trGo{width:100%}
 #edge{display:none}.app #edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:10;background-color:var(--bg)}.app main{padding-top:12px}
 </style>
 </head>
@@ -73,6 +76,7 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 <script src="memos.js"></script>
 <script src="goals.js"></script>
 <script src="digest.js"></script>
+<script src="trend.js"></script>
 <script>
 'use strict';
 {
@@ -100,6 +104,7 @@ function card(g){
   if(last&&last!==b)B.append(el('p',['前回 '+dy(last.abs)+(last.best?'　'+tm(last.best):''),last.m&&wxText(last.m.wx),last.m&&setText(last.m.set)].filter(Boolean).join('・'),'small'));
   else if(last&&last.m&&(last.m.wx||setText(last.m.set)))B.append(el('p',[wxText(last.m.wx),setText(last.m.set)].filter(Boolean).join('・'),'small'));
   if(g.runs)B.append(goalCard({la:g.la,lo:g.lo,len:g.len},now,goal,draw,true));
+  const tr=trendCard(R,g.name,now,say);if(tr)B.append(tr);
   if(g.L.length){g.box=el('div','','pts');points(g);B.append(g.box)}
   const w=el('div','','row'),lm=R.find(e=>e.m&&e.best);if(lm){const q=el('button','前回のまとめ');q.onclick=()=>{say('');digestRun(lm.m.id,{title:g.name,changed:draw,fail:say})};w.append(q)}
   const a=el('button','走行の一覧');a.onclick=()=>{location.href='garage.html#c='+encodeURIComponent(g.k)};w.append(a);B.append(w);return s}

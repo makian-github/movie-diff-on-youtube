@@ -729,6 +729,20 @@ def デジスパイスのセクター情報を読み込める(e):
 
 
 @test
+def コースごとのタイムの推移が出る(e):
+    g = garage(e, 'old.bon4', n=1); until(g, "/℃/.test(document.querySelector('.run').textContent)"); H = lambda: (g.goto(e.url), g.wait_for_timeout(900), g.locator('.crs.on').count() or g.locator('.ch').first.click(), g.wait_for_timeout(500)); H(); eq(g.locator('.trC').count(), 0, '1日だけなら出さない')
+    g = garage(e, 'old.bon4', 'new.bon4', n=2); until(g, "(document.querySelector('#list').textContent.match(/℃/g)||[]).length>1"); o, w = min(TRUE['old']), min(TRUE['new']); H(); t = g.inner_text('.trC'); assert '2日・2本' in t and ('はじめの日がベスト' if w >= o else f'{o - w:.2f}秒 速く') in t, t
+    g.click('.trC'); B = lambda: g.inner_text('#trD .trB'); t = B(); assert '2030/5/1' in t and f'{w:.2f}' in t and f'{abs(w - o):.2f}秒' in t and 'くもり' in t and '℃' in t, t; assert g.is_disabled('#trD >> text=次 ›'); g.click('#trD >> text=‹ 前'); assert '2030/4/1' in B() and '★' in B() and not g.is_visible('#trGo'), B()
+    # グラフを押すと近い点へ。Log Diff では、選んだ走行が今日、その前が過去
+    b = g.locator('#trD canvas').bounding_box(); g.mouse.click(b['x'] + b['width'] - 20, b['y'] + 60); assert '2030/5/1' in B(); g.click('#trGo'); g.wait_for_url('**/day.html'); g.wait_for_timeout(900); t = g.inner_text('#pkA') + g.inner_text('#pkB'); assert f'{o:.2f}' in t and f'{w:.2f}' in t, t
+    # 同じ日に2本、遅い走行、雨、別の車、ほかの人。日ごとは一番速い走行だけ
+    g.evaluate("""async()=>{const L=await garage.list(),a=L[0],D=86400,add=(id,d,best,x={})=>garage.put({...a,id,abs:a.abs+d,end:a.end+d,best,avg:best+.5,...x});
+      await add('t1',3600,a.best-.2);await add('t2',D*3,a.best*1.3);await add('t3',D*60,a.best-1,{wx:{t:8,c:61}});await add('t4',D*400,a.best-1.5);await add('t5',D*61,a.best-5,{car:'カート'});await add('t6',D*62,a.best-9,{drv:'Bさん'})}"""); H(); t = g.inner_text('.crs.on'); c = g.locator('.crs.on .cars button', has_text='車が未設定'); c.click(); g.wait_for_timeout(300); t = g.inner_text('.trC'); assert '5日・6本' in t and f'{.2 - .2 + 1.3:.2f}秒 速く' in t, t
+    g.click('.trC'); assert '2031/5/' in B() and '★' in B() and '雨' in g.inner_text('#trD') and '▽' in g.inner_text('#trD'); g.click('[data-by=runs]'); assert '2031/5/' in B(); [g.click('#trD >> text=‹ 前') for _ in range(5)]; assert '1本目' in B() and f'{o:.2f}' in B(), B(); g.click('[data-by=days]'); assert f'{o - .2:.2f}' in B() and '2本のうち' in B(), B()
+    b = g.locator('#trD').bounding_box(); assert b['x'] >= 0 and b['x'] + b['width'] <= 393 and g.evaluate("document.querySelector('#trD').scrollWidth<=document.querySelector('#trD').clientWidth"); g.click('#trX'); g.wait_for_timeout(200); eq(g.locator('#trD').count(), 0)
+
+
+@test
 def コーナーの最速の場面へ飛べる(e):
     g = log_player(e); g.click('#done'); g.wait_for_timeout(300); C = g.locator('#cnr button[data-c]'); cur = lambda: int(re.search(r'\d+', g.locator('#laps button.on').inner_text()).group()); eq(g.get_attribute('[data-bst="0"]', 'aria-pressed'), 'true')
     eq(C.nth(1).locator('small').count(), 0); g.click('[data-bst="1"]'); n = C.count(); W = [C.nth(i).locator('small').inner_text() for i in range(n)]; B = [int(w.split('周')[0]) for w in W]
