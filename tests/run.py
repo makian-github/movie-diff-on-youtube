@@ -758,6 +758,21 @@ def コーナーの摩擦円が出る(e):
 
 
 @test
+def コーナーごとに試すことが出る(e):
+    g = log_diff(e); g.click('#done'); g.wait_for_timeout(400)
+    R = g.evaluate("""()=>{const F={brk:0,low:0,v:[60,60],out:0,on:null,thr:null,g:[.9,.9],dip:[.8,.8],into:[100,100],pre:null},T=(o,d=.2,rel=null)=>{const f={...F,...o};f.v=[60,60+f.low];const r=tipText(f,d,{dip:true},rel);return r?r.t+'｜'+r.w:null};
+      return {same:T({},.03),none:T({}),late:T({brk:10,low:-3}),lateOut:T({brk:10,out:-4}),early:T({brk:-10}),earlySlow:T({brk:-10,low:-4,g:[.9,.7]}),against:T({brk:-10},.2,'early'),roll:T({low:-3,g:[.9,.7]}),tight:T({low:-3}),hole:T({low:-3,g:[.9,.8],dip:[.8,.6]}),rush:T({low:3,out:-4}),thr:T({thr:-20}),entry:T({pre:[100,92]}),before:T({pre:[100,92],into:[100,92]}),arrive:T({brk:10,low:-3,into:[100,92]}),lowG:T({dip:[.8,.4]}),good:T({brk:-10,low:3,g:[.8,1]},-.2),goodLate:T({brk:10},-.2),noData:T({brk:null,g:[null,null],dip:[null,null],low:-3})}}""")
+    has = lambda k, *w: [None for x in w if x not in (R[k] or '') and (_ for _ in ()).throw(AssertionError((k, x, R[k])))]
+    eq([R[k] for k in ('same', 'none', 'lowG')], [None, None, None], '差がないときと、Gが低いだけのときは言わない')
+    has('late', '手前から（まず5m）｜', '10m奥から'); has('lateOut', '手前から', '立ち上がりが遅れて'); has('early', '奥から（まず5m）｜', '10m手前から'); has('earlySlow', '奥から', '60km/h', '余裕'); assert '奥から' not in (R['against'] or ''), R['against']
+    has('roll', '早めに抜いて 60km/h', '余裕'); has('tight', '大きく曲がって', '小さく曲がって'); has('hole', '少しずつ抜き', '一度抜けて'); has('rush', '早くアクセル'); has('thr', 'アクセルを早めに'); has('entry', '落としすぎない', '100→92'); has('before', '前のコーナー'); has('good', '手前から', '多く使えて'); has('goodLate', '奥から'); has('noData', '60km/h')
+    assert '奥から' not in R['arrive'] and '前のコーナー' in R['arrive'], R['arrive']
+    # 画面：一覧に出て、開くと理由が出る。位置の粗いログでは出さない
+    n = g.locator('.tip').count(); assert n > 0; g.locator('.hd:has(.tip)').first.click(); g.wait_for_timeout(400); eq(g.locator('.tipW').count(), 1)
+    g = log_diff(e, now='new.rcz'); g.click('#done'); g.wait_for_timeout(300); eq(g.locator('.tip').count(), 0)
+
+
+@test
 def コース図に減速の始まりが出る(e):
     g = log_player(e, w=810, h=1030); g.click('#done'); g.wait_for_timeout(300); px = lambda: g.evaluate("document.querySelector('#mc').toDataURL()"); assert g.is_visible('#brkB'); a = px(); eq(g.get_attribute('#brkB', 'aria-pressed'), 'true'); g.click('#brkB'); g.wait_for_timeout(200); assert px() != a, '消せる'; g.reload(); g.wait_for_timeout(700); eq(g.get_attribute('#brkB', 'aria-pressed'), 'false', '選んだほうを覚えている'); g.click('#brkB')
     R = g.evaluate("""async()=>{const r=openRec(await dbGet('log')),C=courses.resolve(r.log).crs,o=build(r.log,C),cs=corners(o),q=o.best,B=brakesOf(o,q,cs),i=B.findIndex((b,i)=>i&&b&&b.m<part(q,cs[i],o.len).low.m-15);if(i<0)return 'なし';

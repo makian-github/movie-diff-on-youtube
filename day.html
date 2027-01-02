@@ -73,7 +73,7 @@ main{max-width:960px;padding:0 var(--pg) var(--s32)}#mode{display:flex;gap:0;mar
 #zoom{background:var(--fill)}#zoom button{width:44px}#spd{padding:var(--s8) var(--s8) var(--s4)}
 .lhR{margin:var(--s16) 0 var(--s12);flex-wrap:wrap}.lhR h1{font-size:var(--t20)}.lhR button{min-height:var(--tap);padding:var(--s8) var(--s12)}
 .item.on{border:0;box-shadow:inset 0 0 0 2px var(--ink)}.item.memo{background:transparent;border:1px dashed var(--line)}
-.hd{padding:var(--s16);gap:var(--s8) var(--s12)}.hd b{font-size:var(--t16)}.bar,.bar i{height:4px}.why{font-size:var(--t14);color:var(--mute)}.more{padding:0 var(--s16) var(--s16)}#note{margin-top:var(--s16)}
+.hd{padding:var(--s16);gap:var(--s8) var(--s12)}.hd b{font-size:var(--t16)}.bar,.bar i{height:4px}.why{font-size:var(--t14);color:var(--mute)}.more{padding:0 var(--s16) var(--s16)}.tip{grid-column:1/-1;font-size:var(--t16);line-height:1.4}.hd .tip b{font-size:var(--t12);color:var(--b)}.hd .tip b.good{color:var(--good)}.tipW{margin:0;font-size:var(--t14);line-height:1.6}#note{margin-top:var(--s16)}
 /* iPad縦：幅を使い切り、一覧は2列。開いたコーナーは幅いっぱい */
 @media(min-width:600px) and (orientation:portrait){#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s8);align-items:start}.item{margin:0}.item.on{grid-column:1/-1}#map{height:380px}}
 @media(min-width:900px) and (orientation:landscape){main{max-width:none;column-gap:var(--s24)}}
@@ -134,6 +134,7 @@ main{max-width:960px;padding:0 var(--pg) var(--s32)}#mode{display:flex;gap:0;mar
 <script src="consult.js"></script>
 <script src="digest.js"></script>
 <script src="friction.js"></script>
+<script src="tips.js"></script>
 <script>
 {
 const raw={past:null,now:null}; // {name, log, saved:端末に保存できたか}
@@ -163,14 +164,16 @@ function pedal(a,b,c,bad){
   if(A.gear&&B.gear&&A.gear!==B.gear)w.push('立ち上がりのギアが違う'+t(A.gear+'速',B.gear+'速'))
   return w.join('、')}
 function compare(){
+  const fine=w=>w&&!raw[w.k].log.rough,BA=fine(A)?brakesOf(O[A.k],A.q,cs):[],BB=fine(B)?brakesOf(O[B.k],B.q,cs):[]; // 図の減速の印と同じ位置を使う
   rows=[...cs,...ms].map((c,i)=>{const a=part(A.q,c,base.len),o={i,c,a};if(!B)return o;
     const b=part(B.q,c,base.len),d=b.t-a.t,why=[],bad=d>0;
     let w=null;a.r.forEach((p,k)=>{const g=b.r[k].v-p.v;if(!w||(bad?g<w.g:g>w.g))w={g,m:p.m,a:p.v,b:b.r[k].v}});
-    if(a.brk!=null&&b.brk!=null&&(bad?a.brk-b.brk:b.brk-a.brk)>=5)why.push('減速が約'+Math.abs(b.brk-a.brk)+'m'+(bad?'早い':'遅い'));
+    const at=(w,M,p)=>fine(w)&&!c.memo?(M[i]?M[i].m:null):p.brk;let ka=at(A,BA,a),kb=at(B,BB,b);if(ka!=null&&kb!=null&&Math.abs(kb-ka)>30)ka=kb=null; // 30mを超えて違うときは、別の減速とみなして比べない
+    const kd=ka!=null&&kb!=null?Math.round(kb-ka):0;if(Math.abs(kd)>=5)why.push('減速が約'+Math.abs(kd)+'m'+(kd<0?'早い':'遅い'));
     const dl=b.low.v-a.low.v;if(bad?dl<=-1.5:dl>=1.5)why.push((c.memo?'この地点が ':c.dip?'一番遅い所が ':'曲がりの中ほどが ')+a.low.v.toFixed(0)+'→'+b.low.v.toFixed(0)+'km/h');
     if(why.length<2&&Math.abs(w.g)>=3&&Math.abs(w.m-a.low.m)>25)why.push((w.m>a.low.m?(w.m>base.len-60?'計測線の手前で ':w.m-a.low.m>120?'その先の'+w.m+'mで ':'立ち上がりで '):'進入で ')+w.a.toFixed(0)+'→'+w.b.toFixed(0)+'km/h');
     if(!why.length)why.push(Math.abs(d)<.03?'ほぼ同じ':bad?'全体に少しずつ遅い':'全体に少しずつ速い');
-    return Object.assign(o,{b,d,why:why.join('、'),ped:Math.abs(d)<.03?'':pedal(a,b,c,bad),w})});
+    return Object.assign(o,{b,d,why:why.join('、'),ped:Math.abs(d)<.03?'':pedal(a,b,c,bad),w,tip:c.memo||!fine(A)||!fine(B)?null:tipText(tipFacts({o:O[A.k],q:A.q,p:a,k:ka},{o:O[B.k],q:B.q,p:b,k:kb},c),d,c,brakeRel(O[B.k],c,base.len))})});
   if(!ms.length){if(B)rows.sort((x,y)=>y.d-x.d);return}
   // メモは、設定が入っていればそのコーナーのすぐ下、切ってあれば一番下
   const R=rows,C=R.slice(0,cs.length),I=memoOrder(cs,ms);if(B)C.sort((x,y)=>y.d-x.d);rows=memoMix()?C.flatMap(r=>{const k=I.indexOf(r.i),l=[r];for(let j=k+1;j<I.length&&I[j]>=cs.length;j++)l.push(R[I[j]]);return l}):[...C,...R.slice(cs.length)]}
@@ -307,11 +310,11 @@ function draw(){
   const mx=B?Math.max(.05,...rows.map(r=>Math.abs(r.d))):1;
   const sc=secCard();$('list').replaceChildren(...(sc?[sc]:[]),...rows.map(r=>{
     const mo=r.c.memo,it=el('div','','item'+(r.i===open?' on':'')+(mo?' memo':'')),h=el('button','','hd'),d=el('span','','d');h.dataset.i=r.i;h.setAttribute('aria-expanded',r.i===open);h.append(el('b',mo?'✎ '+mo.n:cName(r.i)),d);
-    if(B){if(Math.abs(r.d)>=.005)d.classList.add(r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=el('span','','bar'),i=el('i');i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);h.append(bar,el('span',r.why,'why'));if(r.ped)h.append(el('span',r.ped,'why ped'))}
+    if(B){if(Math.abs(r.d)>=.005)d.classList.add(r.d>0?'bad':'good');d.textContent=sg(r.d,2);const bar=el('span','','bar'),i=el('i');i.style.cssText='width:'+Math.abs(r.d)/mx*100+'%;background:var(--'+(r.d>0?'acc':'good')+')';bar.append(i);h.append(bar,el('span',r.why,'why'));if(r.ped)h.append(el('span',r.ped,'why ped'));if(r.tip){const t=el('span','','tip');t.append(el('b',r.d>0?'試すこと':'よかった所',r.d>0?'':'good'),'　'+r.tip.t);h.append(t)}}
     else d.textContent=r.a.low.v.toFixed(0)+'km/h';
     h.onclick=()=>{open=open===r.i?-1:r.i;pan={x:0,y:0};if(open>=0){cur=r.a.low.m;syncT();tau=0;moved=seek=false}else moved=view==='follow';draw();const e=document.querySelector('.hd[data-i="'+r.i+'"]');e.focus({preventScroll:true});if(open>=0){const t=getComputedStyle(document.querySelector('main')).display==='grid'?0:$('top').getBoundingClientRect().bottom,y=e.getBoundingClientRect().top;scrollBy({top:y-t-8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
     it.append(h);
-    if(r.i===open){const m=el('div','','more'),H=el('div','','spH'),c=el('canvas'),b=el('button',mo?'メモを直す・消す':'コーナーに名前を付ける');H.append(el('div','','cur'));
+    if(r.i===open){const m=el('div','','more'),H=el('div','','spH'),c=el('canvas'),b=el('button',mo?'メモを直す・消す':'コーナーに名前を付ける');H.append(el('div','','cur'));if(r.tip&&r.tip.w)m.append(el('p',r.tip.w,'tipW'));
       if(B){const z=el('div','','al');z.setAttribute('role','group');z.setAttribute('aria-label','2周のそろえ方');for(const [k,t] of [['m','位置'],['t','時間']]){const q=el('button',t);q.dataset.a=k;z.append(q)}H.append(z)}
       c.setAttribute('role','img');c.setAttribute('aria-label','この区間の車速・アクセル・回転数。青が基準、赤が比べる周。左右になぞると位置が動く');b.onclick=()=>mo?openMemo(mo):rename(r.i);
       const ms=document.querySelector('#spd .ms').cloneNode(true);m.append(ms,H,c,el('p','','small'));if(!mo&&![A,B].some(w=>w&&raw[w.k].log.rough))m.append(fcBox({o:O[A.k],q:A.q},B&&{o:O[B.k],q:B.q},r.c,B&&A.k!==B.k));if([A,B].some(w=>w&&vidOf(w.k))){const v=el('button','動画で見る');v.onclick=()=>goVideo(r);m.append(v)}m.append(b);it.append(m);requestAnimationFrame(()=>{cornerSeek(c,r);drawMs();drawCorner()})}
