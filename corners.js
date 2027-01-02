@@ -41,3 +41,21 @@ function exitPart(q,c){
       if(lo!=null&&q.r[lo].thr<40)for(let i=lo+1;i<q.r.length;i++)if(q.r[i].thr>=50){on=q.r[i].m;break}
       // 立ち上がりのギア：一番遅い所から60mの間で、一番長く使ったもの
       const c1={};for(const p of x)if(p.m<=q.low.m+60&&isFinite(p.gear))c1[p.gear]=(c1[p.gear]||0)+1;const g=Object.keys(c1).sort((s,t)=>c1[t]-c1[s])[0];return {thr:mean('thr'),rpm:mean('rpm'),on,shut:lo!=null&&q.r[lo].thr<40,gear:g?+g:null}}
+
+// ===== コース図に出す、減速の印 =====
+// 1周 q の、コーナーごとの減速。結果は cs と同じ並びで、なければ null：{m:始まりの位置（計測線より手前ならマイナス）, x, y, P:始まりから一番遅い所までの点}
+const brkMemo=new WeakMap();
+function brakesOf(o,q,cs){
+  const had=brkMemo.get(q);if(had&&had.cs===cs)return had.R;
+  const R=cs.map((c,i)=>{if(c.memo||c.sec)return null;const p=part(q,c,o.len),P=[];
+    if(p.brk!=null){for(let m=p.brk;m<p.low.m;m+=1)P.push(pick(q.p,'m',m));P.push(p.low);return {m:p.brk,x:P[0].x,y:P[0].y,P}}
+    // 計測線の手前から減速しているとき（はじめのコーナー）は、前の周の終わりまで時刻でさかのぼる
+    if(i)return null;const e=q.s+p.low.t;let h=null;for(let t=Math.max(o.t[0],q.s-3);t<e;t+=.05){const a=o.at(t).ax;if(!h||a<h.a)h={a,t}}
+    if(!h||h.a>-.35)return null;let t=h.t;while(t>Math.max(o.t[0],q.s-8)&&o.at(t).ax<-.25)t-=.05;if(t>=q.s+.5)return null;
+    for(let u=t;u<e;u+=.05)P.push(o.at(u));P.push(p.low);let m=0;for(let u=t;u<q.s;u+=.05)m-=o.at(u).v/3.6*Math.min(.05,q.s-u);if(t>=q.s)m=pick(q.p,'t',t-q.s).m;return {m,x:P[0].x,y:P[0].y,P}});
+  // 続くコーナーで同じ1回の減速を指していれば、あとのコーナーのものにする
+  const I=R.map((r,i)=>r?i:-1).filter(i=>i>=0);I.forEach((i,k)=>{const n=I[k+1];if(n!=null&&Math.abs(R[n].m-R[i].m)<6)R[i]=null});brkMemo.set(q,{cs,R});return R}
+// 印を1つ描く。T：コースの位置を画面の位置にする関数、side：横線を出す側（1か-1）、big：減速している区間も太く描くか。描いたら true
+function brakeMark(g,b,T,c,card,side,big){
+  if(!b||b.P.length<3)return false;const [x,y]=T(b.x,b.y);let n=1;while(n<b.P.length-1&&Math.hypot(b.P[n].x-b.x,b.P[n].y-b.y)<4)n++;const [u0,v0]=T(b.P[n].x,b.P[n].y),l=Math.hypot(u0-x,v0-y)||1,u=-(v0-y)/l*side,v=(u0-x)/l*side,r=big?24:13;
+  g.save();if(big)poly(g,b.P,a=>T(a.x,a.y),c,7);g.lineCap='round';for(const [w,k] of [[big?9:6.5,card],[big?5:3.5,c]]){g.beginPath();g.moveTo(x-u*3,y-v*3);g.lineTo(x+u*r,y+v*r);g.strokeStyle=k;g.lineWidth=w;g.stroke()}g.restore();return true}

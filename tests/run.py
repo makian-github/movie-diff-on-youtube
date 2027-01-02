@@ -758,6 +758,21 @@ def コーナーの摩擦円が出る(e):
 
 
 @test
+def コース図に減速の始まりが出る(e):
+    g = log_player(e, w=810, h=1030); g.click('#done'); g.wait_for_timeout(300); px = lambda: g.evaluate("document.querySelector('#mc').toDataURL()"); assert g.is_visible('#brkB'); a = px(); eq(g.get_attribute('#brkB', 'aria-pressed'), 'true'); g.click('#brkB'); g.wait_for_timeout(200); assert px() != a, '消せる'; g.reload(); g.wait_for_timeout(700); eq(g.get_attribute('#brkB', 'aria-pressed'), 'false', '選んだほうを覚えている'); g.click('#brkB')
+    R = g.evaluate("""async()=>{const r=openRec(await dbGet('log')),C=courses.resolve(r.log).crs,o=build(r.log,C),cs=corners(o),q=o.best,B=brakesOf(o,q,cs),i=B.findIndex((b,i)=>i&&b&&b.m<part(q,cs[i],o.len).low.m-15);if(i<0)return 'なし';
+      const b=B[i],same=Math.abs(b.m-part(q,cs[i],o.len).brk)<1e-6,end=b.P[b.P.length-1],low=part(q,cs[i],o.len).low,ok=Math.hypot(end.x-low.x,end.y-low.y)<2;
+      // 計測線を、減速の途中に置き直しても、同じ所が始まりになる（前の周までさかのぼる）
+      const m=(b.m+low.m)/2,p=pick(q.p,'m',m-3),z=pick(q.p,'m',m+3),l=Math.hypot(z.x-p.x,z.y-p.y),u=-(z.y-p.y)/l*12,v=(z.x-p.x)/l*12,G=(x,y)=>[o.lo0+x/o.kx,o.la0+y/o.ky],mid=pick(q.p,'m',m),o2=build(r.log,{...C,cln:[G(mid.x-u,mid.y-v),G(mid.x+u,mid.y+v)]}),c2=corners(o2),b2=brakesOf(o2,o2.laps[1],c2)[0];
+      // 続くコーナーが同じ減速を指すときは、あとのほうだけ
+      const two=brakesOf(o,o.laps[0],[cs[i],{...cs[i]}]),sec=brakesOf(o,o.laps[1],[{...cs[i],sec:1}]);return {same,ok,auto:o2.auto,back:b2&&b2.m<0,near:b2?Math.round(Math.hypot(b2.x-b.x,b2.y-b.y)):null,two:two.map(x=>!!x),sec}}""")
+    assert R != 'なし', R; near = R.pop('near'); eq(R, {'same': True, 'ok': True, 'auto': False, 'back': True, 'two': [False, True], 'sec': [None]}); assert near is not None and near < 12, near
+    # Log Diff：全体でもコーナーでも描け、位置の粗いログでは出さない
+    g = log_diff(e); g.click('#done'); g.wait_for_timeout(400); [(g.locator('.hd').nth(i).click(), g.wait_for_timeout(250)) for i in range(g.locator('.hd').count())]
+    g = log_player(e, log='new.rcz'); g.click('#done'); g.wait_for_timeout(300); assert not g.is_visible('#brkB')
+
+
+@test
 def コーナーの最速の場面へ飛べる(e):
     g = log_player(e); g.click('#done'); g.wait_for_timeout(300); C = g.locator('#cnr button[data-c]'); cur = lambda: int(re.search(r'\d+', g.locator('#laps button.on').inner_text()).group()); eq(g.get_attribute('[data-bst="0"]', 'aria-pressed'), 'true')
     eq(C.nth(1).locator('small').count(), 0); g.click('[data-bst="1"]'); n = C.count(); W = [C.nth(i).locator('small').inner_text() for i in range(n)]; B = [int(w.split('周')[0]) for w in W]

@@ -252,10 +252,11 @@ function drawMap(){
   const q=ctx($('mc'));if(!q||!A)return;const {g,w,h}=q,E=base.edges.length?base.edges.flat():base.best.p.map(p=>[p.x,p.y]);
   const xs=E.map(p=>p[0]),ys=E.map(p=>p[1]),bb=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],rot=(bb[3]-bb[2]>bb[1]-bb[0])===(w>h);
   const R=(x,y)=>rot?[y,x]:[x,-y];let P=E.map(p=>R(p[0],p[1]));
-  const sel=row();
-  if(sel){const f=Math.max(sel.c.a,sel.a.low.m-60),t=Math.min(sel.c.b,sel.a.low.m+60);P=sel.a.r.filter(p=>p.m>=f&&p.m<=t).map(p=>R(p.x,p.y))}
+  const sel=row(),BK=[A,B].map(w=>w&&!raw[w.k].log.rough?brakesOf(O[w.k],w.q,cs):null),bk=sel&&!sel.c.memo?BK.map(b=>b&&b[sel.i]):[]; // 減速の印。位置の粗いログでは出さない
+  if(sel){const f=Math.max(sel.c.a,sel.a.low.m-60),t=Math.min(sel.c.b,sel.a.low.m+60);P=sel.a.r.filter(p=>p.m>=f&&p.m<=t).map(p=>R(p.x,p.y));
+    for(const b of bk)if(b&&sel.a.low.m-b.m<150)P.push(...b.P.map(p=>R(p.x,p.y)))} // 減速の始まりも入る範囲にする
   const X0=Math.min(...P.map(p=>p[0])),X1=Math.max(...P.map(p=>p[0])),Y0=Math.min(...P.map(p=>p[1])),Y1=Math.max(...P.map(p=>p[1])),pad=sel?26:20;
-  const fol=!sel&&view==='follow'&&cur!=null,z=ZOOMS[md()][zi()]/100;let k=fol?Math.min(w,h)/90*z:Math.min((w-2*pad)/(X1-X0||1),(h-(sel?2*pad:66))/(Y1-Y0||1))*z;const oy=sel||fol?0:16; // 全体表示では上のボタンの分だけ下げる
+  const fol=!sel&&view==='follow'&&cur!=null,z=ZOOMS[md()][zi()]/100;let k=fol?Math.min(w,h)/90*z:Math.min((w-2*pad)/(X1-X0||1),(h-(sel?2*pad+48:66))/(Y1-Y0||1))*z;const oy=fol?0:sel?24:16; // 上のボタンの分だけ下げる
   let cx=(X0+X1)/2,cy=(Y0+Y1)/2;
   // 縮小では一番遅い所（2周の真ん中）の画面上の位置を保ち、拡大するほど真ん中に寄せる
   if(sel){const a=R(sel.a.low.x,sel.a.low.y),b=sel.b?R(sel.b.low.x,sel.b.low.y):a,px=(a[0]+b[0])/2,py=(a[1]+b[1])/2;f=z>1?clamp(2-z,0,1)/z:1/z;cx=px+(cx-px)*f;cy=py+(cy-py)*f}
@@ -271,6 +272,9 @@ function drawMap(){
   const mute=col('mute'),ink=col('ink'),card=col('card');
   base.edges.forEach(p=>path(p,mute,1.2,p.length>20));path(base.cl,ink,3);
   const lw=sel||fol?3:2;path(A.q.p,col('b'),lw);if(B)path(B.q.p,col('acc'),lw);for(const c of SC)secMark(g,base,c,T,ink);
+  if(sel){const [a,b]=[[bk[0],'b',-1],[bk[1],'acc',1]].map(([b,c,d])=>brakeMark(g,b,T,col(c),card,d,true));
+    if(a&&b){const d=Math.round(bk[0].m-bk[1].m);if(Math.abs(d)>=5&&Math.abs(d)<=60){const t='減速が '+Math.abs(d)+'m '+(d>0?'手前':'奥');g.font='700 15px system-ui,sans-serif';g.textAlign='left';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle=card;g.strokeText(t,10,h-18);g.fillStyle=col('acc');g.fillText(t,10,h-18)}}}
+  else for(const [B,c,d] of [[BK[0],'b',-1],[BK[1],'acc',1]])for(const b of B||[])brakeMark(g,b,T,col(c),card,d,fol);
   g.font='700 15px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
   if(sel){[[sel.a,'b',-1],B&&[sel.b,'acc',1]].filter(Boolean).forEach(([s,c,d])=>{const [x,y]=T(s.low.x,s.low.y);g.beginPath();g.arc(x,y,moved?4:7,0,7);g.fillStyle=col(c);g.fill();g.strokeStyle=card;g.lineWidth=2;g.stroke();if(moved)return;
     const t=s.low.v.toFixed(0),l=x+d*24;g.lineWidth=5;g.strokeStyle=card;g.strokeText(t,l,y);g.fillStyle=col(c);g.fillText(t,l,y)})}

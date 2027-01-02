@@ -27,6 +27,7 @@ main{min-height:100dvh;display:grid;gap:6px;padding:6px;grid-template-columns:mi
 #vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;color:#ccc}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
+#vwR{display:flex;gap:6px;align-items:stretch}#brkB{font-size:14px;padding:4px 10px;flex:none;white-space:nowrap}#brkB[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 #mapctl{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:6px}
 #zoom{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px}#zoom button{border:0;background:transparent;width:40px;min-height:38px;padding:0;font-size:20px;line-height:1}#zoom button:disabled{opacity:.3}#zoom output{min-width:3.1em;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
 #map select{min-height:36px;padding:3px 8px;font-size:16px}
@@ -126,7 +127,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:12px;bo
 <main>
 <div class="box" id="vid"><div class="ph" id="vph"><span>YouTubeの動画がここに出ます</span><button class="pri" data-open>動画とログを読み込む</button></div><div class="ph" id="vng" hidden><span id="vngT"></span><button id="vngGo">動画を読み直す</button></div></div>
 <div class="box" id="map"><canvas id="mc" role="img" aria-label="コース図と車の位置"></canvas><div class="ph" id="mph">走行ログを読み込むと、コース図が出ます</div>
-<div id="mapctl"><select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select><div id="zoom" role="group" aria-label="表示倍率" hidden><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div></div>
+<div id="mapctl"><div id="vwR"><button id="brkB" aria-pressed="false" hidden>減速</button><select id="view" aria-label="コース図の表示"><option value="all">全体</option><option value="follow">車を追う</option></select></div><div id="zoom" role="group" aria-label="表示倍率" hidden><button id="zOut" aria-label="縮小">−</button><output id="zVal">100%</output><button id="zIn" aria-label="拡大">＋</button></div></div></div>
 <div class="box" id="ops" role="group" aria-label="再生の操作"></div>
 <div class="sync" id="sync" hidden>
     <p><b>同期：</b>動画を、選んだ周の計測線を通過する瞬間に合わせて「ここで通過」を押します。</p>
@@ -328,7 +329,7 @@ $('loop').checked=loop;$('loop').onchange=()=>{loop=$('loop').checked;LS.set('lo
 // いまのコーナーのボタンに印を付ける
 function onCn(){if(lp===cnS)return;cnS=lp;for(const id of ['cnr','secR'])$(id).querySelectorAll('button').forEach(b=>{const on=b.dataset.c!=null&&+b.dataset.c===lp;b.setAttribute('aria-pressed',on);if(on){const s=$(id);s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2}})}
 function ui(){
-  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('ltB').hidden=!L;$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('tbl').hidden=!P||!!L;$('syncM').hidden=$('sync').hidden||matchMarks()==null;drawVM();drawCn();$('view').hidden=!L;drawZoom();drawMs();
+  $('sync').hidden=!(P&&L&&(offset==null||redo));$('syncNo').hidden=!redo;$('ltB').hidden=!L;drawBrk();$('resync').hidden=$('share').hidden=!synced()||redo;$('mph').hidden=!!L;$('tbl').hidden=!P||!!L;$('syncM').hidden=$('sync').hidden||matchMarks()==null;drawVM();drawCn();$('view').hidden=!L;drawZoom();drawMs();
   $('seek').disabled=!L;if(L)$('seek').max=L.t.at(-1);
   if(P&&L&&offset==null)seekLog(L.laps[$('syncLap').value-1||0].s)}
 // 縦画面では、再生の操作をコース図の下へ、横画面では下の欄へ置く
@@ -352,6 +353,8 @@ const ZOOMS=[50,75,100,150,200];let zi=ZOOMS.indexOf(+LS.get('logZoom'));if(zi<0
 const drawZoom=()=>{$('zoom').hidden=!L||$('view').value!=='follow';$('zVal').textContent=ZOOMS[zi]+'%';$('zOut').disabled=zi===0;$('zIn').disabled=zi===ZOOMS.length-1};
 const setZoom=d=>{zi=clamp(zi+d,0,ZOOMS.length-1);LS.set('logZoom',ZOOMS[zi]);drawZoom()};
 $('zOut').onclick=()=>setZoom(-1);$('zIn').onclick=()=>setZoom(1);
+// 減速の印を出すか
+let brkOn=LS.get('logBrk')!=='0';const drawBrk=()=>{$('brkB').hidden=!L||!!raw.log.rough;$('brkB').setAttribute('aria-pressed',brkOn)};$('brkB').onclick=()=>{brkOn=!brkOn;LS.set('logBrk',brkOn?'1':'0');drawn='';drawBrk()};
 $('view').value=LS.get('logView')||'all';$('view').onchange=()=>{LS.set('logView',$('view').value);drawZoom()};
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();$('play').click()}const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s)seekLog(T+s)});
 const lapAt=s=>L.laps.find(q=>s>=q.s-1e-6&&s<q.e)||null;
@@ -371,6 +374,7 @@ function drawMap(now,lap,gh,gp){
   g.lineJoin='round';L.edges.forEach(p=>path(p,C.mute,1.2,p.length>20));path(L.cl,C.ink,3);
   if(gh)path(gh.p,C.b,1.5);if(lap)path(lap.p,C.acc,1.5);else{g.globalAlpha=.4;path(L.best.p,C.mute,1.5);g.globalAlpha=1}
   const dot=(p,c,r)=>{g.beginPath();g.arc(X(p.x,p.y),Y(p.x,p.y),r,0,7);g.fillStyle=c;g.fill();g.strokeStyle=C.card;g.lineWidth=2;g.stroke()};
+  if(brkOn&&!raw.log.rough)for(const [q,c,d] of [[gh,C.b,-1],[lap,C.acc,1]])if(q)for(const b of brakesOf(L,q,CN))brakeMark(g,b,(x,y)=>[X(x,y),Y(x,y)],c,C.card,d,$('view').value==='follow');
   for(const c of CN)if(c.sec)secMark(g,L,c,(x,y)=>[X(x,y),Y(x,y)],C.ink);
   for(const c of CN)if(c.memo){const p=L.ref[clamp(Math.round(c.m),0,L.ref.length-1)];memoMark(g,X(...p),Y(...p),6,C.ink,C.card)}
   if(gp)dot(gp,C.b,6);dot(now,C.acc,8)}
