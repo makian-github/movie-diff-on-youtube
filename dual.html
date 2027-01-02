@@ -53,6 +53,9 @@ main{--h:100dvh;gap:var(--s8) var(--s8);padding:var(--s8) var(--s8);min-height:c
 main{padding:var(--s8);gap:var(--s8)}.hd .pk{min-height:var(--tap);padding:var(--s8) var(--s16);background:var(--card);font-weight:600}#sA .pk{box-shadow:inset 0 0 0 2px var(--b)}#sB .pk{box-shadow:inset 0 0 0 2px var(--acc)}.vid{border-radius:var(--r16)}
 #fol{min-height:var(--tap);padding:var(--s8) var(--s12)}#num{padding:var(--s16)}#segs button,#ctl button{font-size:var(--t14)}#segs .addM{background:var(--fill)}#endM span{font-size:var(--t12);padding:0 var(--s8)}.ms{max-width:420px}
 @media(min-width:600px){main{padding:var(--s12);gap:var(--s12)}}
+/* 横向きのiPadは、再生の操作まで1画面に収めるのを優先して詰める */
+@media(orientation:landscape) and (min-width:900px) and (max-height:719px){main{padding:var(--s8);gap:var(--s8)}#num{padding:var(--s8) var(--s12)}#num *{white-space:nowrap}}
+@media(orientation:landscape) and (min-width:900px) and (max-width:1119px){#ctl #msg{flex:1 0 100%;order:9}}
 </style>
 </head>
 <body>
@@ -245,7 +248,9 @@ function drawMap(p){const q=canvas2d($('mc'));if(!q||!base)return;const {g,w,h}=
   let P=E.map(p=>R(...p));const c=seg(),me=p.B||p.A;if(c){const s=S.A.O?S.A:S.B;P=[];for(let m=c.a;m<=c.b;m+=4){const a=pick(lap(s).p,'m',m);P.push(R(a.x,a.y))}}
   const X0=Math.min(...P.map(p=>p[0])),X1=Math.max(...P.map(p=>p[0])),Y0=Math.min(...P.map(p=>p[1])),Y1=Math.max(...P.map(p=>p[1])),pad=c?36:24;let k=Math.min((w-2*pad)/(X1-X0||1),(h-2*pad)/(Y1-Y0||1)),cx=(X0+X1)/2,cy=(Y0+Y1)/2;
   if(follow&&me){k=Math.min(w,h)/90;[cx,cy]=R(me.x,me.y);if(p.A&&p.B){const a=R(p.A.x,p.A.y);k=Math.min(k,(w/2-30)/(Math.abs(a[0]-cx)||1),(h/2-30)/(Math.abs(a[1]-cy)||1))}}
-  const T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-cx)*k,h/2+(b-cy)*k]},path=(p,c,lw,z)=>poly(g,p,a=>T(a.x??a[0],a.y??a[1]),c,lw,z),big=c||follow;
+  // コーナーの番号が右上の「車を追う」に隠れるときは、その下に収める
+  let oy=0;if(!c&&!follow&&cs.slice(0,nC).some(c=>{const a=pick(base.best.p,'m',c.m),[x,y]=R(a.x,a.y);return w/2+(x-cx)*k>w-120&&h/2+(y-cy)*k<66})){k=Math.min(k,(h-86)/(Y1-Y0||1));oy=23}
+  const T=(x,y)=>{const [a,b]=R(x,y);return [w/2+(a-cx)*k,h/2+oy+(b-cy)*k]},path=(p,c,lw,z)=>poly(g,p,a=>T(a.x??a[0],a.y??a[1]),c,lw,z),big=c||follow;
   base.edges.forEach(p=>path(p,col('mute'),1.2,p.length>20));path(base.cl,col('ink'),3);
   for(const k of KS)if(S[k].O&&lap(S[k]))path(lap(S[k]).p,col(CO[k]),big?3:2);
   if(!big){g.font='700 14px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';cs.slice(0,nC).forEach((c,i)=>{const a=pick(base.best.p,'m',c.m),[x,y]=T(a.x,a.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle=col('mute');g.fill();g.fillStyle=col('card');g.fillText(i+1,x,y+.5)});g.textBaseline='alphabetic'}

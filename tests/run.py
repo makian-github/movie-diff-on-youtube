@@ -877,6 +877,7 @@ def Dualは横画面で再生ボタンまで1画面に収まる(e):
     for w, h in ((1080, 718), (1194, 744), (1366, 934), (1024, 650)):
         g.set_viewport_size({'width': w, 'height': h}); g.wait_for_timeout(300); r = lambda q: g.locator(q).bounding_box()
         p, v = r('#play'), r('#sA .vid'); assert p['y'] + p['height'] <= h, (w, h, p); assert v['width'] > w * .47 and v['height'] > h * .38, (w, h, v); assert r('#ch')['height'] >= 100
+        assert p['height'] < 60, (w, h, p) # 案内の文が細くつぶれて、ボタンが縦に伸びない
 
 
 @test
